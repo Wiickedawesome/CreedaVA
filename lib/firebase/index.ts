@@ -14,7 +14,7 @@ export {
   limit,
 } from "./firestore";
 
-export { trackEvent, fetchAnalyticsEvents } from "./analytics";
+export { trackEvent, logFirestoreEvent, fetchAnalyticsEvents } from "./analytics";
 export type { AnalyticsEvent, AnalyticsSummary } from "./analytics";
 
 // ─── New Firebase integrations ───────────────────────

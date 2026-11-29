@@ -105,16 +105,22 @@ async function getGeoData(): Promise<GeoData> {
 
 // ─── Track Event (write) ─────────────────────────────
 
-export async function trackEvent(
+/**
+ * Write one event to the `analytics` collection. GA4 is not touched.
+ *
+ * Separate from `trackEvent` because the two destinations are not always in
+ * lockstep. `page_view` is the case that forced the split: GA4's own page view
+ * is more accurate than a custom event (it carries `page_location` and
+ * `page_title`), so the page-view tracker sends that one directly and uses this
+ * function purely for the admin dashboard's Firestore copy.
+ */
+export async function logFirestoreEvent(
   eventType: string,
   page?: string,
   eventData?: Record<string, unknown>,
 ): Promise<void> {
   if (typeof window === "undefined") return; // SSR guard
   try {
-    // Fire GA4 event in parallel (non-blocking)
-    logGA4Event(eventType, { page: page || window.location.pathname, ...eventData });
-
     const geo = await getGeoData();
     // Firestore rejects `undefined` field values; build the doc conditionally
     // and only include optional strings when they have content.
@@ -134,6 +140,24 @@ export async function trackEvent(
     // Silently fail — analytics should never break the app
     console.warn("Analytics track failed:", err);
   }
+}
+
+/**
+ * Record an event in both GA4 and Firestore.
+ *
+ * Not used for `page_view` — see `logFirestoreEvent` for why.
+ */
+export async function trackEvent(
+  eventType: string,
+  page?: string,
+  eventData?: Record<string, unknown>,
+): Promise<void> {
+  if (typeof window === "undefined") return; // SSR guard
+
+  // Fire GA4 event in parallel (non-blocking)
+  void logGA4Event(eventType, { page: page || window.location.pathname, ...eventData });
+
+  await logFirestoreEvent(eventType, page, eventData);
 }
 
 // ─── Fetch Events (read — admin only) ────────────────

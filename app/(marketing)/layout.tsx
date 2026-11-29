@@ -67,7 +67,9 @@ export default function MarketingLayout({
         {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());
-gtag('config', '${GA_MEASUREMENT_ID}');`}
+// GtagPageViews owns page views: this config must not also send one, or the
+// first navigation is counted twice. See components/layout/gtag-pageviews.tsx.
+gtag('config', '${GA_MEASUREMENT_ID}', { send_page_view: false });`}
       </Script>
       <Suspense fallback={null}>
         <GtagPageViews gaId={GA_MEASUREMENT_ID} />
