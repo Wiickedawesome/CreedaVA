@@ -764,7 +764,15 @@ under GTM **Settings → Show more**. Two rules were created (IPv4 `/32` and IPv
 nothing) and **published as GTM Version 5**. Note that GTM settings do nothing
 until published: saving only stages them in the workspace.
 
-Left for the owner: pause `ads_conversion_Book_appointment_1` in Google Ads
-(customer `5639208813`) and import `form_submission` as the real conversion; review
-Property access management. Details in the GA4 audit's *Owner-blocked, not done*
-section.
+The Google Ads half of the fake-conversion finding is **resolved** — and the reason it
+could never work turned out to be an account mismatch, not a missing pause. Ads
+customer `563-920-8813`, which GA4 had been linked to since 2026-05-31, is **not
+reachable** from the Ads login in use; the only customer in its list is
+`276-562-9627`, where the live campaign sits. GA4 was relinked to `276-562-9627`, the
+orphaned link deleted, and `form_submission` imported as the **Primary** conversion
+action (goal *Submit lead form*, Campaigns `1 of 1`). The campaign
+`Virtual Assistant Services` is deliberately **paused** pending asset review.
+
+Still owner-blocked: Property access management (`accessBindings` needs
+`analytics.manage.users`). Details in the GA4 audit's *Owner-blocked, not done* and
+*Ads account link and campaign* sections.

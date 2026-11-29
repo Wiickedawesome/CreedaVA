@@ -4,9 +4,15 @@ Audit of the live GA4 property via the Admin API from the
 `creeda-va-integrations` service account, followed by hands-on remediation in the
 GA4 browser UI (2026-11-29).
 
-**Status: P0, P1, P2, P3, P4 and P5 are applied and re-verified by API read.**
-One owner-blocked item remains — the Google Ads side of P0, which needs a signed-in
-Ads session. See [Remediation applied](#remediation-applied--2026-11-29).
+**Status: P0–P5 applied and re-verified by API read, and the Google Ads side of P0 is
+also done.** That half turned into a larger discovery than expected — GA4 had been
+linked to an Ads account this login cannot open, so the campaign sat in a different
+account from the one producing conversions. Both links were reconciled and a working
+`form_submission` conversion action now exists. See
+[Remediation applied](#remediation-applied--2026-11-29) and
+[Ads account link and campaign](#ads-account-link-and-campaign--2026-11-29).
+
+One owner-blocked item remains: property access review.
 
 The service account holds `analytics.readonly`, so it could read settings but not
 write them. Every change below was made through the browser UI and then re-read
@@ -18,7 +24,7 @@ through the API to confirm the stored value — not inferred from a success toas
 | Property | `properties/524822766` — "CreedaVA", `BUSINESS_AND_INDUSTRIAL_MARKETS`, `America/New_York`, USD, **STANDARD** (free) |
 | Data stream | `13643463474` — `WEB_DATA_STREAM`, "Creeda-VA", **`G-5DC2T0DSDW`**, `https://creedava.com` |
 | Firebase link | `projects/53722795216` (this project) since 2026-02-15 |
-| Google Ads link | customer `5639208813`, created 2026-05-31 by `john@creedava.com` |
+| Google Ads link | customer **`276-562-9627`**, created 2026-11-29 (replaces the orphaned `5639208813` link, deleted) |
 
 ⚠️ **The Admin API splits across versions.** Most settings endpoints 404 on
 `v1beta` and only answer on `v1alpha`. Any future script must use `v1alpha` for
@@ -53,12 +59,15 @@ the rule that maps `page_view` on `/contact` to
 and repoint or pause that action, because deleting the rule leaves Ads with no
 incoming conversion.
 
-**Status — GA4 half DONE, Ads half BLOCKED.** The create rule was deleted; API
-re-read returns `eventCreateRules: {}`. The Google Ads conversion action
-`ads_conversion_Book_appointment_1` still exists at customer `5639208813` and now
-receives nothing, so it will simply stop reporting. Pausing it in Ads needs a
-signed-in Google Ads session — the agent's browser session is not authenticated
-there and did not attempt credentials.
+**Status — DONE, and the Ads half was not what it first appeared.** The create rule
+was deleted; API re-read returns `eventCreateRules: {}`. The Google Ads half could
+**not** be fixed in customer `5639208813`, because that account is not reachable from
+the Ads login in use — see
+[Ads account IDs](#ads-account-ids--resolved-2026-11-29). The live campaign is in
+`276-562-9627`, GA4 was relinked to it, the orphaned link was deleted, and
+`form_submission` is now imported there as the **Primary** conversion action. The
+fake `ads_conversion_Book_appointment_1` action is left untouched inside the
+unreachable account, where it can no longer mislead bidding.
 
 ## P1 — the real conversion is not marked as one
 
@@ -285,30 +294,75 @@ so the "verified by" column is an observed stored value rather than a UI toast.
 
 ### Owner-blocked, not done
 
-1. **Google Ads cleanup for P0.** Sign in at `ads.google.com`, customer
-   `5639208813` → Goals → Conversions. Pause or remove
-   `ads_conversion_Book_appointment_1` (it now receives nothing), and import
-   `form_submission` from GA4 as the booking conversion. Until this is done the
-   Ads account has no working conversion action — which stops the bad bidding but
-   also stops learning.
-2. **Property access review.** `accessBindings` is still unreadable by the service
+1. **Property access review.** `accessBindings` is still unreadable by the service
    account (`analytics.manage.users` not held). Check Admin → Property access
    management and confirm only intended people hold Editor or Administrator.
 
-### Ads account IDs — measured, worth reconciling
+### Ads account IDs — resolved 2026-11-29
 
-Three different identifiers appeared in one afternoon. They are not necessarily
-three accounts:
+Three different identifiers appeared in one afternoon. Measured outcome: **only one
+of them is an account this login can open.**
 
-| ID | Where seen | What it is |
+| ID | Where seen | What it is | Reachable? |
+|---|---|---|---|
+| `276-562-9627` | Ads → "List of customers" | Ads **customer ID** — the only entry in the list | ✅ yes (`ocid=8685891313`) |
+| `563-920-8813` | GA4 → Admin → Product links → Google Ads | Ads customer ID of an account **not** in this login's customer list | ❌ no — `ocid=5639208813` silently redirects |
+| `AW-18200615801` | GTM container → Google destinations | Ads **Google tag / conversion ID** — different namespace, never matches a customer ID | n/a |
+| `8685891313` | Ads tab URL | Google's internal **campaign-signup** flow ID, not an account | n/a |
+
+Consequence: GA4 had been linked to `563-920-8813` since 2026-05-31 while the
+campaign lives in `276-562-9627`. Every conversion the old rule generated was
+therefore written to a property/account pair that could never bid on it. GA4's own
+link picker confirmed the diagnosis — it lists only `276-562-9627`, with the note
+*"Google Ads accounts for which you have admin access are listed here."*
+
+**Lesson:** an unreachable Ads ID produces no error, only silence. Confirm the target
+account from Ads → "List of customers" *before* linking or pausing anything.
+
+## Ads account link and campaign — 2026-11-29
+
+| # | Change | Verified by |
 |---|---|---|
-| `5639208813` | GA4 → Admin → Product links → Google Ads | Ads **customer ID** (10-digit) |
-| `AW-18200615801` | GTM container → Google destinations | Ads **Google tag / conversion ID** |
-| `8685891313` | Ads tab URL, `mode=signup` | Google's own **campaign-signup** flow ID |
+| 1 | Created GA4 `524822766` → Ads `276-562-9627` link | GA4 link list reads `LINK CREATED`, Nov 29 2026 |
+| 2 | Deleted orphaned GA4 → Ads `563-920-8813` link | Link list now `1 – 1 of 1` |
+| 3 | Created Ads conversion action | Goals page: **Submit lead form**, Primary conversion actions `1`, Campaigns `1 of 1` |
+| 4 | GSC → GA4 link re-checked | `creedava.com` (Domain) → stream `13643463474`, linked May 31 2026 by `john@creedava.com` — healthy, left alone |
 
-The first two are different ID namespaces for the same account and normally do not
-match. Before pausing any conversion, confirm which account the Ads console is
-actually showing — an action paused in the wrong account does nothing.
+The conversion action was built through Ads → Conversions → Create conversion action,
+data source "Conversions on a website" → `https://creedava.com` → scan → GA4 property
+`524822766`. Phone-call conversions were deliberately **unchecked**: the site only
+tracks `tel:` taps as `outbound_click` (`components/layout/global-analytics.tsx`) and
+Ads call tracking is not installed, so a call-conversion action could never fire.
+
+The manual event picker showed **"No events yet"** even though GA4 recorded 11
+`form_submission` events from 2 users in the 28 days to 2026-11-27, with
+`form_submission` marked a key event on the same day. The Ads-generated suggestion
+card nonetheless named `form_submission` and accepted it, so no manual mapping was
+needed. Treat the picker's emptiness as **link propagation lag (up to 24 h)**, not as
+missing events.
+
+### Campaign state — paused on purpose
+
+`Virtual Assistant Services` · Performance Max · `$1.50/day` · customer `276-562-9627`
+· campaign ID `24538725488`.
+
+- Status **Paused**, 0 impressions, 0 clicks, `$0.00` spend — verified after reload.
+- Ads reports *"All asset groups under review, Call asset under review"*. Review runs
+  independently of the paused state and typically clears within a day.
+- The owner chose to **wait until asset review clears** before enabling, rather than
+  flip it on now.
+- Expect the first stretch of serving to be click-optimised: at `$1.50/day` there are
+  too few clicks per day for the `form_submission` primary conversion to drive bidding
+  until conversions accumulate. That is a budget consequence, not a tracking fault.
+
+### Ads UI measurement trap — shadow DOM
+
+The Google Ads (Angular) front end renders inside **shadow DOM**. In-page
+`document.querySelectorAll(...)` silently returns **zero** results for elements that
+are visibly present, which produced repeated false "my upload was lost" reports during
+asset setup. Read state from the accessibility snapshot instead, or use Playwright
+selectors, which pierce open shadow roots. Never conclude "not there" from a bare
+`querySelectorAll` count in this UI.
 
 
 ## Optional, not recommended yet
