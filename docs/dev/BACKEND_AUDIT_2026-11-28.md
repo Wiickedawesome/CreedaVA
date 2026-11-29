@@ -664,3 +664,54 @@ d540e89  fix(seo): stop non-topics becoming blog drafts
 
 Start at §19. The one thing that moves traffic is content, and it needs a
 signed-in admin — no code path can do it.
+
+## 19. What is left — owner actions
+
+Only three things remain, and none of them is a code fix.
+
+### 1. Write the posts — owner only, cannot be automated
+
+Three published posts exist. Two are the original ones and the third is the
+`/contact` duplicate, now set back to `draft` (§17). All are ~789 words with
+**0 references** in a repo whose prompts ban fabricated proof.
+
+`docs/content/BRIEF_bilingual-virtual-assistant_2026-11-29.md` is ready to hand
+to Admin → Blog → AI. It carries the measured demand evidence, the rejected
+topics and why, an 8-section outline, the required visuals, and an explicit rule
+that any statistic must be cited against a primary source or deleted.
+
+This needs a signed-in admin (Google popup, App Check). No server-side path can
+generate and publish it.
+
+### 2. Watch the Monday schedules
+
+Nothing was forced. Two jobs run on their own and are the only unproven paths:
+
+| Job | Fires | What to check |
+|---|---|---|
+| `firebase-schedule-weeklyReport-us-east4` | Mon `00:00` | The weekly email arrives at `admins@creedava.com` — this is the §15 fix, never yet seen working |
+| `seoAgentMon` + `seoAgentMonRanks` | Mon `03:00` / `03:30` | No new `content-briefs` with a brand or job-seeker keyword — this is the §17 guard |
+
+If either misbehaves, the logs are the first stop:
+`gcloud logging read 'resource.labels.service_name="weeklyreport"' --project=creeda-va --limit=20`
+
+### 3. Decide on the two deferred items — no action taken, deliberately
+
+- **`--gray-50` admin caption contrast.** 338 occurrences inside `/admin`, 0
+  outside it, measured 2.38:1 on white (fails AA). The one-line fix is
+  `--gray-50: #6D747D`, but it visibly restyles every admin caption, so it needs
+  sign-off rather than a drive-by change.
+- **CDN caching / i18n.** Every marketing page is dynamic because i18n reads
+  `cookies()`. A real performance win, but it means `/[lang]/` routes or client
+  i18n, with hreflang SEO implications. Not a change to make casually.
+
+### What is explicitly NOT pending
+
+Do not re-open these — each was decided with the owner:
+
+- **FAQ schema** — the rich result was deprecated by Google on 2026-05-07 (§16).
+- **Trigger retry policy** — stays `DO_NOT_RETRY` (§2). A retry would re-run an
+  OOM and risk duplicate customer email.
+- **The 8 historical `emails` docs** — left as a record (§9.5).
+- **`firebase-admin` 14 / `typescript` 7** — both blocked upstream; see repo
+  memory before touching either.
