@@ -287,10 +287,14 @@ never fire because `integrations/email.config.user` is set to
 4. ✅ Done — 28/28 indexes deployed (§4).
 5. ✅ Done — `trigger-email.ts` deleted (§6). The 8 stuck `emails` docs are
    left in place as a historical record (owner decision).
-6. ⏳ **Open — booking notification path is broken** (§5): the email document is
-   created already-`queued`, so the `onDocumentUpdated` consumer never runs, and
-   the hardcoded recipient `admin@creedava.com` is not a known mailbox. Needs
-   owner approval before changing the trigger shape.
+6. ✅ **Done — booking notifications now fire** (§5). The consumer was
+   `onDocumentUpdated`, but the document is created already-`queued`, so there is
+   no `before` state to react to. Added `onEmailCreatedQueued`
+   (`onDocumentCreated`); the shared `deliverQueuedEmail` helper carries the send
+   logic for both entry points. The recipient was also changed from
+   `admin@creedava.com` (not a mailbox) to `admins@creedava.com`. Proven live:
+   creating a document produced `status: sent` with a real `messageId` and the
+   log line `auto-sent to admins@creedava.com`.
 
 ---
 
