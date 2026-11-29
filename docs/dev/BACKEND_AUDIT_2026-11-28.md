@@ -1,0 +1,292 @@
+# Backend audit — 2026-11-28
+
+Read-only audit of the `creeda-va` production backend, triggered by repeated
+"function error" alert emails. Every finding below was measured against the live
+project (`us-east4`, Node 24, billing enabled). Anything not measured is labelled
+as such.
+
+**Access used:** `gcloud` (re-authed by owner as `john@creedava.com`) and
+`firebase` CLI. No new resources created, nothing changed except the four
+memory bumps recorded in §4.
+
+---
+
+## Headline
+
+> **Outbound email has been dead for at least 29 days.** The Gmail SMTP
+> credential in Firestore is rejected. Every notification, digest, report and
+> lead alert that goes through email has silently failed since
+> **2026-10-30T14:00Z**. Form submissions are still being *saved* to Firestore,
+> so nothing was lost on intake — but nobody was told about them.
+
+---
+
+## 1. P0 — SMTP authentication failure (all outbound email)
+
+### Evidence
+
+| Measurement | Value |
+|---|---|
+| Server error | `Invalid login: 535-5.7.8 Username and Password not accepted … gsmtp` |
+| First failure | `2026-10-30T14:00:13Z` |
+| Last failure | `2026-11-27T14:00:29Z` |
+| Failure count (3 months) | 66 |
+| Affected functions | `dailydigest` 27 · `onnewlead` 11 · `onreportdeliverycreated` 4 · `monthlyreport` 1 |
+| Config doc | `integrations/email` → `lastTestSuccess: false`, `lastTestMessage` = same 535 |
+| Last config write | `2026-11-11T23:53:20Z` (a failed connectivity test) |
+| `report-deliveries` | **5 of 5 docs `status: error`** — one per week, 10-25 → 11-22 |
+
+`dailyDigest` runs daily at 08:00 Belize (14:00 UTC) and has logged a 535 on
+27 separate days. This is not intermittent.
+
+### Blast radius (code, verified by grep)
+
+`getEmailTransport()` is the single factory (`functions/src/admin.ts:179`) and is
+consumed by every email path:
+
+| File | What silently stopped |
+|---|---|
+| `webhooks.ts` | contact / lead / booking notification emails |
+| `triggers.ts` | `onNewLead`, `onNewContact`, `onEmailQueued`, `onBookingConfirmed` |
+| `scheduled-reports.ts` | `dailyDigest`, `weeklyReport`, `monthlyReport` |
+| `report-delivery.ts` | weekly SEO report emails |
+| `email.ts` | `sendEmail`, `sendBulkEmail` (admin manual sends) |
+| `seo/outreach-trigger.ts` | approved outreach emails |
+
+### Business impact (measured, not inferred)
+
+Correlating `onNewLead` OOM timestamps against the `leads` collection:
+
+| Lead | `createdAt` | Trigger outcome | Real person? |
+|---|---|---|---|
+| James Ashford — `james.ashford@atriumlicensin…` | 2026-11-27T21:40:58 | OOM 21:41:06 | **yes — lost** |
+| Sarah Mitchell — `sarah.mitchell@getfairhavend…` | 2026-11-25T13:31:24 | OOM 13:31:33 | **yes — lost** |
+| Jamie Fiddle — `jamie@heylending.com` | 2026-11-24T06:52:29 | OOM 06:52:38 | **yes — lost** |
+| Test User — `test@example.com` | 2026-11-24T15:41:45 | OOM 15:41:55 | no (test) |
+| Test User — `test@example.com` | 2026-11-24T03:04:15 | OOM 03:04:25 | no (test) |
+
+All 19 `leads` docs still carry `status: "new"` — including Elena Rossi
+(2026-11-18). None has been followed up.
+
+### Fix — owner action required (cannot be automated)
+
+1. Google Account → Security → **App passwords** → create a new 16-character
+   password for `john@creedava.com`.
+   - If no App passwords entry exists, the account has 2-Step Verification off or
+     the domain blocks app passwords — that must be resolved first.
+2. Write it to `integrations/email` → `config.pass` (Firestore, field
+   `pass`; keep the spaces — Gmail app passwords are displayed with them).
+3. Re-run the admin connectivity test; `lastTestSuccess` must become `true`.
+
+⚠️ The current password is stored **in plaintext** in Firestore
+(`integrations/email.config.pass`) and was printed into this session's terminal
+output during the audit. Rotate it regardless.
+
+---
+
+## 2. P1 — All 8 Firestore triggers are `RETRY_POLICY_DO_NOT_RETRY`
+
+`syncBookingToCalendar`, `updateCalendarOnBookingChange`, `onNewLead`,
+`onNewContact`, `onBookingConfirmed`, `onEmailQueued`,
+`onOutreachEmailApproved`, `onReportDeliveryCreated`.
+
+A failed invocation is **dropped permanently** — no retry, no dead-letter queue,
+and the only signal is the alert email. The 5 lost `onNewLead` events in §1 are
+exactly this failure mode, not a hypothetical.
+
+### Decision (owner, 2026-11-29): leave `DO_NOT_RETRY` as-is
+
+Retrying would **not** have saved the lost leads. `onNewLead` was OOM-killed at
+its 256 MiB ceiling on every attempt; a retry would have hit the same wall and
+exhausted its backoff. The memory fix in §3 is the actual remedy.
+
+Turning retry on now would introduce a worse failure mode: an invocation that
+*succeeds* at sending mail but dies afterwards (or a timeout after the SMTP
+handshake) would retry and **email the same real person twice** — customer-facing
+behaviour nobody asked for. Accepted risk instead: failures stay visible only via
+the alert email, which §1 had also broken.
+
+If duplicate-safe retry is ever wanted, it belongs on the internal-only triggers
+(`onReportDeliveryCreated`, `onOutreachEmailApproved`), never on
+`onNewLead` / `onNewContact` / `onBookingConfirmed`.
+
+---
+
+## 3. P1 — Memory: the whole fleet sits at ~86 % of 256 MiB
+
+Measured via `run.googleapis.com/container/memory/utilizations` (p99 over 7 days):
+
+| Function | Peak util | Allocated | Next to die? |
+|---|---|---|---|
+| `dailydigest` | 98.9 % | 256 Mi (before fix) | fixed → 512 |
+| `onnewlead` | 97.9 % | 256 Mi (before fix) | fixed → 512 |
+| `getavailableslots` | 96.8 % | 256 Mi (before fix) | fixed → 512 |
+| **`weeklyreport`** | **87.0 %** | **256 Mi** | **yes — next** |
+| `fetchbusinessreviews` | 86.9 % | 256 Mi | likely |
+| 20 other functions | 84–86 % | 256 Mi | one heavy payload away |
+
+The ~86 % floor is the Node 24 + `firebase-admin` baseline (**~215–223 MiB**) with
+only 33–41 MiB of headroom for actual work. `fetchAnalyticsReport` /
+`fetchRealtimeAnalytics` hit this on 2026-11-12 and were fixed the same way.
+
+### Applied today (with approval)
+
+| File | Change |
+|---|---|
+| `functions/src/scheduled-reports.ts` | `dailyDigest` → `functionOptions.scheduledHeavy` |
+| `functions/src/scheduled-reports.ts` | `weeklyReport` → `functionOptions.scheduledHeavy` |
+| `functions/src/scheduled-cleanup.ts` | `cleanupSeoCollections` → `functionOptions.scheduledHeavy` |
+| `functions/src/triggers.ts` | `onNewLead` → `memory: CONFIG.HEAVY_MEMORY` (+ import) |
+| `functions/src/calendar.ts` | `getAvailableSlots` → `memory: CONFIG.HEAVY_MEMORY` (+ import) |
+| `functions/src/google-business.ts` | `fetchBusinessReviews` → `memory: "512MiB"` |
+
+Deployed and verified: all six report **512 MiB** in `gcloud functions list`.
+`tsc` build clean. **Not yet verified** by a real invocation at 512 MiB —
+`dailyDigest` fires 2026-11-29T14:00Z, `weeklyReport` 2026-11-30T06:00Z.
+
+Deployed memory distribution is now: 25 × 256Mi, 23 × 512Mi, 4 × 1024Mi (52 total).
+
+---
+
+## 4. P2 — 10 declared indexes are not deployed
+
+`firestore.indexes.json` declares 28 composite indexes; 18 are deployed, all
+`READY`. Zero deployed indexes are absent from the file (no rogue indexes).
+
+Deployed-but-missing (all SEO-agent collections): `agent-runs` ×2,
+`backlink-prospects`, `content-briefs`, `keyword-gaps`, `onpage-audits`,
+`outreach-emails`, `rank-history`, `seo-tasks` ×2.
+
+**No current breakage:** zero `requires an index` errors in 30 days, because the
+server-side agent fetches and sorts in memory instead. Verified by probe that
+`seo-tasks where status == X orderBy priority DESC` does fail with
+`FAILED_PRECONDITION` — but no shipped code issues that query
+(`/admin/seo/tasks` redirects to `/admin/metadata?section=findings`, which reads
+`findings`).
+
+Risk: any future query using these shapes fails at runtime.
+
+### ✅ Fixed 2026-11-29
+
+`firebase deploy --only firestore:indexes` → **28 of 28** present
+(18 `READY`, 10 `CREATING` at time of check). Free-tier quota, no billing impact.
+Verified by probe before the fix that `seo-tasks where status == X orderBy
+priority DESC` failed with `FAILED_PRECONDITION`.
+
+---
+
+## 5. P2 — 8 emails stuck in `queued` since Feb–Jun 2026
+
+> **Correction 2026-11-29:** this section originally said "6". The real count is
+> **8** — the first read used a 10-document page and undercounted. Corrected
+> below with the measured root cause.
+
+`emails` collection: **0 `sent`**, 8 `queued`, 5 `draft` (13 total). All 8 are
+`recipientEmail: admin@creedava.com`, `source: booking-form`:
+
+| Created | Subject |
+|---|---|
+| 2026-02-25 | New Booking Request — john test: General Consultation |
+| 2026-03-11 | New Booking Request — john test: General Consultation |
+| 2026-03-12 | New Booking Request — Hasan Khan: Project Management |
+| 2026-04-08 | New Booking Request — Eva Wanjiru: General Consultation |
+| 2026-05-29 | New Booking Request — E2E Smoke: Audit Smoke |
+| 2026-06-13 | New Booking Request — john doe: General Consultation |
+| 2026-06-17 | New Booking Request — Kasey David: General Consultation |
+| 2026-06-17 | New Booking Request — Kasey David: General Consultation |
+
+### Root cause — booking notifications have NEVER worked
+
+`app/api/booking/route.ts:112` **creates** the document with `status: "queued"`
+already set. But the consumer, `onEmailQueued`
+(`functions/src/triggers.ts:141`), is an **`onDocumentUpdated`** trigger that
+returns unless `before.status !== after.status && after.status === "queued"`.
+
+A create has no `before` snapshot, so the trigger never fires. These 8 documents
+were never attempted — not failed, never tried. No `sendError` field exists on
+them, which is consistent with the handler never running (the handler writes
+`sendError` when SMTP is unavailable).
+
+Booking data itself is intact: `bookingRef` is written before the email document,
+and `relatedId` resolves to a real booking.
+
+### Second defect in the same line
+
+`recipientEmail` is hardcoded to **`admin@creedava.com` (singular)**. The canonical
+admin mailbox is **`admins@creedava.com` (plural)** in `BUSINESS_ADDRESSES`.
+The singular form appears nowhere in the allow-lists, so it is likely not a real
+mailbox — these would bounce even once the trigger fires.
+
+The other 16 uses of `admin@creedava.com` in the repo are `||` fallbacks that can
+never fire because `integrations/email.config.user` is set to
+`john@creedava.com`. This line is the only live recipient.
+
+---
+
+## 6. P3 — Hygiene
+
+- ✅ **`lib/firebase/trigger-email.ts` deleted 2026-11-29.** It wrote to a `mail`
+  collection consumed by the "Trigger Email from Firestore" extension, which is
+  **not installed** (`firebase ext:list` → none); the `mail` collection was empty.
+  Anything that started using this helper would have dropped mail with no error.
+  Removed alongside its test file (`__tests__/lib/firebase/trigger-email.test.ts`,
+  8 tests) and the stale pointer comment in `lib/firebase/index.ts`. App suite
+  went 623 → **615 tests, all passing**; `tsc --noEmit` and `eslint` both clean.
+- **`GEMINI_API_KEY` last updated 2026-05-02** — never rotated in 7 months.
+  API keys do not expire; hygiene only.
+- **`BRAVE_SEARCH_API_KEY` lives in `functions/.env.creeda-va`**, not Secret
+  Manager, so it is baked into the deployed revision. Gitignored, so not a leak
+  — but Secret Manager would be better.
+
+---
+
+## 7. Verified healthy — do NOT chase these
+
+| Check | Result |
+|---|---|
+| Production HTTP 5xx | **0** across 873 App Hosting access-log entries (30 d) |
+| 856 × 404 | Bot scans: `xmlrpc.php`, `wp-login.php`, `.git/HEAD`, `*/admin.php`, `mod_simplefileupload` webshell probes. All correctly 404 |
+| 9 × `401 /api/session` | `code: no_session` — no cookie, legitimate signed-out state (`app/api/session/route.ts:159`) |
+| `Error: Invalid request, unable to process.` (~110) | `firebase-functions/lib/common/providers/https.js:457` — `isValidRequest()` rejects the deploy **health probe** (GET on a callable). Always paired with `Request has invalid method. GET`, 2 per function = 2 deploys |
+| 4 × 403 on `/` + `/favicon.ico` | 2026-11-27T22:00:32, inside the deploy window — revision traffic shift |
+| `creeda-va-host` malformed-response ×6 | 2026-11-26T01:52, a single 42 s container-rollout burst. Not recurring |
+| Function inventory | **52 deployed = 52 exported** — no orphans, nothing missing |
+| Cloud Scheduler | 15 jobs, all `ENABLED`, cron + timezone (America/Belize) all correct. Only 2 failures ever: the `dailyDigest` and `cleanupSeoCollections` OOMs now fixed |
+| Firestore rules | Default deny (`allow read, write: if false` catch-all). `isAdmin()` requires `email_verified == true` — blocks a self-registered `@creedava.com` claim. Public writes (`bookings`, `analytics`, `forum*`, `satisfaction-tokens.get`) are shape-validated and size-capped |
+| Storage rules | Public read only on `blog/` + `landing-pages/`; everything else admin-only. Same `email_verified` predicate |
+| App Check | **ENFORCED** on `firestore`, `firebasestorage`, `identitytoolkit`, `firebasedatabase`, `firebaseml`, `maps-backend`, `firebasedataconnect` |
+| Missing indexes / permission / quota errors | **0** in 30 days |
+| Billing | Enabled (`billingAccounts/01DB5A-63EDA0-252412`) |
+| App Hosting backend | `creeda-va-host` updated 2026-11-27T22:24Z, `GLOBAL_ACCESS`, no traffic block |
+| SEO agent | 40 recent `agent-runs`: 39 `completed`, 1 `partial`. Producing findings |
+
+---
+
+## 8. Not verified (honest gaps)
+
+- **Browser-side Firestore errors never reach Cloud Logging.** If an admin page
+  issues a query needing one of the 10 missing indexes, the error appears only in
+  the browser console. Not checked — the embedded VS Code browser cannot sign in
+  (reCAPTCHA `ERR_ABORTED`, see repo memory).
+- **Actual deliverability** beyond SMTP auth: even after the password is fixed,
+  inbox placement was not tested.
+- **`weeklyReport` at 87 %** was not raised — it is the next-most-likely OOM and
+  needs an owner decision.
+
+## 9. Recommended order
+
+1. ✅ **Done 2026-11-29 — SMTP restored.** New Gmail app password written to
+   `integrations/email.config.pass` (`updateTime` 2026-11-29T02:24:56Z).
+   `nodemailer.transporter.verify()` against `smtp.gmail.com:587` returned
+   **AUTH OK** for `john@creedava.com` — auth-only check, no mail sent.
+   ⚠️ `lastTestSuccess` / `lastTestedAt` in the doc still read 2026-11-11
+   (`false`) because only the app's own Test Connection button writes them.
+2. ✅ Done — `weeklyReport` and `fetchBusinessReviews` raised to 512 MiB (§3).
+3. ✅ Decided — leave `DO_NOT_RETRY` (§2).
+4. ✅ Done — 28/28 indexes deployed (§4).
+5. ✅ Done — `trigger-email.ts` deleted (§6). The 8 stuck `emails` docs are
+   left in place as a historical record (owner decision).
+6. ⏳ **Open — booking notification path is broken** (§5): the email document is
+   created already-`queued`, so the `onDocumentUpdated` consumer never runs, and
+   the hardcoded recipient `admin@creedava.com` is not a known mailbox. Needs
+   owner approval before changing the trigger shape.
