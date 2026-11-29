@@ -199,6 +199,22 @@ export const weeklyReport = onSchedule(
       source: "cloud-function",
     });
 
+    // Send via email if configured. Same contract as the daily digest: a mail
+    // failure must not lose the report, which is already persisted above.
+    try {
+      const transport = await getEmailTransport();
+      if (transport) {
+        await transport.sendMail({
+          from: `"CreedaVA" <${CONFIG.REPORT_SENDER}>`,
+          to: CONFIG.ADMIN_RECIPIENT,
+          subject: `CreedaVA Weekly Report — ${now.toLocaleDateString()}`,
+          html,
+        });
+      }
+    } catch (emailErr) {
+      console.warn("Weekly report email failed:", emailErr);
+    }
+
     console.log("Weekly report generated successfully");
   },
 );
