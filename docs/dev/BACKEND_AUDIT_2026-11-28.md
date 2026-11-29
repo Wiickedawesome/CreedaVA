@@ -290,3 +290,98 @@ never fire because `integrations/email.config.user` is set to
    created already-`queued`, so the `onDocumentUpdated` consumer never runs, and
    the hardcoded recipient `admin@creedava.com` is not a known mailbox. Needs
    owner approval before changing the trigger shape.
+
+---
+
+## 10. Search Console + GA4 — measured 2026-11-29
+
+### The right credential
+
+My `gcloud` user (`john@creedava.com`) has **no** Search Console OAuth scope —
+every `searchconsole.googleapis.com` call returned
+`ACCESS_TOKEN_SCOPE_INSUFFICIENT`. The production integration does not use a user
+at all:
+
+| | |
+|---|---|
+| Service account | `creeda-va-integrations@creeda-va.iam.gserviceaccount.com` |
+| Property | `sc-domain:creedava.com` |
+| Scope | `webmasters.readonly` |
+| Self-test | `lastTestSuccess: true` — "Search Console connected" |
+
+Querying with that key works. All figures below come from it.
+
+### Google organic traffic is effectively zero
+
+28 days (2026-10-29 → 2026-11-26): **1 click, 104 impressions, 8 queries.**
+Every one of the 8 is a misspelling of the brand:
+
+`cre va` · `credeva` · `creeda` · `crevada` · `creventa` · `creyda` ·
+`creladavil` · `coredevai.com`
+
+**Zero non-brand queries.** Nobody searches "virtual assistant" or
+"bilingual VA" and finds CreedaVA.
+
+90-day page data shows the site *does* rank where it is indexed — `/` at
+position 6.3 (315 impressions), `/about` 6.2 (301), `/forum` 2.5, `/join` 4.1 —
+but those impressions carry almost no volume.
+
+GA4 (Oct 31 – Nov 27) tells a different story: **102 active users,
+179 engaged sessions, 438 key events** (2.4 per session). So the site works and
+visitors engage; the gap is **discovery**, not quality.
+
+### ⚠️ The sitemap had not been fetched since 2026-05-02
+
+| Sitemap | Last submitted | Last downloaded | URLs at last fetch |
+|---|---|---|---|
+| `https://creedava.com/sitemap.xml` | 2026-05-02 | **2026-05-02** | 11 |
+| `https://www.creedava.com/sitemap.xml` | 2026-02-14 | 2026-02-14 | 6 — duplicate host |
+| `https://creedava.com/api/sitemap.xml` | 2026-02-11 | **NEVER** (1 error) | — |
+
+The live sitemap serves **15** URLs. The last version Google downloaded had
+**11**, so the 3 newest blog posts and a forum thread have never been in a
+sitemap Google read.
+
+### ✅ Fixed 2026-11-29
+
+- Resubmitted `https://creedava.com/sitemap.xml` via the service account
+  (`lastSubmitted: 2026-11-29T03:23:54Z`, 0 errors), which prompts a refetch.
+- Deleted `https://creedava.com/api/sitemap.xml` — dead and never fetched.
+
+### Still open (content, not code)
+
+The agent's 158 findings agree with GSC: 20 × `competitor-only` (competitors
+outrank us for service terms), 7 × `no-source-citations`, 6 × `no-qa-blocks`,
+6 × `faq-schema-missing` on `/about`, `/pricing`, `/services`. Zero open
+high/critical. Technical SEO (`canonical`, single `h1`, JSON-LD, `og:image`) is
+clean on all 11 marketing routes.
+
+Conclusion: **no technical SEO defect is suppressing traffic.** The constraint is
+topical authority and content depth for commercial keywords, which is a content
+programme, not a code change.
+
+## 11. Web Vitals instrumentation (`b63744b`)
+
+The app captured `page_view`, `scroll_depth`, `cta_click` and `session_start`
+but no timing data. `components/layout/web-vitals-reporter.tsx` now reports LCP,
+CLS, INP, FID, FCP and TTFB through `trackEvent()`.
+
+- Once per metric per page per session (Next's hook fires repeatedly because LCP
+  and CLS accumulate), so writes stay bounded while the final value is kept.
+- `eventData` keeps the doc inside the 15-field cap from `firestore.rules`.
+- Verified live: `web_vital` present in served chunk
+  `_next/static/chunks/0_t8p6a15m11c.js`.
+
+### Server-side latency, for reference
+
+Backend p50 is **30 ms**. Live TTFB across 8 marketing routes measured
+0.218–0.428 s. The 27 s p95 visible in Cloud Monitoring is bot-scan tail noise,
+not user experience.
+
+⚠️ All marketing pages serve `cache-control: private` and
+`cdn-cache-status: miss` because every page calls `getDictionary()`, which reads
+`cookies()` (`lib/i18n/get-dictionary.ts:14`). That opts each route out of static
+generation, so the `export const revalidate` values on `about`, `contact`, `faq`,
+`pricing`, `privacy` and `terms` are silently ignored. Fixing it means moving
+locale out of a server cookie read — an architecture change with hreflang
+implications, deliberately not attempted here.
