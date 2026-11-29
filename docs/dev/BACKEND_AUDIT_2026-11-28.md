@@ -270,8 +270,8 @@ never fire because `integrations/email.config.user` is set to
   (reCAPTCHA `ERR_ABORTED`, see repo memory).
 - **Actual deliverability** beyond SMTP auth: even after the password is fixed,
   inbox placement was not tested.
-- **`weeklyReport` at 87 %** was not raised — it is the next-most-likely OOM and
-  needs an owner decision.
+- ~~**`weeklyReport` at 87 %** was not raised~~ — **closed 2026-11-29**: raised to
+  512 MiB (§3) and it now actually sends its email (§15).
 
 ## 9. Recommended order
 
@@ -281,7 +281,8 @@ never fire because `integrations/email.config.user` is set to
    **AUTH OK** for `john@creedava.com` — auth-only check, no mail sent.
    ⚠️ `lastTestSuccess` / `lastTestedAt` in the doc still read 2026-11-11
    (`false`) because only the app's own Test Connection button writes them.
-2. ✅ Done — `weeklyReport` and `fetchBusinessReviews` raised to 512 MiB (§3).
+2. ✅ Done — `weeklyReport` and `fetchBusinessReviews` raised to 512 MiB (§3),
+   and `weeklyReport` now emails the digest instead of only writing it (§15).
 3. ✅ Decided — leave `DO_NOT_RETRY` (§2).
 4. ✅ Done — 28/28 indexes deployed (§4).
 5. ✅ Done — `trigger-email.ts` deleted (§6). The 8 stuck `emails` docs are
@@ -490,3 +491,41 @@ Honest limitation: Google re-reads a submitted sitemap on its own schedule and
 resubmission does not guarantee a faster crawl. The lever that actually moves this
 is content depth and internal links, not sitemap pings. Do not expect traffic from
 the trigger alone.
+
+## 15. Weekly report email — FIXED 2026-11-29
+
+`weeklyReport` built its HTML, wrote it to `reports`, and stopped. It never called
+`sendMail`, so the Monday report existed only in the admin dashboard while the
+daily and monthly reports both emailed. Nobody had noticed because the Firestore
+document looked correct.
+
+Fixed by adding the same guarded send block the daily digest uses —
+`CONFIG.REPORT_SENDER` → `CONFIG.ADMIN_RECIPIENT`, wrapped in `try/catch` so a mail
+failure cannot lose a report that is already persisted.
+
+⚠️ The function was **deleted and recreated** during this work because of a
+mistaken CLI call (`functions:delete` where a config read was intended). Restored
+and verified: `state: ACTIVE`, `availableMemory: 512Mi`, scheduler job
+`firebase-schedule-weeklyReport-us-east4` `ENABLED` at `0 0 * * 1`.
+
+## 16. FAQ structured data — DO NOT IMPLEMENT, the feature is dead
+
+Before writing `FAQPage` markup for `/about`, `/pricing` and `/services`, the
+current support status was checked against Google's own changelog rather than
+assumed.
+
+| Date | Entry |
+|---|---|
+| 2026-05-08 | *"Deprecating the FAQ rich result feature … This feature will no longer appear in Google Search starting May 7, 2026."* |
+| 2026-06 | *"Removing documentation for the FAQ rich result feature … The FAQ rich result feature is no longer shown in Google Search results."* |
+
+**So FAQ schema now earns nothing from Google.** Adding it to three more pages
+would be work with no measurable return, and that proposal is withdrawn.
+
+Current state: `/faq` already emits `FAQPage` via `faqJsonLd`
+(`app/(marketing)/faq/page.tsx`). It is harmless — Bing and other consumers may
+still read it — so it is left in place rather than removed. Do not add more.
+
+The real lever for organic discovery is unchanged and stated in §10: the site
+currently gets 1 click / 104 impressions in 28 days, all from brand
+misspellings. That is a content and internal-linking problem, not a markup one.
