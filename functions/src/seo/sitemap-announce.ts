@@ -39,10 +39,16 @@ interface BlogDoc {
 }
 
 /**
- * IndexNow verifies ownership by fetching a key file whose entire body is the
- * key. `keyLocation` points at the app route that serves it
- * (`app/indexnow/[key]/route.ts`) rather than the default host root, so the key
- * stays out of `public/` — which App Hosting does not serve reliably.
+ * IndexNow verifies ownership by fetching `<host>/<key>.txt`, whose entire body
+ * must be the key.
+ *
+ * The key file is NOT sent as `keyLocation`. Measured 2026-11-29: pointing
+ * `keyLocation` at a subpath (`/indexnow/<key>.txt`) makes IndexNow answer
+ * `422 InvalidRequestParameters — URLs are not related to your site`, and it did
+ * so even for the site root, so the rejection is about the custom path and not
+ * about which URLs were submitted. Omitting `keyLocation` makes IndexNow look at
+ * the root, which `proxy.ts` rewrites onto the route — so the key never has to
+ * live in `public/`, which App Hosting does not serve reliably.
  *
  * Reads `INDEXNOW_KEY` from the environment so the key is not a literal here; a
  * missing key skips the IndexNow half instead of failing the trigger.
@@ -50,11 +56,6 @@ interface BlogDoc {
 function readIndexNowKey(): string | null {
   const key = process.env.INDEXNOW_KEY?.trim();
   return key ? key : null;
-}
-
-/** Where the key file is served, matching `app/indexnow/[key]/route.ts`. */
-function indexNowKeyLocation(key: string): string {
-  return `${SITE_URL}/indexnow/${key}.txt`;
 }
 
 /** Submit the sitemap to Search Console. Auth failure must not break the trigger. */
@@ -97,7 +98,6 @@ async function submitToIndexNow(urls: string[]): Promise<"submitted" | "skipped"
       body: JSON.stringify({
         host: SITE_HOST,
         key,
-        keyLocation: indexNowKeyLocation(key),
         urlList: urls,
       }),
     });

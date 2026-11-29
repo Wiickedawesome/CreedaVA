@@ -3,10 +3,11 @@ import { NextResponse } from "next/server";
 /**
  * IndexNow key verification.
  *
- * IndexNow requires the submitting host to prove ownership by serving the key
- * at `https://<host>/<key>.txt` with the key as the entire body. Only the
- * filename is fixed by IndexNow; the key itself is a secret-ish token, so it is
- * supplied as `INDEXNOW_KEY` rather than committed.
+ * IndexNow fetches the key from the host root (`https://<host>/<key>.txt`) and
+ * requires the key to be the entire response body. `proxy.ts` rewrites that root
+ * path here, so the key never has to sit in `public/` — which App Hosting does
+ * not serve reliably. Serving it from a subpath and submitting a `keyLocation`
+ * instead is rejected with HTTP 422, measured 2026-11-29.
  *
  * Served dynamically because the key comes from the runtime environment and
  * App Hosting injects it per revision — a prerendered file would bake in
