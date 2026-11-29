@@ -58,6 +58,9 @@ export {
 // SEO Agent — outreach send-on-approval Firestore trigger
 export { onOutreachEmailApproved } from "./seo/outreach-trigger";
 
+// SEO — announce published posts to Google (sitemap) and IndexNow (Bing)
+export { announceSitemapOnBlogPublish } from "./seo/sitemap-announce";
+
 // Report delivery — sends SEO weekly summary emails when synthesizer writes a delivery doc
 export { onReportDeliveryCreated } from "./report-delivery";
 

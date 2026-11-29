@@ -47,6 +47,14 @@ env:
   # - variable: NEXT_PUBLIC_FIREBASE_VAPID_KEY
   #   value: YOUR_VAPID_KEY
 
+  # IndexNow key (Bing/Yandex instant indexing). Not a secret — IndexNow
+  # requires the key to be publicly readable at
+  # https://creedava.com/indexnow/<key>.txt so the search engine can verify
+  # ownership. Must match INDEXNOW_KEY in functions/.env.creeda-va, which the
+  # publish trigger reads. Generated 2026-11-29.
+  - variable: INDEXNOW_KEY
+    value: c397ebf8ef6dad8f718e2c07efbd503b
+
 # Cache headers
 # Static Next.js assets have content hashes → cache forever (immutable)
 # Prerendered marketing pages → CDN cache 1 h, stale-while-revalidate 24 h
