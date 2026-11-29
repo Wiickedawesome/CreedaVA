@@ -40,6 +40,3 @@ export { FirebaseInit } from "./firebase-init";
 
 // FCM messaging — import from "@/lib/firebase/messaging" only in pages
 // that need push notifications (admin dashboard).
-
-// Trigger Email — import from "@/lib/firebase/trigger-email" only in
-// pages/functions that queue emails.

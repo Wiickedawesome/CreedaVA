@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
     const safeNotes = cleanNotes ? escapeHtml(cleanNotes) : "";
 
     await adminDb.collection("emails").add({
-      recipientEmail: "admin@creedava.com",
+      recipientEmail: "admins@creedava.com",
       subject: `New Booking Request — ${safeName}: ${safeService}`,
       body: `
         <div style="font-family:Roboto,sans-serif;max-width:500px;">

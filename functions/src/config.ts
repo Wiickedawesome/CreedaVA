@@ -25,6 +25,30 @@ export const CONFIG = {
   /** Memory for heavy operations */
   HEAVY_MEMORY: "512MiB" as const,
 
+  /**
+   * Outbound identity for scheduled digests and reports.
+   *
+   * Reports are operational mail to the team, so they should not carry a
+   * personal address. This must be one of `BUSINESS_ADDRESSES` (or a verified
+   * Gmail "Send mail as" alias) or Gmail silently rewrites the From header
+   * back to the authenticated account.
+   */
+  REPORT_SENDER: "feedback@creedava.com" as const,
+
+  /**
+   * Inbox that receives internal operational mail: digests, reports and
+   * CRM notifications. This is the real Google Workspace group — the singular
+   * `admin@creedava.com` is not a configured mailbox and bounces.
+   */
+  ADMIN_RECIPIENT: "admins@creedava.com" as const,
+
+  /**
+   * Outbound identity for CRM/notification mail (new lead, contact, booking).
+   * Must never be the authenticated account: `config.user` is a personal
+   * address, and asserting it makes every operational email look personal.
+   */
+  NOTIFICATION_SENDER: "contact@creedava.com" as const,
+
   /** Firestore batch size for bulk operations */
   BATCH_SIZE: 500,
 

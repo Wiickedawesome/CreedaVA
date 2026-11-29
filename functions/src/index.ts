@@ -62,7 +62,7 @@ export { onOutreachEmailApproved } from "./seo/outreach-trigger";
 export { onReportDeliveryCreated } from "./report-delivery";
 
 // Firestore triggers (automatic sync)
-export { onNewLead, onNewContact, onEmailQueued, onBookingConfirmed } from "./triggers";
+export { onNewLead, onNewContact, onEmailQueued, onEmailCreatedQueued, onBookingConfirmed } from "./triggers";
 
 // Web Search & Market Intelligence (AI access to internet)
 export { webSearch, competitorSearch, industryTrends } from "./web-search";

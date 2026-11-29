@@ -8,7 +8,8 @@
  */
 
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
-import { db, getEmailTransport, getIntegrationConfig } from "./admin";
+import { db, getEmailTransport } from "./admin";
+import { CONFIG } from "./config";
 
 interface ReportDeliveryDoc {
   reportId?: string;
@@ -56,10 +57,7 @@ export const onReportDeliveryCreated = onDocumentCreated(
     const html = buildSeoWeeklySummaryEmail(summary ?? {}, weekEnd);
 
     try {
-      const [transport, emailConfig] = await Promise.all([
-        getEmailTransport(),
-        getIntegrationConfig("email"),
-      ]);
+      const transport = await getEmailTransport();
 
       if (!transport) {
         await event.data!.ref.set(
@@ -69,7 +67,7 @@ export const onReportDeliveryCreated = onDocumentCreated(
         return;
       }
 
-      const from = `"CreedaVA SEO Agent" <${emailConfig?.config.user || "admin@creedava.com"}>`;
+      const from = `"CreedaVA SEO Agent" <${CONFIG.REPORT_SENDER}>`;
       await transport.sendMail({
         from,
         to: recipients.join(", "),

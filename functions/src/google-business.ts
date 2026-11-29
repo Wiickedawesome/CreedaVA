@@ -58,7 +58,9 @@ async function getBusinessClient() {
 // ─── Fetch Reviews ───────────────────────────────────
 
 export const fetchBusinessReviews = onCall(
-  { region: "us-east4", memory: "256MiB" },
+  // Measured 86.9% of 256 MiB at p99 over 7 days (2026-11-28) — the same
+  // headroom problem that killed fetchAnalyticsReport in November.
+  { region: "us-east4", memory: "512MiB" },
   async (request) => {
     verifyAdminEmail(request.auth?.token?.email);
 

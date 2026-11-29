@@ -61,7 +61,9 @@ export const cleanupAnalytics = onSchedule(
 export const cleanupSeoCollections = onSchedule(
   {
     schedule: "0 1 * * 6", // Saturday 01:00 Belize
-    ...functionOptions.scheduled,
+    // 256 MiB was too small: measured 260 MiB in use, so the run was killed
+    // mid-prune. scheduledHeavy = 512 MiB.
+    ...functionOptions.scheduledHeavy,
   },
   async () => {
     const results = await Promise.all([

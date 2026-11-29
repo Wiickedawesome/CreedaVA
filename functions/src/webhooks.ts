@@ -8,6 +8,7 @@
 
 import { onRequest } from "firebase-functions/v2/https";
 import { db, getIntegrationConfig, getEmailTransport } from "./admin";
+import { CONFIG } from "./config";
 import cors from "cors";
 import * as admin from "firebase-admin";
 
@@ -311,13 +312,10 @@ export const handleFormWebhook = onRequest(
             // Send notification email
             if (data.notifyEmail) {
               try {
-                const [transport, emailConfig] = await Promise.all([
-                  getEmailTransport(),
-                  getIntegrationConfig("email"),
-                ]);
+                const transport = await getEmailTransport();
                 if (transport) {
                   await transport.sendMail({
-                    from: `"CreedaVA" <${emailConfig?.config.user || "admin@creedava.com"}>`,
+                    from: `"CreedaVA" <${CONFIG.NOTIFICATION_SENDER}>`,
                     to: data.notifyEmail,
                     replyTo: data.email || undefined,
                     subject: `New message from ${escapeHtml(data.name || "Contact Form")}`,
@@ -373,13 +371,10 @@ export const handleFormWebhook = onRequest(
             // Send notification email if notifyEmail is specified (landing page forms)
             if (data.notifyEmail) {
               try {
-                const [transport, emailConfig] = await Promise.all([
-                  getEmailTransport(),
-                  getIntegrationConfig("email"),
-                ]);
+                const transport = await getEmailTransport();
                 if (transport) {
                   await transport.sendMail({
-                    from: `"CreedaVA" <${emailConfig?.config.user || "admin@creedava.com"}>`,
+                    from: `"CreedaVA" <${CONFIG.NOTIFICATION_SENDER}>`,
                     to: data.notifyEmail,
                     subject: `New lead from ${escapeHtml(data.pageTitle || "Landing Page")}`,
                     html: `

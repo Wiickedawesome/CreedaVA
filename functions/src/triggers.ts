@@ -15,12 +15,16 @@ import {
   onDocumentUpdated,
 } from "firebase-functions/v2/firestore";
 import { db, getIntegrationConfig, getEmailTransport as getTransport } from "./admin";
+import { CONFIG } from "./config";
+import { resolveSenderAddress } from "./business-emails";
 
 // ─── New Lead Notification ───────────────────────────
 // Sends an email to admin when a new lead is captured
 
 export const onNewLead = onDocumentCreated(
-  { document: "leads/{leadId}", region: "us-east4" },
+  // 256 MiB (the default) was too small: measured 258-261 MiB in use, so the
+  // notification email was never sent.
+  { document: "leads/{leadId}", region: "us-east4", memory: CONFIG.HEAVY_MEMORY },
   async (event) => {
     const data = event.data?.data();
     if (!data) return;
@@ -29,12 +33,9 @@ export const onNewLead = onDocumentCreated(
       const transport = await getTransport();
       if (!transport) return;
 
-      const emailConfig = await getIntegrationConfig("email");
-      const adminEmail = emailConfig?.config.user || "admin@creedava.com";
-
       await transport.sendMail({
-        from: `"CreedaVA CRM" <${adminEmail}>`,
-        to: adminEmail,
+        from: `"CreedaVA CRM" <${CONFIG.NOTIFICATION_SENDER}>`,
+        to: CONFIG.ADMIN_RECIPIENT,
         subject: `🔔 New Lead: ${data.name || data.email || "Unknown"}`,
         html: `
           <div style="font-family: Roboto, sans-serif; max-width: 500px;">
@@ -80,13 +81,10 @@ export const onNewContact = onDocumentCreated(
       const transport = await getTransport();
       if (!transport) return;
 
-      const emailConfig = await getIntegrationConfig("email");
-      const adminEmail = emailConfig?.config.user || "admin@creedava.com";
-
       // 1) Notify admin
       await transport.sendMail({
-        from: `"CreedaVA CRM" <${adminEmail}>`,
-        to: adminEmail,
+        from: `"CreedaVA CRM" <${CONFIG.NOTIFICATION_SENDER}>`,
+        to: CONFIG.ADMIN_RECIPIENT,
         subject: `📩 Contact Form: ${data.name || data.email}`,
         html: `
           <div style="font-family: Roboto, sans-serif; max-width: 500px;">
@@ -106,7 +104,7 @@ export const onNewContact = onDocumentCreated(
       // 2) Auto-reply to the person who submitted
       if (data.email) {
         await transport.sendMail({
-          from: `"CreedaVA" <${adminEmail}>`,
+          from: `"CreedaVA" <${CONFIG.NOTIFICATION_SENDER}>`,
           to: data.email,
           subject: "Thank you for contacting CreedaVA!",
           html: `
@@ -135,6 +133,79 @@ export const onNewContact = onDocumentCreated(
 // ─── Email Auto-Send on "queued" Status ──────────────
 // When an email draft is updated to status "queued", auto-send it
 
+/**
+ * Deliver one queued email document and record the outcome on that same
+ * document.
+ *
+ * Shared by the create and update triggers below. They exist as two triggers
+ * because a Firestore `create` produces no `before` snapshot, so an
+ * `onDocumentUpdated` listener can never see it — the booking form writes its
+ * notification with `status: "queued"` already set, which meant every booking
+ * notification since 2026-02-25 was silently never sent.
+ */
+async function deliverQueuedEmail(
+  ref: FirebaseFirestore.DocumentReference,
+  email: { recipientEmail?: string; subject?: string; body?: string; senderEmail?: string },
+  label: string,
+): Promise<void> {
+  if (!email.recipientEmail || !email.subject || !email.body) return;
+
+  try {
+    const transport = await getTransport();
+    if (!transport) {
+      await ref.update({ status: "draft", sendError: "Email SMTP not configured" });
+      return;
+    }
+
+    // `senderEmail` is optional on the document; the resolver rejects any
+    // address the account cannot legitimately send as, so an unset or
+    // unauthorised value falls back to the shared notification identity
+    // instead of the authenticated personal account.
+    const emailConfig = await getIntegrationConfig("email");
+    const fromEmail = resolveSenderAddress(
+      email.senderEmail ?? CONFIG.NOTIFICATION_SENDER,
+      emailConfig?.config,
+    );
+
+    const result = await transport.sendMail({
+      from: `"CreedaVA" <${fromEmail}>`,
+      to: email.recipientEmail,
+      subject: email.subject,
+      html: email.body,
+    });
+
+    await ref.update({ status: "sent", sentAt: new Date(), messageId: result.messageId });
+
+    await db.collection("email-log").add({
+      to: email.recipientEmail,
+      subject: email.subject,
+      status: "sent",
+      messageId: result.messageId,
+      sentAt: new Date(),
+      source: "auto-send-trigger",
+    });
+
+    console.log(`Email ${label} auto-sent to ${email.recipientEmail}`);
+  } catch (err) {
+    console.error("Email auto-send failed:", err);
+    await ref.update({
+      status: "failed",
+      sendError: err instanceof Error ? err.message : "Unknown error",
+    });
+  }
+}
+
+/** An email document saved already `queued` — the booking-form path. */
+export const onEmailCreatedQueued = onDocumentCreated(
+  { document: "emails/{emailId}", region: "us-east4" },
+  async (event) => {
+    const created = event.data?.data();
+    if (created?.status !== "queued") return;
+    await deliverQueuedEmail(event.data!.ref, created, event.params.emailId);
+  },
+);
+
+/** An existing draft flipped to `queued` — the admin-compose path. */
 export const onEmailQueued = onDocumentUpdated(
   { document: "emails/{emailId}", region: "us-east4" },
   async (event) => {
@@ -144,52 +215,8 @@ export const onEmailQueued = onDocumentUpdated(
 
     // Only fire when status changes to "queued"
     if (before.status === after.status || after.status !== "queued") return;
-    if (!after.recipientEmail || !after.subject || !after.body) return;
 
-    try {
-      const transport = await getTransport();
-      if (!transport) {
-        await event.data?.after?.ref.update({
-          status: "draft",
-          sendError: "Email SMTP not configured",
-        });
-        return;
-      }
-
-      const emailConfig = await getIntegrationConfig("email");
-      const fromEmail = emailConfig?.config.user || "admin@creedava.com";
-
-      const result = await transport.sendMail({
-        from: `"CreedaVA" <${fromEmail}>`,
-        to: after.recipientEmail,
-        subject: after.subject,
-        html: after.body,
-      });
-
-      await event.data?.after?.ref.update({
-        status: "sent",
-        sentAt: new Date(),
-        messageId: result.messageId,
-      });
-
-      // Log to email-log
-      await db.collection("email-log").add({
-        to: after.recipientEmail,
-        subject: after.subject,
-        status: "sent",
-        messageId: result.messageId,
-        sentAt: new Date(),
-        source: "auto-send-trigger",
-      });
-
-      console.log(`Email ${event.params.emailId} auto-sent to ${after.recipientEmail}`);
-    } catch (err) {
-      console.error("Email auto-send failed:", err);
-      await event.data?.after?.ref.update({
-        status: "failed",
-        sendError: err instanceof Error ? err.message : "Unknown error",
-      });
-    }
+    await deliverQueuedEmail(event.data!.after.ref, after, event.params.emailId);
   },
 );
 
@@ -211,14 +238,12 @@ export const onBookingConfirmed = onDocumentUpdated(
       const transport = await getTransport();
       if (!transport) return;
 
-      const emailConfig = await getIntegrationConfig("email");
-      const adminEmail = emailConfig?.config.user || "admin@creedava.com";
       const dateStr = after.date
         ? new Date(after.date).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })
         : "TBD";
 
       await transport.sendMail({
-        from: `"CreedaVA" <${adminEmail}>`,
+        from: `"CreedaVA" <${CONFIG.NOTIFICATION_SENDER}>`,
         to: after.email,
         subject: `Booking Confirmed — ${after.service} on ${dateStr}`,
         html: `

@@ -5,8 +5,8 @@
 
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { Timestamp } from "firebase-admin/firestore";
-import { db, getIntegrationConfig, getEmailTransport } from "./admin";
-import { functionOptions } from "./config";
+import { db, getEmailTransport } from "./admin";
+import { CONFIG, functionOptions } from "./config";
 
 /** Shorthand: convert JS Date to Firestore Timestamp (required for where() comparisons). */
 const TS = Timestamp.fromDate;
@@ -34,7 +34,9 @@ const emptySafe = (): FirebaseFirestore.QuerySnapshot =>
 export const dailyDigest = onSchedule(
   {
     schedule: "0 8 * * *",
-    ...functionOptions.scheduled,
+    // 256 MiB was too small: measured 257-262 MiB in use, so the run was
+    // killed before it could send the digest. scheduledHeavy = 512 MiB.
+    ...functionOptions.scheduledHeavy,
   },
   async () => {
     const now = new Date();
@@ -108,14 +110,11 @@ export const dailyDigest = onSchedule(
 
     // Try to send via email if configured
     try {
-      const [transport, emailConfig] = await Promise.all([
-        getEmailTransport(),
-        getIntegrationConfig("email"),
-      ]);
+      const transport = await getEmailTransport();
       if (transport) {
         await transport.sendMail({
-          from: `"CreedaVA" <${emailConfig?.config.user || "admin@creedava.com"}>`,
-          to: emailConfig?.config.user || "admin@creedava.com",
+          from: `"CreedaVA" <${CONFIG.REPORT_SENDER}>`,
+          to: CONFIG.ADMIN_RECIPIENT,
           subject: `CreedaVA Daily Digest — ${now.toLocaleDateString()}`,
           html,
         });
@@ -134,7 +133,9 @@ export const dailyDigest = onSchedule(
 export const weeklyReport = onSchedule(
   {
     schedule: "0 0 * * 1",
-    ...functionOptions.scheduled,
+    // 256 MiB left only ~33 MiB of headroom — measured 87.0% of 256 MiB at
+    // p99 over 7 days (2026-11-28). This was the next OOM waiting to happen.
+    ...functionOptions.scheduledHeavy,
   },
   async () => {
     const now = new Date();
@@ -304,14 +305,11 @@ export const monthlyReport = onSchedule(
 
     // Try to send monthly email
     try {
-      const [transport, emailConfig] = await Promise.all([
-        getEmailTransport(),
-        getIntegrationConfig("email"),
-      ]);
+      const transport = await getEmailTransport();
       if (transport) {
         await transport.sendMail({
-          from: `"CreedaVA" <${emailConfig?.config.user || "admin@creedava.com"}>`,
-          to: emailConfig?.config.user || "admin@creedava.com",
+          from: `"CreedaVA" <${CONFIG.REPORT_SENDER}>`,
+          to: CONFIG.ADMIN_RECIPIENT,
           subject: `CreedaVA Monthly Report — ${monthName}`,
           html,
         });

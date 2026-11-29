@@ -7,8 +7,8 @@
  */
 
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
-import { db, getEmailTransport, getIntegrationConfig } from "../admin";
-
+import { db, getEmailTransport } from "../admin";
+import { CONFIG } from "../config";
 interface OutreachEmailDoc {
   status?: string;
   subject?: string;
@@ -53,8 +53,7 @@ export const onOutreachEmailApproved = onDocumentUpdated(
         );
         return;
       }
-      const integration = await getIntegrationConfig("email");
-      const fromEmail = integration?.config.user || "admin@creedava.com";
+      const fromEmail = CONFIG.NOTIFICATION_SENDER;
       const html = bodyToHtml(after.body);
 
       const result = await transport.sendMail({

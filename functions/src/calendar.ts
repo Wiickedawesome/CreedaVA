@@ -20,6 +20,7 @@ import { onRequest } from "firebase-functions/v2/https";
 import { onDocumentCreated, onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { google, calendar_v3 } from "googleapis";
 import { getIntegrationConfig } from "./admin";
+import { CONFIG } from "./config";
 import cors from "cors";
 import * as admin from "firebase-admin";
 
@@ -310,7 +311,9 @@ export const listCalendarEvents = onCall(
 // ─── Public: Get available booking slots ─────────────
 
 export const getAvailableSlots = onRequest(
-  { region: "us-east4" },
+  // 256 MiB (the default) was too small: measured 258-261 MiB in use, so the
+  // request was killed before it could respond.
+  { region: "us-east4", memory: CONFIG.HEAVY_MEMORY },
   (req, res) => {
     corsHandler(req, res, async () => {
       if (req.method !== "GET") {
