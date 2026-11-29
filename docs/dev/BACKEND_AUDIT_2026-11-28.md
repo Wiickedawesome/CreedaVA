@@ -715,3 +715,23 @@ Do not re-open these — each was decided with the owner:
 - **The 8 historical `emails` docs** — left as a record (§9.5).
 - **`firebase-admin` 14 / `typescript` 7** — both blocked upstream; see repo
   memory before touching either.
+
+## 20. GA4 setup audit — 2026-11-29
+
+Full findings in `docs/dev/GA4_SETUP_AUDIT_2026-11-29.md`. The property itself is
+sound (stream, Firebase link, Ads link, Signals, enhanced measurement, redaction
+all correct). Three things are not:
+
+1. **A fake conversion is feeding Google Ads.** An event create rule turns every
+   `page_view` on `/contact` into `ads_conversion_Book_appointment_1` — 438
+   "conversions" from 25 users in 28 days, against 11 real `form_submission`
+   events from 2 users. Smart bidding is being trained on page views.
+2. **The real conversion is not registered.** `form_submission` is not a key
+   event. `purchase`, `close_convert_lead` and `qualify_lead` are, and all three
+   receive zero events.
+3. **Retention is 2 months**, the minimum — which alone prevents answering
+   "did the sitemap work?" against a baseline.
+
+Also found in code, not settings: `gtag-pageviews.tsx` emits `page_view` twice per
+navigation (`trackEvent` plus `gtag('config', …)`), so page views are inflated
+~2–3×. Not fixed — see §19.3 for why it needs approval.
