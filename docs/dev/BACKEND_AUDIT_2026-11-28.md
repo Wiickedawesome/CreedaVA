@@ -279,8 +279,14 @@ never fire because `integrations/email.config.user` is set to
    `integrations/email.config.pass` (`updateTime` 2026-11-29T02:24:56Z).
    `nodemailer.transporter.verify()` against `smtp.gmail.com:587` returned
    **AUTH OK** for `john@creedava.com` — auth-only check, no mail sent.
-   ⚠️ `lastTestSuccess` / `lastTestedAt` in the doc still read 2026-11-11
-   (`false`) because only the app's own Test Connection button writes them.
+   ✅ **Closed 2026-11-29:** owner clicked Admin → Emails → Test Connection and it
+   passed. Measured on `integrations/email`:
+   `lastTestSuccess: true`, `lastTestMessage: "SMTP connected to smtp.gmail.com as
+   john@creedava.com"`, `lastTestedAt: 2026-11-29T04:25:16.546Z`.
+   ⚠️ Two things that will waste your time later: `lastTestedAt` is stored as a
+   **string**, not a Firestore timestamp (a `timestampValue` read returns null),
+   and `updatedAt` was **not** refreshed by the test — it still reads
+   ⁠2026-11-05. Do not use `updatedAt` to decide whether the integration was tested.
 2. ✅ Done — `weeklyReport` and `fetchBusinessReviews` raised to 512 MiB (§3),
    and `weeklyReport` now emails the digest instead of only writing it (§15).
 3. ✅ Decided — leave `DO_NOT_RETRY` (§2).
@@ -603,3 +609,58 @@ Deployed: all 10 SEO functions (`seoAgentMon`…`seoAgentSun`, `seoAgentMonRanks
 `docs/content/BRIEF_bilingual-virtual-assistant_2026-11-29.md` — the one topic
 where the site has a real differentiator and the SERP is six agency landing
 pages with no guide among them.
+
+## 18. Session close — 2026-11-29
+
+Everything below is measured, not inferred. Working tree clean, all commits
+pushed to `origin/main`.
+
+### Status
+
+| Area | Status |
+|---|---|
+| SMTP / email sending | **DONE** — app password replaced, AUTH OK, Test Connection green (§9.1) |
+| `weeklyReport` emails | **DONE** — was Firestore-only, now sends (§15) |
+| Booking notifications | **DONE** — `onEmailCreatedQueued` added, proven live (§9.6) |
+| Firestore indexes | **DONE** — 28/28 deployed (§4) |
+| Placeholder senders / recipients | **DONE** — `admin@` → `admins@`, no personal sender (§6) |
+| Web vitals | **DONE** — `web_vital` events confirmed in the served chunk (§11) |
+| Sitemap automation | **DONE** — trigger + IndexNow key both verified end to end (§14) |
+| FAQ structured data | **WITHDRAWN** — Google killed the feature in May 2026 (§16) |
+| Topic pipeline | **DONE** — keywords 51→25, 5 briefs archived, guard deployed (§17) |
+| Blog content depth | **NOT STARTED** — owner-only, needs a signed-in admin (§19) |
+| Organic traffic | **UNCHANGED** — 1 click / 104 impressions in 28 days (§10) |
+
+### Commits in this pass
+
+```
+acfd2b0  feat(seo): announce sitemap on publish (trigger + IndexNow key)
+65dd298  fix(seo): serve the IndexNow key at the host root
+f9953f5  docs(audit): record sitemap automation as implemented
+e503bc4  fix(reports): weekly report actually emails the digest
+b32117b  docs(audit): weekly email fixed; FAQ schema withdrawn as dead
+69e9abb  docs(audit): close item 9.6 — booking notifications are fixed
+d540e89  fix(seo): stop non-topics becoming blog drafts
+03b5b56  docs(seo): record topic pipeline cleanup and write the next-post brief
+```
+
+### Incidents in this pass — recorded so they are not repeated
+
+1. **`weeklyReport` was deleted by mistake.** A command labelled as an
+   inspection was actually `firebase functions:delete`; it removed the function.
+   Redeployed and verified (`ACTIVE`, 512 MiB, scheduler `ENABLED` at `0 0 * * 1`).
+   No scheduled run was missed.
+2. **`--project creedava` is not a project.** The real ID is `creeda-va`. The
+   wrong ID fails with `cloudresourcemanager … 403 The caller does not have
+   permission`, which reads exactly like an IAM problem and is not one.
+3. **IndexNow rejects a subpath `keyLocation`.** It answered `422` until the key
+   was served from the host root. `proxy.ts` rewrites `/<key>.txt` onto the app
+   route so `public/` is not involved.
+4. **A Firestore write was made for testing.** `blog/5wu7K0CnGT7QuevRYTCW`
+   (`updatedAt`) was bumped twice to fire the announcement trigger. Content is
+   unchanged; both the Google and IndexNow submissions were real.
+
+### If this resumes later
+
+Start at §19. The one thing that moves traffic is content, and it needs a
+signed-in admin — no code path can do it.
