@@ -533,3 +533,73 @@ still read it — so it is left in place rather than removed. Do not add more.
 The real lever for organic discovery is unchanged and stated in §10: the site
 currently gets 1 click / 104 impressions in 28 days, all from brand
 misspellings. That is a content and internal-linking problem, not a markup one.
+
+## 17. Topic pipeline cleanup — 2026-11-29
+
+The five duplicate drafts were not random model output. `content-briefs` held
+exactly five briefs, all `type: expand-thin-content`, with `keyword` set to a
+**route path** (`/contact`, `/forum`, `/join`, `/news`,
+`/forum/tPYg3AO5YiyhSeALm2t0`). The writer was asked to "write a blog post
+targeting the keyword `/contact`", so every draft became an announcement about
+one of our own pages. That is the whole explanation for the identical shape.
+
+Already fixed in `content-writer.ts` on 2026-11-24 (`looksLikeRoutePath` +
+`PAGE_EXPANSION_BRIEF_TYPES`); these were leftovers from before that fix.
+
+### Actions taken
+
+| Action | Result |
+|---|---|
+| Owner deleted the four `draft` posts | ✅ 3 posts remain |
+| `ready-to-grow-contact-…` set to `draft` (not deleted) | ✅ it was in the live sitemap and was competing with `/contact` |
+| Five route-path briefs set to `archived` with `archivedReason` | ✅ 5/5 |
+| `keywords` cleaned | ✅ 51 → 25 |
+| Guard added | ✅ `functions/src/seo/topic-quality.ts` |
+
+### `keywords` cleanup — what was removed and why
+
+Backup written to `/tmp/keywords-backup-2026-11-29.json` before deleting.
+
+- **14 brand misspellings** — `creeda` (×4, up to 51 impressions), `cre va` (×3),
+  `crediva` (×2), `crevda` (×2), `crevada`, `candreva`, `creed forum`. These are
+  navigational. They are fine to *track*; they must never become an article.
+- **1 wrong-audience query** — `i want a job`.
+- **11 machine-invented phrases** — verified with Google autocomplete on
+  2026-11-29: `elite virtual assistant solutions`, `strategic virtual partner`,
+  `value virtual assistant services`, `dedicated executive support virtual
+  assistant`, `high-level administrative support remote`,
+  `sales funnel copywriting virtual assistant`, `conversion copywriting virtual
+  assistant`, `Strategic Sales Messaging Virtual Assistant`,
+  `High-Converting Landing Page Copy VA`, `specialized virtual assistant for
+  CEOs`, `budget-friendly administrative support`. Every one returned **no**
+  completion, while the base phrases they were derived from are real queries.
+- **1 rewritten, not deleted** — `premium virtual assistant for founders` →
+  `premium virtual assistant`, because Google does complete the base phrase.
+
+⚠️ Autocomplete shows *popular* completions. Absence is a weak-volume signal,
+not proof of zero volume — so low-volume but plausible long tails
+(`compare virtual assistant pricing`, `lead scoring models for small business`,
+`delegate tasks to virtual assistant`) were **kept** rather than over-deleted.
+
+### The guard
+
+`topic-quality.ts` exports one pure rule, `topicRejectionReason()`, returning
+`empty` | `too-short` | `route-path` | `brand-variant` | `job-seeker` | `null`.
+Used in two places so a bad keyword cannot enter either end of the pipeline:
+
+1. `canComposeBlogDraft()` — a rejecting keyword can never become a draft.
+2. `runSynthesizer()` — a brand misspelling with real impressions still shows up
+   as a striking-distance gap, but is filtered out before a brief is written.
+
+Job-seeker detection deliberately matches `job`/`salary`/`career` but **not**
+`hire`/`hiring`, which are buyer intent — `hiring a virtual assistant on a
+budget` is a query worth owning.
+
+Deployed: all 10 SEO functions (`seoAgentMon`…`seoAgentSun`, `seoAgentMonRanks`,
+`seoAgentWedSerp`, `weeklyAISEOReview`). Functions 107 → 152 tests.
+
+### Next topic
+
+`docs/content/BRIEF_bilingual-virtual-assistant_2026-11-29.md` — the one topic
+where the site has a real differentiator and the SERP is six agency landing
+pages with no guide among them.
