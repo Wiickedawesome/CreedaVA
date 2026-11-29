@@ -756,7 +756,15 @@ events. It is now `Active`. It is nonetheless *inert*, because no event carries
 stream's tag settings, which needs the owner's public IP. Not retroactive either
 way.
 
+That IP rule turned out to be **outside GA4**: the stream's Google tag has been
+migrated into a Tag Manager container (`6340470056` / `244234823`), so
+`Configure tag settings → Open` now opens GTM, and `Define internal traffic` lives
+under GTM **Settings → Show more**. Two rules were created (IPv4 `/32` and IPv6
+`/64` — the connection is dual-stack, so an IPv4-only rule would have matched
+nothing) and **published as GTM Version 5**. Note that GTM settings do nothing
+until published: saving only stages them in the workspace.
+
 Left for the owner: pause `ads_conversion_Book_appointment_1` in Google Ads
-(customer `5639208813`) and import `form_submission` as the real conversion; add
-the internal-traffic IP rule; review Property access management. Details in
-the GA4 audit's *Owner-blocked, not done* section.
+(customer `5639208813`) and import `form_submission` as the real conversion; review
+Property access management. Details in the GA4 audit's *Owner-blocked, not done*
+section.

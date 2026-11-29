@@ -190,21 +190,57 @@ events and cannot drop real data. Data filters list re-read: the row now shows
 `Active`.
 
 **Still incomplete — needs the owner.** An *Internal traffic* filter only fires when
-the traffic is first *identified*, and that is a separate setting: Admin → Data
-streams → `13643463474` → **Configure tag settings** → *Define internal traffic*,
-where you add the IP addresses or CIDR ranges to treat as internal. That rule is
-what makes the Google tag append `traffic_type=internal`.
+the traffic is first *identified*, and that is a separate setting. That setting has
+**moved out of GA4**, which is why it reads as missing.
 
-Things to know before doing it:
+### Where "Define internal traffic" actually lives now
 
-- It needs the owner's **public IP**, which the agent does not know and must not
-  guess. Look it up at the moment of setup; a residential IP changes.
-- With a dynamic home IP the rule silently stops matching after the ISP reassigns
-  it, and you get the noise back with no error. Re-check after any router or ISP
-  change.
-- Clicking **Configure tag settings → Open** now routes into the **Google Tag
-  Manager** UI rather than the old inline GA4 panel. No change was made there.
-- Until the IP rule exists, P5 is *armed but inert* — correct, and harmless.
+The stream's Google tag was migrated into a **Tag Manager container**
+(account `6340470056`, container `244234823`). GA4 states this in the panel:
+
+> *"Your Google tag has been upgraded to a Tag Manager container. You can find your
+existing Google tag settings in the Settings tab."*
+
+So the old path GA4 documentation still describes — Admin → Data streams →
+**Configure tag settings** → *Define internal traffic* — no longer resolves. The panel
+opens a GTM iframe instead. The working path is:
+
+**Admin → Data streams → `Creeda-VA` → Configure tag settings → Open**
+→ *(GTM panel)* → **Settings** → **Show more** → **Define internal traffic**
+
+⚠️ **GTM settings are not live until published.** Saving a rule only adds it to the
+workspace; the container header then reads `Workspace Changes: N`. Publish via
+**Submit → Publish and Create Version → Publish**. A saved-but-unpublished rule is
+indistinguishable in the list from a live one — this is the same class of trap as
+leaving the GA4 filter in `Testing`.
+
+### What was configured — 2026-11-29
+
+Two rules were created rather than one rule with two IP rows, because GA4 does not
+document whether multiple IP conditions in one rule are OR'd; separate rules are
+unambiguously independent.
+
+| # | Rule name | `traffic_type` | Match |
+|---|---|---|---|
+| 1 | `Owner home (Comcast TN)` | `internal` | CIDR `174.161.1.222/32` |
+| 2 | `Owner home IPv6 (Comcast TN)` | `internal` | CIDR `2601:840:8700:550::/64` |
+
+**Both stacks matter.** PTR for the IPv4 is `c-174-161-1-222.hsd1.tn.comcast.net` —
+a Comcast residential line. The browser resolves over IPv6 through this connection,
+so an IPv4-only rule would have matched nothing.
+
+**Status — PUBLISHED.** Container **Version 5**, `Live, Latest`, published
+2026-11-29 13:18 by `john@creedava.com`, description listing both rules.
+`Workspace Changes` returned to 0.
+
+⚠️ **Residual risk, stated plainly.** `174.161.1.222/32` is a **DHCP** residential
+address. When Comcast reassigns it the rule silently stops matching and the noise
+returns with no error and no alert. The IPv6 `/64` is the sturdier half but can also
+change. Re-check after any router replacement, modem swap, or ISP communication. The
+check is: Admin → Data filters → does the dashboard still count your own visits?
+
+Rollback, if ever needed: GTM → Versions → publish **Version 4**. But excluded data
+is not recoverable, so rollback only stops further loss.
 
 ## Verified healthy — do not "fix" these
 
@@ -245,6 +281,7 @@ so the "verified by" column is an observed stored value rather than a UI toast.
 | P3 | Created event-scoped dimensions `Page`→`page`, `Form name`→`formName` | `customDimensions: 2` |
 | P4 | One `page_view` per navigation (`490db93`) | `tsc`, lint, 615/615 tests, build |
 | P5 | `Internal Traffic` data filter Testing → **Active** | Data filters row reads `Active` |
+| P5 | Internal-traffic IP rules created in the GTM container and **published** | Container Version 5 `Live, Latest`; workspace changes 0 |
 
 ### Owner-blocked, not done
 
@@ -254,11 +291,25 @@ so the "verified by" column is an observed stored value rather than a UI toast.
    `form_submission` from GA4 as the booking conversion. Until this is done the
    Ads account has no working conversion action — which stops the bad bidding but
    also stops learning.
-2. **Internal traffic IP rule for P5.** Admin → Data streams → `13643463474` →
-   Configure tag settings → *Define internal traffic*. Needs your public IP.
-3. **Property access review.** `accessBindings` is still unreadable by the service
+2. **Property access review.** `accessBindings` is still unreadable by the service
    account (`analytics.manage.users` not held). Check Admin → Property access
    management and confirm only intended people hold Editor or Administrator.
+
+### Ads account IDs — measured, worth reconciling
+
+Three different identifiers appeared in one afternoon. They are not necessarily
+three accounts:
+
+| ID | Where seen | What it is |
+|---|---|---|
+| `5639208813` | GA4 → Admin → Product links → Google Ads | Ads **customer ID** (10-digit) |
+| `AW-18200615801` | GTM container → Google destinations | Ads **Google tag / conversion ID** |
+| `8685891313` | Ads tab URL, `mode=signup` | Google's own **campaign-signup** flow ID |
+
+The first two are different ID namespaces for the same account and normally do not
+match. Before pausing any conversion, confirm which account the Ads console is
+actually showing — an action paused in the wrong account does nothing.
+
 
 ## Optional, not recommended yet
 
