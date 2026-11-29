@@ -385,3 +385,75 @@ generation, so the `export const revalidate` values on `about`, `contact`, `faq`
 `pricing`, `privacy` and `terms` are silently ignored. Fixing it means moving
 locale out of a server cookie read — an architecture change with hreflang
 implications, deliberately not attempted here.
+
+## 12. Where the 102 GA4 users actually come from — measured 2026-11-29
+
+Queried the GA4 Data API with the `google-analytics` integration service account
+(28 days, `sessionDefaultChannelGroup` + `sessionSource`). This is authoritative
+API data, not a screen read.
+
+| Channel | Users | Sessions |
+|---|---|---|
+| **Direct** | **93** | 128 |
+| Organic Search | 7 | 53 |
+| Paid Search | 4 | 4 |
+| Referral | 1 | 1 |
+| Unassigned | 1 | 1 |
+
+By source: `(direct)` 93 · `google` 9 · `bing` 2 · one Visual Studio dev-tunnel
+referrer · one `join-page`.
+
+**Conclusion:** ~91 % of traffic is Direct — i.e. no referrer, which is you, the
+team, dev/preview checks and bot traffic. Genuine organic discovery is **7 users
+in 28 days**, consistent with GSC reporting 1 click. The site is not failing to
+convert; it is barely being found.
+
+## 13. Does Creeda AI have Search Console access? — yes, already wired
+
+Verified end to end:
+
+| Step | Location |
+|---|---|
+| Tool declared for the model | `lib/firebase/ai-tools.ts:598` `fetch_search_console_data` |
+| Tool passed to Gemini on every request | `app/api/ai/route.ts:274` `tools: [ALL_TOOLS]` |
+| Handler registered | `lib/firebase/ai-tool-executor.ts:472` |
+| Callable wrapper | `lib/firebase/cloud-functions.ts:238` `cloudFetchSearchConsoleData` |
+| Callable implementation | `functions/src/search-console.ts` |
+| Credential | `integrations/search-console.config.serviceAccountKey` |
+
+All three consumers — the AI tool, the scheduled agent and the admin Test button
+— resolve to the **same** service account,
+`creeda-va-integrations@creeda-va.iam.gserviceaccount.com`, on
+`sc-domain:creedava.com`. Nothing extra needs granting.
+
+The scheduled agent reaches GSC directly, without a callable, in
+`functions/src/seo/rank-history.ts`, `functions/src/seo/keyword-gaps.ts` and
+`functions/src/scheduled-seo.ts`.
+
+⚠️ Single point of failure: rotating or deleting that key breaks the AI tool, the
+scheduled rank-history and keyword-gap skills, and the admin connectivity test at
+the same moment.
+
+⚠️ The callable requires the caller's email to end with `@creedava.com`, and tool
+execution happens in the browser, so GSC data reaches the AI only for a signed-in
+admin. That is the intended behaviour.
+
+## 14. Sitemap automation — proposal, not implemented
+
+Measured baseline: the sitemap is healthy. 5 consecutive requests returned
+`200`, ~0.45-0.50 s, byte-identical, valid XML, 15 URLs, 5 distinct `lastmod`
+values. It is **not** broken — so the 2026-05-02 `lastDownloaded` is not a
+technical fault on our side.
+
+No automation exists today: `grep` for `sitemaps.submit`, `ping?sitemap` and
+`IndexNow` across `functions/`, `app/`, `lib/` and `scripts/` returns nothing.
+
+Proposed (awaiting approval): an `onDocumentCreated` / `onDocumentUpdated`
+trigger on `blog` that calls `searchconsole.sitemaps.submit` for
+`https://creedava.com/sitemap.xml` when a post is published, plus IndexNow for
+Bing (Bing already sends 2 users). One API call per publish, no polling.
+
+Honest limitation: Google re-reads a submitted sitemap on its own schedule and
+resubmission does not guarantee a faster crawl. The lever that actually moves
+this is content depth and internal links, not sitemap pings. Do not expect
+traffic from the trigger alone.
