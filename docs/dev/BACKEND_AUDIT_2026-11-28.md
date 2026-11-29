@@ -438,22 +438,55 @@ the same moment.
 execution happens in the browser, so GSC data reaches the AI only for a signed-in
 admin. That is the intended behaviour.
 
-## 14. Sitemap automation — proposal, not implemented
+## 14. Sitemap automation — IMPLEMENTED and verified 2026-11-29
 
 Measured baseline: the sitemap is healthy. 5 consecutive requests returned
 `200`, ~0.45-0.50 s, byte-identical, valid XML, 15 URLs, 5 distinct `lastmod`
 values. It is **not** broken — so the 2026-05-02 `lastDownloaded` is not a
 technical fault on our side.
 
-No automation exists today: `grep` for `sitemaps.submit`, `ping?sitemap` and
-`IndexNow` across `functions/`, `app/`, `lib/` and `scripts/` returns nothing.
+**Status: DONE.** Two independent channels, fired by content change rather than a
+timer, because the measured cause of the stale sitemap was a publish event nobody
+reacted to:
 
-Proposed (awaiting approval): an `onDocumentCreated` / `onDocumentUpdated`
-trigger on `blog` that calls `searchconsole.sitemaps.submit` for
-`https://creedava.com/sitemap.xml` when a post is published, plus IndexNow for
-Bing (Bing already sends 2 users). One API call per publish, no polling.
+| Piece | Location | State |
+|---|---|---|
+| Trigger | `functions/src/seo/sitemap-announce.ts` — `announceSitemapOnBlogPublish`, `onDocumentWritten` on `blog/{postId}`, `us-east4`, 256MiB | deployed |
+| Google | `searchconsole.sitemaps.submit` with `integrations/search-console` SA, `webmasters` scope | works |
+| IndexNow | `https://api.indexnow.org/indexnow` | works |
+| Key file | `app/indexnow/[key]/route.ts`, rewritten from `/<key>.txt` by `proxy.ts` | live, 200 |
+
+### Evidence (all measured)
+
+Manual Firestore write to `blog/5wu7K0CnGT7QuevRYTCW` (`updatedAt` bump) produced,
+in Cloud Logging:
+
+```json
+{"postId":"5wu7K0CnGT7QuevRYTCW","slug":"creedava-right-choice",
+ "google":"submitted","indexNow":"submitted"}
+```
+
+Route behaviour on the real domain:
+
+| Request | Result |
+|---|---|
+| `GET /c397ebf8…503b.txt` | `200`, `text/plain; charset=utf-8`, 32 bytes, body byte-exact |
+| `GET /deadbeefdeadbeef.txt` | `404` |
+| `GET /indexnow/<key>` (no `.txt`) | `404` |
+| `GET /xyz.txt` | `404` |
+
+### The one real trap — IndexNow rejects a subpath `keyLocation`
+
+First deploy served the key only at `/indexnow/<key>.txt` and sent that URL as
+`keyLocation`. IndexNow answered **`422 InvalidRequestParameters — One or more URLs
+are not related to your site verified through the keylocation parameter`**, and it
+did so for `https://creedava.com/` as well as for an article URL — so the rejection
+was about the custom path, not about which URLs were submitted. Omitting
+`keyLocation` returned `202` (accepted, key pending validation), then `200` once
+the root file was reachable. `proxy.ts` now rewrites `/<key>.txt` onto the route, so
+the key never has to sit in `public/`, which App Hosting does not serve.
 
 Honest limitation: Google re-reads a submitted sitemap on its own schedule and
-resubmission does not guarantee a faster crawl. The lever that actually moves
-this is content depth and internal links, not sitemap pings. Do not expect
-traffic from the trigger alone.
+resubmission does not guarantee a faster crawl. The lever that actually moves this
+is content depth and internal links, not sitemap pings. Do not expect traffic from
+the trigger alone.
