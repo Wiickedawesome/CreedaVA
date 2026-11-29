@@ -57,11 +57,30 @@ describe("canComposeBlogDraft", () => {
   });
 
   it("stops retrying once the attempt cap is reached", () => {
+    // Real keyword, not a fragment: the topic gate rejects anything shorter
+    // than three characters, which would confound this assertion.
     expect(
-      canComposeBlogDraft(brief({ type: "striking-distance", keyword: "va", draftAttempts: 2 })),
+      canComposeBlogDraft(
+        brief({ type: "striking-distance", keyword: "virtual assistant", draftAttempts: 2 }),
+      ),
     ).toBe(true);
     expect(
-      canComposeBlogDraft(brief({ type: "striking-distance", keyword: "va", draftAttempts: 3 })),
+      canComposeBlogDraft(
+        brief({ type: "striking-distance", keyword: "virtual assistant", draftAttempts: 3 }),
+      ),
     ).toBe(false);
+  });
+
+  it("rejects keywords that are not topics, whatever the brief type", () => {
+    // All three were live entries in `keywords` on 2026-11-29.
+    expect(canComposeBlogDraft(brief({ keyword: "creeda" }))).toBe(false);
+    expect(canComposeBlogDraft(brief({ keyword: "i want a job" }))).toBe(false);
+    expect(canComposeBlogDraft(brief({ keyword: "va" }))).toBe(false);
+  });
+
+  it("still accepts a real query with a brief type the writer has not seen", () => {
+    expect(
+      canComposeBlogDraft(brief({ type: "some-future-type", keyword: "bilingual virtual assistant" })),
+    ).toBe(true);
   });
 });

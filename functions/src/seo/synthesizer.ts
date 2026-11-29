@@ -18,6 +18,7 @@ import { matchesBrand } from "./backlinks";
 import { writeBlogDraftsFromBriefs } from "./content-writer";
 import { injectInternalLinks } from "./internal-links";
 import { syncFindings, type FindingInput } from "./findings";
+import { isUsableTopic } from "./topic-quality";
 import type { SkillContext, SkillResult } from "./types";
 
 const SEVEN_DAYS_MS = 7 * 86_400_000;
@@ -145,6 +146,10 @@ export async function runSynthesizer(ctx: SkillContext): Promise<SkillResult> {
     const striking = gaps.docs
       .map((d) => ({ id: d.id, ...d.data() }))
       .filter((g) => (g as { type?: string }).type === "striking-distance")
+      // A brand misspelling really does accrue impressions, so it really does
+      // surface as a striking-distance gap — but it is not an article topic.
+      // Tracked in Search Console either way; just never turned into a brief.
+      .filter((g) => isUsableTopic((g as { keyword?: string }).keyword))
       .sort((a, b) => ((b as { priority?: number }).priority ?? 0) - ((a as { priority?: number }).priority ?? 0))
       .slice(0, 10);
 

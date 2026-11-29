@@ -20,6 +20,7 @@
 import { db } from "../admin";
 import type { SeoAgentConfigDoc } from "./types";
 import { isApprovedThumbnail, pickFeaturedImage, thumbnailPromptList } from "./thumbnails";
+import { isUsableTopic } from "./topic-quality";
 
 interface BriefDoc {
   id: string;
@@ -66,30 +67,24 @@ const MAX_DRAFT_ATTEMPTS = 3;
 const PAGE_EXPANSION_BRIEF_TYPES = new Set(["expand-thin-content", "competitor-gap"]);
 
 /**
- * True when a brief's `keyword` is really a route path.
- *
- * Belt and braces against the same class of bug: even if a future brief type
- * is added without updating the set above, a path can never be a query, so it
- * can never become an article topic.
- */
-function looksLikeRoutePath(value: string): boolean {
-  return value.startsWith("/");
-}
-
-/**
  * Can this brief become a blog draft?
  *
  * Pure, and exported, because the rule is the fix for a real defect: it decides
- * whether the writer is allowed to create a document in `blog`. A brief fails
- * when it already produced a draft, has no topic, has exhausted its retries, or
- * describes work on an existing page rather than a new article.
+ * whether the writer is allowed to create a document in `blog`.
+ *
+ * Rejection reasons, all of which were seen in production:
+ *   - it already produced a draft;
+ *   - it describes work on an existing page, not a new article;
+ *   - it exhausted its retries;
+ *   - its keyword is not a topic at all — a route path, a brand misspelling, or
+ *     a job-seeker query. That last check lives in `topic-quality.ts` so the
+ *     brief-creating and draft-writing halves share one rule.
  */
 export function canComposeBlogDraft(brief: BriefDoc): boolean {
   if (brief.blogId) return false;
-  if (!brief.keyword) return false;
   if ((brief.draftAttempts ?? 0) >= MAX_DRAFT_ATTEMPTS) return false;
   if (brief.type && PAGE_EXPANSION_BRIEF_TYPES.has(brief.type)) return false;
-  return !looksLikeRoutePath(brief.keyword);
+  return isUsableTopic(brief.keyword);
 }
 
 export async function writeBlogDraftsFromBriefs(
