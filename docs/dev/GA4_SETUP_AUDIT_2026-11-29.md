@@ -1,7 +1,16 @@
 # GA4 setup audit — measured 2026-11-29
 
-Read-only audit of the live GA4 property via the Admin API from the
-`creeda-va-integrations` service account. No setting was changed by the agent.
+Audit of the live GA4 property via the Admin API from the
+`creeda-va-integrations` service account, followed by hands-on remediation in the
+GA4 browser UI (2026-11-29).
+
+**Status: P0, P1, P2, P3, P4 and P5 are applied and re-verified by API read.**
+One owner-blocked item remains — the Google Ads side of P0, which needs a signed-in
+Ads session. See [Remediation applied](#remediation-applied--2026-11-29).
+
+The service account holds `analytics.readonly`, so it could read settings but not
+write them. Every change below was made through the browser UI and then re-read
+through the API to confirm the stored value — not inferred from a success toast.
 
 | | |
 |---|---|
@@ -44,6 +53,13 @@ the rule that maps `page_view` on `/contact` to
 and repoint or pause that action, because deleting the rule leaves Ads with no
 incoming conversion.
 
+**Status — GA4 half DONE, Ads half BLOCKED.** The create rule was deleted; API
+re-read returns `eventCreateRules: {}`. The Google Ads conversion action
+`ads_conversion_Book_appointment_1` still exists at customer `5639208813` and now
+receives nothing, so it will simply stop reporting. Pausing it in Ads needs a
+signed-in Google Ads session — the agent's browser session is not authenticated
+there and did not attempt credentials.
+
 ## P1 — the real conversion is not marked as one
 
 `form_submission` is the only genuine conversion the site produces and it is
@@ -64,6 +80,17 @@ Events the site actually sends (from source, all route-scoped):
 Fix: mark `form_submission` as a key event. Leave `purchase` alone or delete it —
 harmless either way once nothing claims it is a conversion.
 
+**Status — DONE.** Unmarked `ads_conversion_Book_appointment_1`,
+`close_convert_lead` and `qualify_lead`; marked `form_submission`. API re-read:
+`keyEvents: [purchase, form_submission]`. GA4 will not let `purchase` be unmarked
+(standard event, toggle disabled), so it stays.
+
+Note on sequencing: the quoted UI warning when unmarking a key event reads *"If you
+unmark this key event, then no data for this event will be associated with
+conversions in any linked account such as Google Ads."* That is the desired
+outcome here, but it also means Ads lost its feed in the same minute the create
+rule was deleted — the two changes are coupled, not independent.
+
 ## P2 — data retention is the 2-month minimum
 
 `eventDataRetention: TWO_MONTHS` (the floor). `userDataRetention: FOURTEEN_MONTHS`.
@@ -73,6 +100,11 @@ impossible, so the question "did the sitemap and IndexNow work?" cannot be
 answered against a baseline in a few weeks. There is no reason not to hold 14
 months — it costs nothing on the free tier except storage, which is pruned
 anyway.
+
+**Status — DONE.** Admin → Data collection and modification → Data retention set
+to **14 months**. API re-read: `eventDataRetention: FOURTEEN_MONTHS`,
+`userDataRetention: FOURTEEN_MONTHS`. Not retroactive — the 2 months already aged
+out are gone.
 
 ## P3 — zero custom dimensions, while the site sends real parameters
 
@@ -94,6 +126,21 @@ dimensions**, so in practice they are invisible:
 Start with `page` and `formName`; they are the two that make the dashboard
 usable.
 
+**Status — DONE (first two only).** Admin → Data display → Custom definitions →
+Create custom dimension, scope **Event**:
+
+| Dimension name | Parameter |
+|---|---|
+| `Page` | `page` |
+| `Form name` | `formName` |
+
+API re-read: `customDimensions: 2`. The other four parameters in the table remain
+unregistered — add them only if a report needs them, since each one is a permanent
+schema slot.
+
+Caveat: custom dimensions are not retroactive either. `Page` and `Form name` only
+have values on events collected after creation.
+
 ## P4 — `page_view` is counted two or three times per navigation
 
 Not a settings problem — a code bug. `components/layout/gtag-pageviews.tsx`
@@ -112,9 +159,52 @@ Measured: **5,062 `page_view` / 106 users** (≈48 each) against 334
 `session_start`. Users and sessions are unaffected (they deduplicate), but page
 views per session, engagement rate and "top pages" are all inflated roughly 2–3×.
 
-This is **not fixed** — it changes analytics behaviour and needs approval. The
-clean fix is `send_page_view: false` on the inline `config` and a single
-`trackEvent("page_view")`.
+**Status — FIXED** in `490db93` `fix(analytics): count page_view once per navigation`.
+`trackEvent` was split so Firestore logging no longer implies a GA4 hit
+(`logFirestoreEvent`), the inline config now carries `send_page_view: false`, and
+`gtag-pageviews.tsx` emits exactly one `page_view` per navigation.
+
+Verified by `tsc --noEmit` clean, lint clean, 615/615 tests, production build OK.
+The 2–3× inflation already recorded cannot be corrected — GA4 has no historical
+rewrite. Treat any page-view-per-session figure before `490db93` as roughly 2–3×
+the truth; sessions and users are unaffected.
+
+## P5 — the internal-traffic filter was in Testing, so it excluded nothing
+
+Admin → Data collection and modification → **Data filters** held one filter:
+
+| Name | Operation | Condition | State found |
+|---|---|---|---|
+| Internal Traffic | Exclude | `traffic_type` exactly matches `internal` | **Testing** |
+
+In *Testing* state a filter does not exclude anything — matching events are merely
+tagged with a `Test data filter name` dimension for inspection. Every internal
+visit was therefore counted normally, which is the likely source of the noisy
+headline tiles ("Active users 108, increased by 134.8%", "United States traffic
+surge — 166 views from 0", "/contact views 0 → 48").
+
+**Status — filter set to ACTIVE.** GA4 showed the *"Filter changes are by nature
+destructive and irreversible"* warning; activating is nonetheless safe here because
+**nothing on the site sends `traffic_type=internal`**, so the filter matches no
+events and cannot drop real data. Data filters list re-read: the row now shows
+`Active`.
+
+**Still incomplete — needs the owner.** An *Internal traffic* filter only fires when
+the traffic is first *identified*, and that is a separate setting: Admin → Data
+streams → `13643463474` → **Configure tag settings** → *Define internal traffic*,
+where you add the IP addresses or CIDR ranges to treat as internal. That rule is
+what makes the Google tag append `traffic_type=internal`.
+
+Things to know before doing it:
+
+- It needs the owner's **public IP**, which the agent does not know and must not
+  guess. Look it up at the moment of setup; a residential IP changes.
+- With a dynamic home IP the rule silently stops matching after the ISP reassigns
+  it, and you get the noise back with no error. Re-check after any router or ISP
+  change.
+- Clicking **Configure tag settings → Open** now routes into the **Google Tag
+  Manager** UI rather than the old inline GA4 panel. No change was made there.
+- Until the IP rule exists, P5 is *armed but inert* — correct, and harmless.
 
 ## Verified healthy — do not "fix" these
 
@@ -138,9 +228,37 @@ correct and worth keeping.
   insufficient authentication scopes` — the service account holds `analytics.readonly`,
   and reading user permissions needs `analytics.manage.users`. Confirm the member
   list in the UI instead.
-- **Data filters.** `dataFilters` returned 404 on both `v1beta` and `v1alpha`;
-  the endpoint did not resolve, so their existence is unknown. Check Admin → Data
-  settings → Data filters manually.
+- **Data filters.** `dataFilters` returned 404 on both `v1beta` and `v1alpha`; the
+  endpoint did not resolve. Checked in the UI instead — see P5. One filter,
+  `Internal Traffic`, found in *Testing* and now *Active*.
+
+## Remediation applied — 2026-11-29
+
+Every row below was changed in the GA4 UI and then re-read through the Admin API,
+so the "verified by" column is an observed stored value rather than a UI toast.
+
+| # | Change | Verified by |
+|---|---|---|
+| P0 | Deleted event create rule mapping `page_view` + `/contact` → `ads_conversion_Book_appointment_1` | `eventCreateRules: {}` |
+| P1 | Unmarked `ads_conversion_Book_appointment_1`, `close_convert_lead`, `qualify_lead`; marked `form_submission` | `keyEvents: [purchase, form_submission]` |
+| P2 | Data retention 2 → **14 months** (event and user) | `eventDataRetention` / `userDataRetention` = `FOURTEEN_MONTHS` |
+| P3 | Created event-scoped dimensions `Page`→`page`, `Form name`→`formName` | `customDimensions: 2` |
+| P4 | One `page_view` per navigation (`490db93`) | `tsc`, lint, 615/615 tests, build |
+| P5 | `Internal Traffic` data filter Testing → **Active** | Data filters row reads `Active` |
+
+### Owner-blocked, not done
+
+1. **Google Ads cleanup for P0.** Sign in at `ads.google.com`, customer
+   `5639208813` → Goals → Conversions. Pause or remove
+   `ads_conversion_Book_appointment_1` (it now receives nothing), and import
+   `form_submission` from GA4 as the booking conversion. Until this is done the
+   Ads account has no working conversion action — which stops the bad bidding but
+   also stops learning.
+2. **Internal traffic IP rule for P5.** Admin → Data streams → `13643463474` →
+   Configure tag settings → *Define internal traffic*. Needs your public IP.
+3. **Property access review.** `accessBindings` is still unreadable by the service
+   account (`analytics.manage.users` not held). Check Admin → Property access
+   management and confirm only intended people hold Editor or Administrator.
 
 ## Optional, not recommended yet
 

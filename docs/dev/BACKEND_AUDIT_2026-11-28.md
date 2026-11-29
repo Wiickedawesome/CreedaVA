@@ -732,6 +732,31 @@ all correct). Three things are not:
 3. **Retention is 2 months**, the minimum — which alone prevents answering
    "did the sitemap work?" against a baseline.
 
-Also found in code, not settings: `gtag-pageviews.tsx` emits `page_view` twice per
-navigation (`trackEvent` plus `gtag('config', …)`), so page views are inflated
-~2–3×. Not fixed — see §19.3 for why it needs approval.
+Also found in code, not settings: `gtag-pageviews.tsx` emitted `page_view` twice
+per navigation (`trackEvent` plus `gtag('config', …)`), so page views were
+inflated ~2–3×. Fixed in `490db93` — see §20.1.
+
+### 20.1 Remediation — applied the same day
+
+All five findings are fixed, each re-read through the Admin API after the change
+rather than trusted from a UI toast:
+
+| Finding | Change | Verified |
+|---|---|---|
+| Fake conversion | event create rule deleted | `eventCreateRules: {}` |
+| Unregistered conversion | `form_submission` marked; 3 dead key events unmarked | `keyEvents: [purchase, form_submission]` |
+| Retention | 2 → 14 months | `FOURTEEN_MONTHS` (event and user) |
+| No custom dimensions | `Page`→`page`, `Form name`→`formName`, event scope | `customDimensions: 2` |
+| Double page_view | one hit per navigation | `490db93` — tsc, lint, 615/615 tests, build |
+
+A sixth finding surfaced during the browser pass: the **Internal Traffic data
+filter was in `Testing` state**, where it excludes nothing and only tags matching
+events. It is now `Active`. It is nonetheless *inert*, because no event carries
+`traffic_type=internal` — that requires an internal-traffic IP rule under the
+stream's tag settings, which needs the owner's public IP. Not retroactive either
+way.
+
+Left for the owner: pause `ads_conversion_Book_appointment_1` in Google Ads
+(customer `5639208813`) and import `form_submission` as the real conversion; add
+the internal-traffic IP rule; review Property access management. Details in
+the GA4 audit's *Owner-blocked, not done* section.
