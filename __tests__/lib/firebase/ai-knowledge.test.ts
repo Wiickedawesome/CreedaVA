@@ -193,7 +193,7 @@ describe("retrieveKnowledge", () => {
     expect(gaps[0].text).toContain("bilingual virtual assistant");
 
     const digest = await retrieveKnowledge("weekly SEO digest");
-    expect(digest[0].url).toBe("/admin/seo?section=agent&tab=digest");
+    expect(digest[0].url).toBe("/admin/seo?section=agent");
     expect(digest[0].text).toContain("lessons written 1");
 
     const runs = await retrieveKnowledge("SEO agent last run");

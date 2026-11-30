@@ -20,7 +20,6 @@ export const ADMIN_ROUTE_ALIASES = {
   seoBriefs: "/admin/seo?section=agent&tab=briefs",
   seoOutreach: "/admin/emails?tab=outreach",
   seoCitations: "/admin/keywords?tab=gaps",
-  seoDigest: "/admin/seo?section=agent&tab=digest",
   seoAgent: "/admin/seo?section=agent",
   seoTasks: "/admin/metadata?section=findings",
   seoRankings: "/admin/keywords?tab=rankings",

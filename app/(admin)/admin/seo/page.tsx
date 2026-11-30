@@ -35,7 +35,7 @@ function SectionSkeleton({ label }: { label: string }) {
 }
 
 /**
- * Runs, briefs and the weekly digest.
+ * Runs and briefs.
  *
  * There is no section switcher: `agent` was its only entry, so the strip was a
  * permanent single tab wedged between the page title and the real tabs. The
@@ -66,7 +66,7 @@ export default function AgentPage() {
     <div className="space-y-6">
       <PageHeader
         title="Agent"
-        description="Eight skills run on a weekly rotation. Runs is what fired, Briefs is what it drafted, Digest is the summary."
+        description="Eight skills run on a weekly rotation. Runs is what fired, Briefs is what it drafted."
       />
       <Suspense fallback={<SectionSkeleton label="Loading…" />}>
         <AgentDashboard />

@@ -572,3 +572,18 @@ fallback present, no `<head>` at all, empty description before a real one).
 | `statusVariant` keys `todo`, `done`, `blocked`, `planning`, `active`, `on-hold`, `completed`, `cancelled` | This is a lookup keyed by plain strings shared across entities. `active`, `completed`, and `planning` are used by campaigns, bookings, and landing pages. Removing the "task" ones would silently break badge colours elsewhere. |
 | `Priority` / `PRIORITIES` | Used outside tasks. |
 | `"Project management"` in the AI system prompt's CORE SERVICES list | That is a service the business sells, not an admin feature. |
+
+---
+
+## 11. SEO Agent Digest tab (2026-11-30)
+
+The Agent page (`/admin/seo`) had three tabs: Runs, Briefs, Digest. The Digest tab
+read general `AIReport` weeklies, not the SEO synthesizer's `kind: "seo-weekly"`
+report, so the actual SEO digest never appeared there. The weekly digest is already
+emailed and indexed for Creeda AI, so the tab was removed.
+
+- `/admin/seo` now has **Runs** and **Briefs** only.
+- Legacy `?tab=digest` links fall back to Runs.
+- `weekly-digest-section.tsx` was deleted.
+- The server `weeklyReport` schedule and `useScheduledReports` hook were kept; this
+  change removed a confusing UI tab, not report generation.

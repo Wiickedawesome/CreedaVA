@@ -254,7 +254,7 @@ function buildSeoInsightSources(
     sources.push({
       id: `seo-report:${report.id}`,
       title: `SEO weekly digest — ${shortDate(report.generatedAt)}`,
-      url: ADMIN_ROUTE_ALIASES.seoDigest,
+      url: ADMIN_ROUTE_ALIASES.seoAgent,
       kind: "seo",
       text: `Creeda's SEO agent synthesizer ran for the week ending ${shortDate(
         report.generatedAt,
