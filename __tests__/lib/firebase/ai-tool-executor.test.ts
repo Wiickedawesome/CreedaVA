@@ -117,6 +117,16 @@ describe("AI Tool Executor", () => {
       expect(result.response).toHaveProperty("opportunities");
     });
 
+    it("reads SEO outcome lessons without confirmation", async () => {
+      const result = await executeTool({
+        name: "get_seo_lessons",
+        args: { outcome: "improved", limit: 5 },
+      });
+      expect(result.requiresConfirmation).toBe(false);
+      expect(result.response).toHaveProperty("success", true);
+      expect(result.response).toHaveProperty("lessons");
+    });
+
     it("reads SEO agent status without confirmation", async () => {
       const result = await executeTool({
         name: "get_seo_agent_status",

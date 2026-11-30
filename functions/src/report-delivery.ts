@@ -100,6 +100,15 @@ function row(label: string, value: unknown): string {
   </tr>`;
 }
 
+function escapeHtml(value: string): string {
+  return value.replace(
+    /[&<>"']/g,
+    (char) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ??
+      char,
+  );
+}
+
 function buildSeoWeeklySummaryEmail(
   summary: Record<string, unknown>,
   weekEnd: string,
@@ -109,6 +118,18 @@ function buildSeoWeeklySummaryEmail(
     linksInserted?: number;
     suggestionsWritten?: number;
   } | undefined;
+  const lessons = summary.lessons as {
+    written?: number;
+    improved?: number;
+    declined?: number;
+    flat?: number;
+  } | undefined;
+  const topLessons = Array.isArray(summary.topLessons)
+    ? (summary.topLessons as string[])
+    : [];
+  const lessonNote = lessons?.written
+    ? `${lessons.improved ?? 0} improved, ${lessons.declined ?? 0} declined, ${lessons.flat ?? 0} flat.`
+    : "No new lessons yet. A finding becomes measurable about a week after it is fixed.";
 
   return `
 <div style="font-family:Roboto,sans-serif;max-width:620px;margin:0 auto;">
@@ -134,6 +155,17 @@ function buildSeoWeeklySummaryEmail(
       ${row("Internal links inserted", internalLinks?.linksInserted ?? 0)}
       ${row("Internal link suggestions", internalLinks?.suggestionsWritten ?? 0)}
     </table>
+    <h2 style="color:#0B2135;font-size:15px;margin:0 0 8px;">What we learned</h2>
+    <p style="font-size:13px;color:#444;margin:0 0 8px;">
+      ${lessonNote}
+    </p>
+    ${
+      topLessons.length
+        ? `<ul style="font-size:13px;color:#444;margin:0 0 20px;padding-left:18px;">
+            ${topLessons.map((lesson) => `<li style="margin:0 0 6px;">${escapeHtml(lesson)}</li>`).join("")}
+          </ul>`
+        : ""
+    }
     <p style="font-size:13px;color:#666;margin:0;">
       Review tasks → <a href="https://creedava.com/admin/seo?section=agent" style="color:#005148;">SEO Hub → Agent tab</a><br>
       Review outreach → <a href="https://creedava.com/admin/seo?section=outreach" style="color:#005148;">SEO Hub → Outreach tab</a>

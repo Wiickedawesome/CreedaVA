@@ -28,6 +28,15 @@
 > chat also has read-only `get_seo_findings`, `get_keyword_opportunities`, and
 > `get_seo_agent_status` tools. The agent remains the writer; the assistant is the
 > reader, so no model training or extra infrastructure is involved.
+>
+> **Outcome learning (2026-12-01):** the Sunday synthesizer now closes the loop.
+> `functions/src/seo/outcome-review.ts` takes findings resolved at least a week ago,
+> compares impressions-weighted Search Console position and clicks in the 14 days
+> before and after resolution, and writes a `seo-lessons` doc per finding. Lessons
+> classify as improved, declined, or flat with a confidence level, and they say
+> "the metric moved after the fix", never "the fix caused it". Lessons feed the RAG
+> index and a read-only `get_seo_lessons` tool, appear under "What worked" on the
+> existing Agent tab, and are summarized in the weekly email.
 
 **Remediation Status:** All 12 identified issues resolved âœ…  
 
@@ -570,7 +579,7 @@ Default fallback: `buildFullContext` with leads + tasks for unmatched routes. âœ
 The CreedaVA AI layer is well-architected with strong fundamentals:
 - Solid security posture (server-side proxy, session auth, rate limiting, autonomy policy, input validation, prompt injection guardrails)
 - Comprehensive coverage (all 19 admin pages have AIPromptButton, all 15 routes have page-context configs, all 7 specialists mapped)
-- Full feature set (33 tools, 14 report categories, 25+ lazy-loaded functions, persistent memory, streaming)
+- Full feature set (36 tools, 14 report categories, 25+ lazy-loaded functions, persistent memory, streaming)
 - Proper audit trail (every tool invocation logged with sanitized data)
 - Resilience features (fallback model, context size guardrails, grounded search quotas, tool chain review, streaming tool warnings)
 - Persistent state (pending actions in Firestore with TTL, tool result validation)

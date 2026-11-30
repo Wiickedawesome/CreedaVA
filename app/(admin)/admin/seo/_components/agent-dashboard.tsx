@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { useCollection } from "@/hooks/useCollection";
 import { DashboardSection, StatCard, StatusBadge, useToast, LoadError } from "@/components/admin";
 import { Button } from "@/components/ui";
+import type { LessonOutcome, SeoLesson } from "@/lib/types/seo-agent";
 import { cloudSeoAgentRun, type SeoAgentSkill } from "@/lib/firebase/cloud-functions";
 
 interface AgentRun {
@@ -30,6 +31,12 @@ const SKILLS: { skill: SeoAgentSkill; label: string; weekday: string; cost: stri
   { skill: "synthesizer", label: "Weekly synthesizer + email", weekday: "Sun", cost: "0 search queries (Gemini-only)" },
 ];
 
+const lessonVariant: Record<LessonOutcome, "success" | "warning" | "default"> = {
+  improved: "success",
+  declined: "warning",
+  flat: "default",
+};
+
 const statusVariant: Record<string, "default" | "success" | "warning" | "error" | "info"> = {
   completed: "success",
   ok: "success",
@@ -51,6 +58,14 @@ function fmtDate(v: AgentRun["startedAt"]): string {
 export function SeoAgentDashboard() {
   const { data: runs, loading, error, refetch } = useCollection<AgentRun>("agent-runs", {
     orderByField: "startedAt",
+    orderDirection: "desc",
+  });
+  const {
+    data: lessons,
+    loading: lessonsLoading,
+    error: lessonsError,
+  } = useCollection<SeoLesson>("seo-lessons", {
+    orderByField: "measuredAt",
     orderDirection: "desc",
   });
   const { toast } = useToast();
@@ -148,6 +163,36 @@ export function SeoAgentDashboard() {
             </div>
           ))}
         </div>
+      </DashboardSection>
+
+      <DashboardSection title="What worked">
+        {lessonsLoading ? (
+          <p className="text-sm text-gray-60">Loading lessons…</p>
+        ) : lessonsError ? (
+          <p className="text-sm text-gray-60">Lessons are unavailable right now.</p>
+        ) : lessons.length === 0 ? (
+          <p className="text-sm text-gray-60">
+            Lessons appear about a week after a finding is fixed, once Search Console has enough data to compare.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {lessons.slice(0, 5).map((lesson) => (
+              <div key={lesson.id} className="p-4 rounded-lg border border-border bg-card">
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge
+                    status={lesson.outcome}
+                    variant={lessonVariant[lesson.outcome] ?? "default"}
+                  />
+                  <span className="text-xs text-gray-50">
+                    {lesson.confidence} confidence • {lesson.windowDays}-day window •{" "}
+                    {new Date(lesson.measuredAt).toLocaleDateString()}
+                  </span>
+                </div>
+                <p className="mt-2 text-sm text-foreground">{lesson.summary}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </DashboardSection>
 
       <DashboardSection

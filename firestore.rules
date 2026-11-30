@@ -169,6 +169,8 @@ service cloud.firestore {
     match /agent-runs/{docId}        { allow read, write: if isAdmin(); }
     // Findings: skills write them, the admin Fix/Ignore buttons update status.
     match /findings/{docId}          { allow read, write: if isAdmin(); }
+    // Lessons: synthesizer measures each resolved finding against rank data.
+    match /seo-lessons/{docId}       { allow read, write: if isAdmin(); }
     // Legacy task board — abandoned, kept only so old docs stay readable.
     match /seo-tasks/{docId}         { allow read, write: if isAdmin(); }
     match /rank-history/{docId}      { allow read, write: if isAdmin(); }

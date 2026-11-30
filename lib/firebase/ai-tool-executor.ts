@@ -570,6 +570,43 @@ registerHandler("get_keyword_opportunities", async (args) => {
   return { success: true, count: opportunities.length, opportunities };
 });
 
+registerHandler("get_seo_lessons", async (args) => {
+  const { fetchAll } = await import("./firestore");
+  const { orderBy, limit: limitFn } = await import("firebase/firestore");
+
+  const outcome = (args.outcome as string) ?? "all";
+  const max = Math.min(Math.max((args.limit as number) ?? 10, 1), 30);
+
+  // Outcome is filtered in memory so the collection needs no composite index.
+  const lessons = await fetchAll(
+    "seo-lessons",
+    orderBy("measuredAt", "desc"),
+    limitFn(50),
+  );
+
+  const filtered = lessons
+    .filter((lesson) => outcome === "all" || lesson.outcome === outcome)
+    .slice(0, max);
+
+  return {
+    success: true,
+    count: filtered.length,
+    lessons: filtered.map((lesson) => ({
+      id: lesson.id,
+      code: lesson.code ?? null,
+      target: lesson.target ?? null,
+      action: lesson.action ?? null,
+      outcome: lesson.outcome ?? "flat",
+      confidence: lesson.confidence ?? "low",
+      summary: lesson.summary ?? "",
+      before: lesson.before ?? null,
+      after: lesson.after ?? null,
+      windowDays: lesson.windowDays ?? null,
+      measuredAt: timestampToIso(lesson.measuredAt),
+    })),
+  };
+});
+
 registerHandler("get_seo_agent_status", async () => {
   const { fetchAll, fetchOne } = await import("./firestore");
   const { where, orderBy, limit: limitFn } = await import("firebase/firestore");

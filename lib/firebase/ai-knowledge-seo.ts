@@ -21,6 +21,7 @@ const MAX_REPORT_DOCS = 10;
 const MAX_SEO_REPORTS = 3;
 const MAX_AGENT_RUNS = 12;
 const MAX_KEYWORD_GAPS = 15;
+const MAX_LESSONS = 15;
 
 let seoCache: { fetchedAt: number; sources: KnowledgeSource[] } | null = null;
 
@@ -115,6 +116,7 @@ function buildSeoInsightSources(
   reports: (Record<string, unknown> & { id: string })[],
   runs: (Record<string, unknown> & { id: string })[],
   gaps: (Record<string, unknown> & { id: string })[],
+  lessons: (Record<string, unknown> & { id: string })[],
 ): KnowledgeSource[] {
   const sources: KnowledgeSource[] = [];
 
@@ -187,6 +189,41 @@ function buildSeoInsightSources(
         "improved",
         "audit",
         skill,
+        code,
+        target,
+      ].filter(Boolean),
+    });
+  }
+
+  for (const lesson of lessons) {
+    const summary = textField(lesson, "summary");
+    if (!summary) continue;
+    const outcome = textField(lesson, "outcome") || "flat";
+    const target = textField(lesson, "target");
+    const code = textField(lesson, "code");
+    const confidence = textField(lesson, "confidence") || "low";
+    const evidence = textField(lesson, "evidence");
+
+    sources.push({
+      id: `seo-lesson:${lesson.id}`,
+      title: `SEO lesson — ${outcome} after ${code || "a fix"} on ${target || "the site"}`,
+      url: ADMIN_ROUTE_ALIASES.seoAgent,
+      kind: "seo",
+      text: `${summary} Confidence: ${confidence}.${evidence ? ` ${evidence}` : ""}`,
+      keywords: [
+        "seo",
+        "lesson",
+        "lessons",
+        "learn",
+        "learned",
+        "outcome",
+        "result",
+        "results",
+        "worked",
+        "improved",
+        "declined",
+        "flat",
+        "remember",
         code,
         target,
       ].filter(Boolean),
@@ -330,7 +367,7 @@ export async function loadSeoInsightSources(): Promise<KnowledgeSource[]> {
     return seoCache.sources;
   }
 
-  const [findings, resolvedFindings, reports, runs, gaps] = await Promise.all([
+  const [findings, resolvedFindings, reports, runs, gaps, lessons] = await Promise.all([
     fetchAll<Record<string, unknown>>(
       "findings",
       where("status", "==", "open"),
@@ -357,6 +394,11 @@ export async function loadSeoInsightSources(): Promise<KnowledgeSource[]> {
       orderBy("priority", "desc"),
       limit(MAX_KEYWORD_GAPS),
     ).catch(() => []),
+    fetchAll<Record<string, unknown>>(
+      "seo-lessons",
+      orderBy("measuredAt", "desc"),
+      limit(MAX_LESSONS),
+    ).catch(() => []),
   ]);
 
   const sources = buildSeoInsightSources(
@@ -365,6 +407,7 @@ export async function loadSeoInsightSources(): Promise<KnowledgeSource[]> {
     reports,
     runs,
     gaps,
+    lessons,
   );
   seoCache = { fetchedAt: Date.now(), sources };
   return sources;

@@ -664,6 +664,24 @@ const seoTools: FunctionDeclaration[] = [
     },
   },
   {
+    name: "get_seo_lessons",
+    description:
+      "Read lessons the SEO agent learned from resolved findings: whether rank and clicks improved, held flat, or declined after each fix. Use this for what worked, what did not, past results, and experience-based recommendations.",
+    parameters: {
+      type: SchemaType.OBJECT,
+      properties: {
+        outcome: {
+          type: SchemaType.STRING,
+          description: "improved, declined, flat, or all (default: all)",
+        },
+        limit: {
+          type: SchemaType.INTEGER,
+          description: "Maximum lessons to return (default: 10, max: 30)",
+        },
+      },
+    },
+  },
+  {
     name: "get_seo_agent_status",
     description:
       "Read the SEO agent's latest run per skill, its last weekly digest, and whether automation is enabled or paused.",
@@ -680,6 +698,7 @@ registerTool("fetch_search_console_data", "seo", "read-only");
 registerTool("suggest_keywords", "seo", "read-only");
 registerTool("get_seo_findings", "seo", "read-only");
 registerTool("get_keyword_opportunities", "seo", "read-only");
+registerTool("get_seo_lessons", "seo", "read-only");
 registerTool("get_seo_agent_status", "seo", "read-only");
 
 // ─── Web Search & Market Intel Tools ─────────────────

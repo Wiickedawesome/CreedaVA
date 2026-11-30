@@ -152,6 +152,21 @@ describe("retrieveKnowledge", () => {
           finishedAt: "2026-11-30T00:00:00.000Z",
         },
       ],
+      "seo-lessons": [
+        {
+          id: "lesson_finding-2",
+          code: "alt-missing",
+          target: "/services/real-estate",
+          outcome: "improved",
+          confidence: "medium",
+          summary:
+            "Fixing alt-missing on /services/real-estate was followed by improvement: position 14.2 → 9.8, clicks 12 → 31 (+158%).",
+          evidence:
+            "6 days before vs 7 days after resolution; 210 impressions after.",
+          measuredAt: "2026-12-06T00:00:00.000Z",
+          windowDays: 14,
+        },
+      ],
       "keyword-gaps": [
         {
           id: "gap-1",
@@ -185,6 +200,12 @@ describe("retrieveKnowledge", () => {
     const resolved = await retrieveKnowledge("resolved SEO findings");
     expect(resolved[0].title).toContain("Resolved SEO finding");
     expect(resolved[0].text).toContain("Two images are missing alt text");
+
+    const lessons = await retrieveKnowledge("what worked lesson improved outcome");
+    const lesson = lessons.find((source) => source.id === "seo-lesson:lesson_finding-2");
+    expect(lesson).toBeDefined();
+    expect(lesson?.url).toBe("/admin/seo?section=agent");
+    expect(lesson?.text).toContain("position 14.2 → 9.8");
   });
 });
 

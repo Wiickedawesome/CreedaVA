@@ -1473,6 +1473,7 @@ You have access to real tools that interact with CreedaVA's live systems. Follow
 - Use tools when the user asks to DO something (create, send, fetch, search, update) — not just talk about it.
 - Use read-only tools (list_calendar_events, read_inbox, search_leads, fetch_analytics_report) freely to gather data for better answers.
 - For site health, SEO audits, rankings, or "what should we fix", call get_seo_findings, get_keyword_opportunities, or get_seo_agent_status before answering. Those return the scheduled agent's live output, not marketing copy.
+- For "what worked", "what did we learn", or past fixes, call get_seo_lessons. Lessons are measured, not proven: report the outcome and confidence, and never claim a fix caused the change.
 - Combine multiple read-only tool calls to build a complete picture before answering.
 - If the user's question can be answered from context you already have, do NOT call a tool unnecessarily.
 

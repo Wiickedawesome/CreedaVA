@@ -270,3 +270,42 @@ export interface SeoTask extends FirestoreDoc {
   before?: Record<string, unknown>;
   after?: Record<string, unknown>;
 }
+
+// ─── Outcome lessons (seo-lessons) ───────────────────────────
+
+export type LessonOutcome = "improved" | "declined" | "flat";
+export type LessonConfidence = "low" | "medium" | "high";
+
+export interface LessonMetrics {
+  days: number;
+  clicks: number;
+  impressions: number;
+  position: number | null;
+}
+
+export interface SeoLesson extends FirestoreDoc {
+  /** Deterministic: `lesson_{findingId}`. */
+  findingId: string;
+  skill: string | null;
+  code: string | null;
+  scope: "page" | "keyword";
+  target: string;
+  severity: string | null;
+  /** `fix-applied` when a human or the agent applied a fix. */
+  action: string;
+  resolvedAt: string;
+  measuredAt: string;
+  windowDays: number;
+  outcome: LessonOutcome;
+  confidence: LessonConfidence;
+  before: LessonMetrics;
+  after: LessonMetrics;
+  delta: {
+    position: number | null;
+    clicks: number;
+    impressions: number;
+    clicksPct: number | null;
+  };
+  summary: string;
+  evidence: string;
+}

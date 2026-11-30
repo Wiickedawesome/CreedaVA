@@ -18,6 +18,7 @@ import { matchesBrand } from "./backlinks";
 import { writeBlogDraftsFromBriefs } from "./content-writer";
 import { injectInternalLinks } from "./internal-links";
 import { syncFindings, type FindingInput } from "./findings";
+import { runOutcomeReview } from "./outcome-review";
 import { isUsableTopic } from "./topic-quality";
 import type { SkillContext, SkillResult } from "./types";
 
@@ -349,6 +350,21 @@ export async function runSynthesizer(ctx: SkillContext): Promise<SkillResult> {
     console.warn("[seo-agent] internal-links failed:", err);
   }
 
+  // ─ Close the loop: did last week's fixes move anything? ──
+  let outcomeReview = {
+    written: 0,
+    improved: 0,
+    declined: 0,
+    flat: 0,
+    skipped: 0,
+    summaries: [] as string[],
+  };
+  try {
+    outcomeReview = await runOutcomeReview();
+  } catch (err) {
+    console.warn("[synthesizer] outcome review failed:", err);
+  }
+
   // ─ Write the weekly report doc ──────────────────
   const reportId = `seo-weekly-${new Date().toISOString().split("T")[0]}`;
   const summary = {
@@ -364,6 +380,8 @@ export async function runSynthesizer(ctx: SkillContext): Promise<SkillResult> {
     outreachWritten,
     blogDrafts,
     internalLinks,
+    lessons: outcomeReview,
+    topLessons: outcomeReview.summaries,
     recipients: config.summaryRecipients,
   };
   await db.collection("reports").doc(reportId).set(
@@ -398,6 +416,7 @@ export async function runSynthesizer(ctx: SkillContext): Promise<SkillResult> {
       briefsWritten +
       outreachWritten +
       blogDrafts.draftsWritten +
+      outcomeReview.written +
       internalLinks.postsUpdated +
       internalLinks.suggestionsWritten,
     queriesUsed: ctx.queriesUsed(),
