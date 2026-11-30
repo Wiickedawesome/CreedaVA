@@ -55,17 +55,48 @@ function fmtDate(v: AgentRun["startedAt"]): string {
   return "—";
 }
 
-export function SeoAgentDashboard() {
-  const { data: runs, loading, error, refetch } = useCollection<AgentRun>("agent-runs", {
-    orderByField: "startedAt",
+function AgentLessons() {
+  const { data: lessons, loading, error } = useCollection<SeoLesson>("seo-lessons", {
+    orderByField: "measuredAt",
     orderDirection: "desc",
   });
-  const {
-    data: lessons,
-    loading: lessonsLoading,
-    error: lessonsError,
-  } = useCollection<SeoLesson>("seo-lessons", {
-    orderByField: "measuredAt",
+
+  return (
+    <DashboardSection title="What worked">
+      {loading ? (
+        <p className="text-sm text-gray-60">Loading lessons…</p>
+      ) : error ? (
+        <p className="text-sm text-gray-60">Lessons are unavailable right now.</p>
+      ) : lessons.length === 0 ? (
+        <p className="text-sm text-gray-60">
+          Lessons appear about a week after a finding is fixed, once Search Console has enough data to compare.
+        </p>
+      ) : (
+        <div className="space-y-3">
+          {lessons.slice(0, 5).map((lesson) => (
+            <div key={lesson.id} className="p-4 rounded-lg border border-border bg-card">
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge
+                  status={lesson.outcome}
+                  variant={lessonVariant[lesson.outcome] ?? "default"}
+                />
+                <span className="text-xs text-gray-50">
+                  {lesson.confidence} confidence • {lesson.windowDays}-day window •{" "}
+                  {new Date(lesson.measuredAt).toLocaleDateString()}
+                </span>
+              </div>
+              <p className="mt-2 text-sm text-foreground">{lesson.summary}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </DashboardSection>
+  );
+}
+
+export function SeoAgentDashboard({ view = "agent" }: { view?: "agent" | "runs" }) {
+  const { data: runs, loading, error, refetch } = useCollection<AgentRun>("agent-runs", {
+    orderByField: "startedAt",
     orderDirection: "desc",
   });
   const { toast } = useToast();
@@ -133,111 +164,92 @@ export function SeoAgentDashboard() {
       {error && (
         <div className="mb-4">
           <LoadError
-            message={`${error} — run history is unavailable, so the figures below do not reflect the agent.`}
+            message={
+              view === "agent"
+                ? `${error} — run history is unavailable, so the figures below do not reflect the agent.`
+                : `${error} — run history is unavailable.`
+            }
             onRetry={refetch}
           />
         </div>
       )}
-      <DashboardSection title="Last 7 days">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          <StatCard label="Runs" value={error ? "—" : stats.total} />
-          <StatCard label="Completed" value={error ? "—" : stats.completed} />
-          <StatCard label="Findings" value={error ? "—" : stats.findings} />
-          <StatCard label="Search queries used" value={error ? "—" : stats.queriesUsed} />
-        </div>
-      </DashboardSection>
-
-      <DashboardSection title="Skill rotation">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {SKILLS.map((s) => (
-            <div key={s.skill} className="p-4 rounded-lg border border-border bg-card flex items-center justify-between">
-              <div>
-                <div className="text-sm font-medium text-foreground">{s.label}</div>
-                <div className="text-xs text-gray-50">
-                  {s.weekday} • {s.cost}
-                </div>
-              </div>
-              <Button onClick={() => handleRun(s.skill)} disabled={running !== null}>
-                {running === s.skill ? "Running…" : "Run now"}
-              </Button>
+      {view === "agent" && (
+        <>
+          <DashboardSection title="Last 7 days">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+              <StatCard label="Runs" value={error ? "—" : stats.total} />
+              <StatCard label="Completed" value={error ? "—" : stats.completed} />
+              <StatCard label="Findings" value={error ? "—" : stats.findings} />
+              <StatCard label="Search queries used" value={error ? "—" : stats.queriesUsed} />
             </div>
-          ))}
-        </div>
-      </DashboardSection>
+          </DashboardSection>
 
-      <DashboardSection title="What worked">
-        {lessonsLoading ? (
-          <p className="text-sm text-gray-60">Loading lessons…</p>
-        ) : lessonsError ? (
-          <p className="text-sm text-gray-60">Lessons are unavailable right now.</p>
-        ) : lessons.length === 0 ? (
-          <p className="text-sm text-gray-60">
-            Lessons appear about a week after a finding is fixed, once Search Console has enough data to compare.
-          </p>
-        ) : (
-          <div className="space-y-3">
-            {lessons.slice(0, 5).map((lesson) => (
-              <div key={lesson.id} className="p-4 rounded-lg border border-border bg-card">
-                <div className="flex flex-wrap items-center gap-2">
-                  <StatusBadge
-                    status={lesson.outcome}
-                    variant={lessonVariant[lesson.outcome] ?? "default"}
-                  />
-                  <span className="text-xs text-gray-50">
-                    {lesson.confidence} confidence • {lesson.windowDays}-day window •{" "}
-                    {new Date(lesson.measuredAt).toLocaleDateString()}
-                  </span>
+          <DashboardSection title="Skill rotation">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {SKILLS.map((s) => (
+                <div key={s.skill} className="p-4 rounded-lg border border-border bg-card flex items-center justify-between">
+                  <div>
+                    <div className="text-sm font-medium text-foreground">{s.label}</div>
+                    <div className="text-xs text-gray-50">
+                      {s.weekday} • {s.cost}
+                    </div>
+                  </div>
+                  <Button onClick={() => handleRun(s.skill)} disabled={running !== null}>
+                    {running === s.skill ? "Running…" : "Run now"}
+                  </Button>
                 </div>
-                <p className="mt-2 text-sm text-foreground">{lesson.summary}</p>
-              </div>
-            ))}
-          </div>
-        )}
-      </DashboardSection>
+              ))}
+            </div>
+          </DashboardSection>
 
-      <DashboardSection
-        title="Recent runs"
-        action={
-          <Button variant="outline" onClick={handleRefresh} disabled={refreshing}>
-            {refreshing ? "Refreshing…" : "Refresh"}
-          </Button>
-        }
-      >
-        {loading ? (
-          <p className="text-sm text-gray-60">Loading…</p>
-        ) : runs.length === 0 ? (
-          <p className="text-sm text-gray-60">No runs yet. Click &ldquo;Run now&rdquo; on any skill above to start.</p>
-        ) : (
-          <div className="overflow-x-auto bg-card rounded-lg border border-border">
-            <table className="min-w-full text-sm">
-              <thead className="bg-gray-10 text-left text-gray-70">
-                <tr>
-                  <th className="px-3 py-2">Skill</th>
-                  <th className="px-3 py-2">Status</th>
-                  <th className="px-3 py-2">Source</th>
-                  <th className="px-3 py-2">Started</th>
-                  <th className="px-3 py-2">Findings</th>
-                  <th className="px-3 py-2">Queries</th>
-                </tr>
-              </thead>
-              <tbody>
-                {runs.slice(0, 30).map((r) => (
-                  <tr key={r.id} className="border-t border-border">
-                    <td className="px-3 py-2 font-mono text-xs">{r.skill}</td>
-                    <td className="px-3 py-2">
-                      <StatusBadge status={r.status} variant={statusVariant[r.status] ?? "default"} />
-                    </td>
-                    <td className="px-3 py-2">{r.source}</td>
-                    <td className="px-3 py-2">{fmtDate(r.startedAt)}</td>
-                    <td className="px-3 py-2">{r.findings ?? 0}</td>
-                    <td className="px-3 py-2">{r.queriesUsed ?? 0}</td>
+          <AgentLessons />
+        </>
+      )}
+      {view === "runs" && (
+        <DashboardSection
+          title="Last 30 runs"
+          action={
+            <Button variant="outline" onClick={handleRefresh} disabled={refreshing}>
+              {refreshing ? "Refreshing…" : "Refresh"}
+            </Button>
+          }
+        >
+          {loading ? (
+            <p className="text-sm text-gray-60">Loading…</p>
+          ) : runs.length === 0 ? (
+            <p className="text-sm text-gray-60">No runs yet. Start a skill from the Agent tab.</p>
+          ) : (
+            <div className="overflow-x-auto bg-card rounded-lg border border-border">
+              <table className="min-w-full text-sm">
+                <thead className="bg-gray-10 text-left text-gray-70">
+                  <tr>
+                    <th className="px-3 py-2">Skill</th>
+                    <th className="px-3 py-2">Status</th>
+                    <th className="px-3 py-2">Source</th>
+                    <th className="px-3 py-2">Started</th>
+                    <th className="px-3 py-2">Findings</th>
+                    <th className="px-3 py-2">Queries</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </DashboardSection>
+                </thead>
+                <tbody>
+                  {runs.slice(0, 30).map((r) => (
+                    <tr key={r.id} className="border-t border-border">
+                      <td className="px-3 py-2 font-mono text-xs">{r.skill}</td>
+                      <td className="px-3 py-2">
+                        <StatusBadge status={r.status} variant={statusVariant[r.status] ?? "default"} />
+                      </td>
+                      <td className="px-3 py-2">{r.source}</td>
+                      <td className="px-3 py-2">{fmtDate(r.startedAt)}</td>
+                      <td className="px-3 py-2">{r.findings ?? 0}</td>
+                      <td className="px-3 py-2">{r.queriesUsed ?? 0}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </DashboardSection>
+      )}
     </div>
   );
 }

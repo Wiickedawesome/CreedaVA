@@ -582,8 +582,9 @@ read general `AIReport` weeklies, not the SEO synthesizer's `kind: "seo-weekly"`
 report, so the actual SEO digest never appeared there. The weekly digest is already
 emailed and indexed for Creeda AI, so the tab was removed.
 
-- `/admin/seo` now has **Runs** and **Briefs** only.
-- Legacy `?tab=digest` links fall back to Runs.
+- `/admin/seo` now has **Agent**, **Recent runs**, and **Briefs**; the overview and
+  the run table were split into separate tabs.
+- Legacy `?tab=digest` links fall back to the Agent overview.
 - `weekly-digest-section.tsx` was deleted.
 - The server `weeklyReport` schedule and `useScheduledReports` hook were kept; this
   change removed a confusing UI tab, not report generation.

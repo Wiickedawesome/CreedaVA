@@ -7,22 +7,23 @@ import { SeoAgentDashboard } from "../agent-dashboard";
 import BriefsSection from "./briefs-section";
 
 /**
- * What the agent did and what it wrote.
+ * The agent overview, its run history, and the briefs it wrote.
  *
  * Findings are deliberately absent: an on-page issue is a fact about a path and
  * a keyword issue is a fact about a query, so each is listed on the page that
  * owns that thing. Listing them again here only made it harder to tell where a
  * finding came from.
  *
- * Labels are one word each because the page title already says "Agent" — the
- * tab strip is for switching, not for restating context.
+ * Labels stay short because the page title already says "Agent" — the tab
+ * strip is for switching, not for restating context.
  *
  * The old `digest` tab was removed: it surfaced general AI weekly reports, not
  * the SEO synthesizer's report, and the real digest is emailed and fed to
- * Creeda AI. Legacy `?tab=digest` links fall back to run history.
+ * Creeda AI. Legacy `?tab=digest` links fall back to the agent overview.
  */
 const SUB_TABS = [
-  { label: "Runs", value: "runs" },
+  { label: "Agent", value: "agent" },
+  { label: "Recent runs", value: "runs" },
   { label: "Briefs", value: "briefs" },
 ];
 
@@ -33,13 +34,16 @@ export default function AgentHubSection() {
   // redirects here instead of to run history.
   const searchParams = useSearchParams();
   const requested = searchParams?.get("tab") ?? "";
-  const [tab, setTab] = useState(VALID_TABS.has(requested) ? requested : "runs");
+  const [tab, setTab] = useState(VALID_TABS.has(requested) ? requested : "agent");
 
   return (
     <div className="space-y-6">
       <AdminTabs tabs={SUB_TABS} activeTab={tab} onChange={setTab} />
-      {tab === "runs" && <SeoAgentDashboard />}
-      {tab === "briefs" && <BriefsSection />}
+      {tab === "briefs" ? (
+        <BriefsSection />
+      ) : (
+        <SeoAgentDashboard view={tab === "runs" ? "runs" : "agent"} />
+      )}
     </div>
   );
 }
