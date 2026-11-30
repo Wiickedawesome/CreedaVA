@@ -485,6 +485,154 @@ registerHandler("suggest_keywords", async (args) => {
   return { success: true, keywords, topic: args.topic };
 });
 
+/** Firestore timestamps → ISO strings so tool output stays JSON-friendly. */
+function timestampToIso(value: unknown): string | null {
+  if (!value) return null;
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === "string") return value;
+  if (typeof value === "object" && "toDate" in value) {
+    const date = (value as { toDate: () => Date }).toDate();
+    return date instanceof Date ? date.toISOString() : null;
+  }
+  if (typeof value === "object" && "seconds" in value) {
+    return new Date((value as { seconds: number }).seconds * 1000).toISOString();
+  }
+  return null;
+}
+
+function severityWeight(value: unknown): number {
+  if (value === "high") return 3;
+  if (value === "medium") return 2;
+  return 1;
+}
+
+registerHandler("get_seo_findings", async (args) => {
+  const { fetchAll } = await import("./firestore");
+  const { where, limit: limitFn } = await import("firebase/firestore");
+
+  const status = (args.status as string) ?? "open";
+  const severity = (args.severity as string) ?? "all";
+  const max = Math.min(Math.max((args.limit as number) ?? 20, 1), 50);
+
+  // Status only: two equality filters plus a limit can need an index that is
+  // not deployed. Severity is applied in memory over a bounded read instead.
+  const constraints = [];
+  if (status !== "all") constraints.push(where("status", "==", status));
+  constraints.push(limitFn(50));
+
+  const findings = await fetchAll("findings", ...constraints);
+  const sorted = findings
+    .filter((finding) => severity === "all" || finding.severity === severity)
+    .sort((a, b) => severityWeight(b.severity) - severityWeight(a.severity))
+    .slice(0, max);
+
+  return {
+    success: true,
+    count: sorted.length,
+    findings: sorted.map((finding) => ({
+      id: finding.id,
+      skill: finding.skill,
+      scope: finding.scope,
+      target: finding.target,
+      code: finding.code,
+      severity: finding.severity,
+      message: finding.message,
+      evidence: finding.evidence ?? null,
+      status: finding.status,
+      detectedAt: timestampToIso(finding.detectedAt),
+      lastSeenAt: timestampToIso(finding.lastSeenAt),
+    })),
+  };
+});
+
+registerHandler("get_keyword_opportunities", async (args) => {
+  const { fetchAll } = await import("./firestore");
+  const { where, orderBy, limit: limitFn } = await import("firebase/firestore");
+
+  const max = Math.min(Math.max((args.limit as number) ?? 15, 1), 50);
+  const gaps = await fetchAll(
+    "keyword-gaps",
+    where("type", "==", "striking-distance"),
+    orderBy("priority", "desc"),
+    limitFn(max),
+  );
+
+  const opportunities = gaps.map((gap) => ({
+      keyword: gap.keyword,
+      currentPosition: gap.currentPosition ?? null,
+      impressions: gap.impressions ?? 0,
+      clicks: gap.clicks ?? 0,
+      ctr: gap.ctr ?? null,
+      rankingPage: gap.rankingPage ?? null,
+      priority: gap.priority ?? 50,
+    }));
+
+  return { success: true, count: opportunities.length, opportunities };
+});
+
+registerHandler("get_seo_agent_status", async () => {
+  const { fetchAll, fetchOne } = await import("./firestore");
+  const { where, orderBy, limit: limitFn } = await import("firebase/firestore");
+
+  const [runs, configDoc, reports] = await Promise.all([
+    fetchAll(
+      "agent-runs",
+      orderBy("startedAt", "desc"),
+      limitFn(20),
+    ).catch(() => []),
+    fetchOne("integrations", "seo-agent").catch(() => null),
+    fetchAll(
+      "reports",
+      where("kind", "==", "seo-weekly"),
+      limitFn(10),
+    ).catch(() => []),
+  ]);
+
+  const latestBySkill = new Map<string, (typeof runs)[number]>();
+  for (const run of runs) {
+    const skill = run.skill as string | undefined;
+    if (!skill) continue;
+    const prior = latestBySkill.get(skill);
+    const runAt = timestampToIso(run.finishedAt ?? run.startedAt) ?? "";
+    const priorAt = prior
+      ? timestampToIso(prior.finishedAt ?? prior.startedAt) ?? ""
+      : "";
+    if (!prior || runAt > priorAt) latestBySkill.set(skill, run);
+  }
+
+  const config = (configDoc?.config ?? configDoc ?? {}) as Record<string, unknown>;
+  const latestReport = reports
+    .slice()
+    .sort(
+      (a, b) =>
+        (timestampToIso(b.generatedAt) ?? "").localeCompare(
+          timestampToIso(a.generatedAt) ?? "",
+        ),
+    )[0];
+
+  return {
+    success: true,
+    enabled: config.enabled ?? true,
+    killSwitch: config.killSwitch ?? false,
+    autonomy: config.autonomy ?? null,
+    lastRunAt: timestampToIso(config.lastRunAt) ?? config.lastRunAt ?? null,
+    runs: [...latestBySkill.entries()].map(([skill, run]) => ({
+      skill,
+      status: run.status,
+      findings: run.findings ?? 0,
+      queriesUsed: run.queriesUsed ?? 0,
+      finishedAt: timestampToIso(run.finishedAt ?? run.startedAt),
+    })),
+    latestReport: latestReport
+      ? {
+          id: latestReport.id,
+          generatedAt: timestampToIso(latestReport.generatedAt),
+          summary: latestReport.summary ?? null,
+        }
+      : null,
+  };
+});
+
 // ─── Web Search & Market Intel Handlers ──────────────
 
 registerHandler("web_search", async (args) => {

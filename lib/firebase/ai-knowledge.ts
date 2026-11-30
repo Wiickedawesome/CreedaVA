@@ -1,30 +1,28 @@
 /**
- * Creeda AI Knowledge — Retrieval over curated site content
+ * Creeda AI Knowledge — Retrieval over curated site content and live SEO state
  *
  * The assistant answers from small, verified passages instead of relying on
- * whatever the model remembers about Creeda. Two sources feed the index:
+ * whatever the model remembers about Creeda. Three sources feed the index:
  *
  * - Curated passages for the pages that already exist (about, services, pricing,
  *   FAQ). These are the claims the marketing site makes, kept short enough to
  *   fit several in a prompt.
  * - Published blog posts, read from Firestore and cached briefly so a chat turn
  *   does not refetch the collection.
+ * - Live SEO state written by the scheduled SEO agent: open findings, keyword
+ *   opportunities, recent runs, and the weekly digest. This is what makes the
+ *   assistant aware of current audits instead of only published copy.
  *
  * Retrieval is keyword overlap, not embeddings: the corpus is small, and a
  * shared keyword score keeps the answer grounded without another API call.
  */
 
 import { fetchAll, where, limit } from "@/lib/firebase/firestore";
+import { loadSeoInsightSources, clearSeoCache } from "./ai-knowledge-seo";
 import type { BlogPost } from "@/lib/types/content";
-import type { KnowledgeCitation } from "@/lib/types/ai";
+import type { KnowledgeCitation, KnowledgeSource } from "@/lib/types/ai";
 
-export interface KnowledgeSource {
-  id: string;
-  title: string;
-  url: string;
-  text: string;
-  kind: "page" | "post";
-}
+export type { KnowledgeSource };
 
 const POST_CACHE_TTL_MS = 10 * 60 * 1000;
 const MAX_POSTS = 40;
@@ -157,9 +155,10 @@ async function loadPostSources(): Promise<KnowledgeSource[]> {
   }
 }
 
-/** Drop the cached blog index. Used by tests. */
+/** Drop the cached indexes. Used by tests. */
 export function clearKnowledgeCache(): void {
   postCache = null;
+  clearSeoCache();
 }
 
 /**
@@ -178,16 +177,26 @@ export function rankKnowledge(
     return STATIC_SOURCES.slice(0, 3);
   }
 
+  const wantsFresh = queryTokens.some((token) =>
+    ["latest", "recent", "current", "today", "now", "this", "week"].includes(token),
+  );
+
   const scored = sources
     .map((source) => {
       const titleTokens = new Set(tokenize(source.title));
+      const keywordTokens = new Set(
+        (source.keywords ?? []).flatMap((keyword) => tokenize(keyword)),
+      );
       const bodyTokens = new Set(tokenize(source.text));
       let score = 0;
 
       for (const token of queryTokens) {
         if (titleTokens.has(token)) score += 3;
+        else if (keywordTokens.has(token)) score += 2;
         else if (bodyTokens.has(token)) score += 1;
       }
+
+      if (wantsFresh && source.kind === "seo") score += 2;
 
       return { source, score };
     })
@@ -206,8 +215,15 @@ export async function retrieveKnowledge(
   query: string,
   maxResults = DEFAULT_RESULT_COUNT,
 ): Promise<KnowledgeSource[]> {
-  const postSources = await loadPostSources();
-  return rankKnowledge([...STATIC_SOURCES, ...postSources], query, maxResults);
+  const [postSources, seoSources] = await Promise.all([
+    loadPostSources(),
+    loadSeoInsightSources(),
+  ]);
+  return rankKnowledge(
+    [...STATIC_SOURCES, ...postSources, ...seoSources],
+    query,
+    maxResults,
+  );
 }
 
 /** Format passages as a numbered block the model can cite as [1], [2]… */
@@ -217,12 +233,17 @@ export function formatKnowledgeForPrompt(sources: KnowledgeSource[]): string {
   const passages = sources
     .map(
       (source, index) =>
-        `[${index + 1}] ${source.title} (${source.url})\n${source.text}`,
+        `[${index + 1}] ${source.kind === "seo" ? "[SEO] " : ""}${source.title} (${source.url})\n${source.text}`,
     )
     .join("\n\n");
 
+  const hasSeo = sources.some((source) => source.kind === "seo");
+  const seoNote = hasSeo
+    ? "\nSEO passages are live output from Creeda's SEO agent — treat them as current state, not marketing copy. Use them for site health, audits, rankings, and what to fix next."
+    : "";
+
   return `## Verified Creeda knowledge
-Use these passages when they are relevant. Every answer that relies on a passage must cite it inline as [n] using its number below — without the number the source cannot be shown to the user. Never invent a source or a fact that is not in the passages or the page data.
+Use these passages when they are relevant. Every answer that relies on a passage must cite it inline as [n] using its number below — without the number the source cannot be shown to the user. Never invent a source or a fact that is not in the passages or the page data.${seoNote}
 
 ${passages}`;
 }

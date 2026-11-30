@@ -96,6 +96,36 @@ describe("AI Tool Executor", () => {
       expect(result.requiresConfirmation).toBe(false);
       expect(result.response).toHaveProperty("success", true);
     });
+
+    it("reads live SEO findings without confirmation", async () => {
+      const result = await executeTool({
+        name: "get_seo_findings",
+        args: { status: "open", severity: "high" },
+      });
+      expect(result.requiresConfirmation).toBe(false);
+      expect(result.response).toHaveProperty("success", true);
+      expect(result.response).toHaveProperty("findings");
+    });
+
+    it("reads keyword opportunities without confirmation", async () => {
+      const result = await executeTool({
+        name: "get_keyword_opportunities",
+        args: { limit: 5 },
+      });
+      expect(result.requiresConfirmation).toBe(false);
+      expect(result.response).toHaveProperty("success", true);
+      expect(result.response).toHaveProperty("opportunities");
+    });
+
+    it("reads SEO agent status without confirmation", async () => {
+      const result = await executeTool({
+        name: "get_seo_agent_status",
+        args: {},
+      });
+      expect(result.requiresConfirmation).toBe(false);
+      expect(result.response).toHaveProperty("success", true);
+      expect(result.response).toHaveProperty("runs");
+    });
   });
 
   // ─── executeTool — destructive (confirm) ────────────

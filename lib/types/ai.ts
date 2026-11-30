@@ -10,6 +10,17 @@ export interface KnowledgeCitation {
   index?: number;
 }
 
+/** A retrievable passage used to ground an assistant answer. */
+export interface KnowledgeSource {
+  id: string;
+  title: string;
+  url: string;
+  text: string;
+  kind: "page" | "post" | "seo";
+  /** Extra query terms that should surface this passage (e.g. "issue", "fix"). */
+  keywords?: string[];
+}
+
 export interface AIMessage {
   role: "user" | "assistant";
   content: string;

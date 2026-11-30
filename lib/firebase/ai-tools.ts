@@ -627,12 +627,60 @@ const seoTools: FunctionDeclaration[] = [
       required: ["topic"],
     },
   },
+  {
+    name: "get_seo_findings",
+    description:
+      "Read live SEO findings written by the scheduled SEO agent. Use this for site health, technical issues, what is broken, and what to fix next. Status accepts open, resolved, or all; severity accepts high, medium, low, or all.",
+    parameters: {
+      type: SchemaType.OBJECT,
+      properties: {
+        status: {
+          type: SchemaType.STRING,
+          description: "open (default), resolved, or all",
+        },
+        severity: {
+          type: SchemaType.STRING,
+          description: "high, medium, low (default: all)",
+        },
+        limit: {
+          type: SchemaType.INTEGER,
+          description: "Maximum findings to return (default: 20, max: 50)",
+        },
+      },
+    },
+  },
+  {
+    name: "get_keyword_opportunities",
+    description:
+      "Read striking-distance keyword opportunities from Search Console: current position, impressions, ranking page, and priority.",
+    parameters: {
+      type: SchemaType.OBJECT,
+      properties: {
+        limit: {
+          type: SchemaType.INTEGER,
+          description: "Maximum opportunities to return (default: 15, max: 50)",
+        },
+      },
+    },
+  },
+  {
+    name: "get_seo_agent_status",
+    description:
+      "Read the SEO agent's latest run per skill, its last weekly digest, and whether automation is enabled or paused.",
+    parameters: {
+      type: SchemaType.OBJECT,
+      properties: {},
+    },
+  },
 ];
 
 registerTool("run_seo_audit", "seo", "draft");
 registerTool("generate_page_seo", "seo", "draft");
 registerTool("fetch_search_console_data", "seo", "read-only");
 registerTool("suggest_keywords", "seo", "read-only");
+registerTool("get_seo_findings", "seo", "read-only");
+registerTool("get_keyword_opportunities", "seo", "read-only");
+registerTool("get_seo_agent_status", "seo", "read-only");
 
 // ─── Web Search & Market Intel Tools ─────────────────
 

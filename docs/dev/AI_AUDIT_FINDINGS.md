@@ -21,6 +21,13 @@
 > titles can be renamed or deleted, and answers cite retrieved passages from
 > `lib/firebase/ai-knowledge.ts`. Rows below describing non-streaming chat or
 > stream-only tool limitations are historical.
+>
+> **Living SEO knowledge (2026-11-30):** the same retrieval index now also reads the
+> scheduled SEO agent's live state — open and resolved `findings`, `keyword-gaps`,
+> recent `agent-runs`, and the weekly `reports` digest — on a two-minute cache. The
+> chat also has read-only `get_seo_findings`, `get_keyword_opportunities`, and
+> `get_seo_agent_status` tools. The agent remains the writer; the assistant is the
+> reader, so no model training or extra infrastructure is involved.
 
 **Remediation Status:** All 12 identified issues resolved ✅  
 
