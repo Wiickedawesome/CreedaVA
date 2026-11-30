@@ -237,6 +237,76 @@ real search demand plus links, which is a content programme, not a patch.
 4. **Re-measure in 30 days** and compare impressions per query, not clicks. Clicks at
    n=19 are noise.
 
+## Sector page 1 of 6 built — `/services/real-estate`
+
+Step 1 above is now started. The real-estate sector blurb was promoted from an anchor on
+`/services` to its own indexable URL, chosen first because the existing copy already named
+concrete work (listings, leads, transactions) so no capability had to be invented.
+
+| File | Purpose |
+|---|---|
+| `app/(marketing)/services/real-estate/page.tsx` | Route, `generateMetadata`, JSON-LD |
+| `app/(marketing)/services/real-estate/real-estate-content.tsx` | Server-rendered sections, no client JS |
+| `lib/i18n/en.ts` → `realEstate` | English copy (~700 words visible) |
+| `lib/i18n/es.ts` → `realEstate` | Spanish mirror, not placeholder |
+| `app/sitemap.ts` | New entry, priority `0.8`, `monthly` |
+
+Content structure: hero → three work areas (listings / leads / documents) → how the week
+runs → what every engagement includes → five-item FAQ → closing CTA to `/join`.
+
+### Verified locally before commit
+
+Built with `npm run build` and served with `next start`, then measured on the rendered
+HTML:
+
+| Check | Result |
+|---|---|
+| HTTP | `200` |
+| `<title>` | `Virtual Assistant for Real Estate \| CreedaVA` |
+| Canonical | `https://creedava.com/services/real-estate` |
+| `<h1>` count | **1** |
+| `<h2>` | 8 (6 page sections + 2 in chrome) |
+| `<h3>` | 7 |
+| FAQ `<details>` | **5** |
+| JSON-LD | `FAQPage` (5 `Question`) · `Service` · `BreadcrumbList` (3) · `WebPage` |
+| Spanish (`Cookie: creedava-lang=es`) | `<h1>` renders *"Tus propiedades avanzan más rápido"*, Spanish FAQ present |
+| `tsc --noEmit` | clean |
+| `eslint` | clean |
+| `npm test` | **615/615 passing**, 54 files |
+
+### Deliberate decisions worth keeping
+
+- **`<details>` for the FAQ, not a client accordion.** Works before hydration and keeps
+  answers in the DOM for crawlers — which is the whole point of the page. The route ships
+  no client JS.
+- **`FAQPage` markup emitted in `page.tsx`, not via `AICitationReadiness showSection`.**
+  This page already renders the questions visibly, and Google requires FAQ markup to be
+  backed by visible content on the same URL. `showSection` would have rendered a second,
+  differently styled FAQ block below the first.
+- **Section tone is `deep`, not `brand`.** `MarketingTone` is
+  `"paper" | "white" | "deep" | "navy" | "tint"` — `brand` does not exist.
+- **Licensing boundary is stated, not implied.** FAQ 1 says plainly that assistants are not
+  licensed agents and that advice, negotiation and licensing stay with the agent. This is a
+  regulated buyer; implying otherwise would be a misrepresentation.
+- **Citation sources limited to the two `.gov` URLs already used by `/services`.** No new
+  external URL was introduced without being checked.
+
+### Known limitation
+
+Metadata stays English under a Spanish cookie, because every marketing page serves EN and
+ES from one URL and only the English URL is crawlable (`lib/firebase/seo.ts` documents
+this). The **body** localises; the `<title>` and description do not. That is the site-wide
+pattern, not new to this page — changing it means language-specific URLs, which is a
+larger decision.
+
+### Honest expectation
+
+This creates one indexable URL for a phrase nobody on the site targeted. It cannot be
+predicted to rank; sector pages of this size typically need 4–8 weeks and at least a few
+internal links pointing at them before they move. The next leverage is **internal links
+from `/services` and the two blog posts to this page**, which do not exist yet — the
+sector card on `/services` still anchors nowhere.
+
 ## Measurement notes
 
 - The Search Console API returns **403 `ACCESS_TOKEN_SCOPE_INSUFFICIENT`** for a

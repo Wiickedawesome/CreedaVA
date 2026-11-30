@@ -666,6 +666,133 @@ const es: Dictionary = {
     ctaSecondary: "Ver cu\u00e1nto cuesta",
   },
 
+  // ─── Services: Real estate ─────────────────
+  //
+  // Mirror of the English block; see lib/i18n/en.ts for the scope notes and the
+  // licensing constraint that limits every claim to administrative work.
+  realEstate: {
+    eyebrow: "Bienes ra\u00edces",
+    heroTitle: "Tus propiedades avanzan m\u00e1s r\u00e1pido",
+    heroTitleHighlight: "cuando la administraci\u00f3n est\u00e1 resuelta.",
+    heroDesc:
+      "Los agentes y equipos peque\u00f1os pierden horas en descripciones de propiedades, seguimiento de clientes potenciales y papeleo que debe estar bien desde la primera vez. Un asistente biling\u00fce dedicado retira ese trabajo de tu escritorio y lo mantiene en marcha mientras est\u00e1s mostrando propiedades.",
+    heroCtaPrimary: "Agenda una consulta gratuita",
+    heroCtaSecondary: "Ver cu\u00e1nto cuesta",
+
+    workEyebrow: "El trabajo",
+    workTitle: "Tres \u00e1reas donde se va la semana.",
+    workDesc:
+      "El apoyo se limita al lado administrativo de una transacci\u00f3n. Tu asistente se encarga de la documentaci\u00f3n y el seguimiento; la relaci\u00f3n, el precio y la negociaci\u00f3n siguen siendo tuyos.",
+
+    workAreas: [
+      {
+        title: "Propiedades y administraci\u00f3n de marketing",
+        desc: "Publicar una propiedad y mantenerla correcta en cada canal donde aparece.",
+        items: [
+          "Descripciones redactadas a partir de tus notas y fotos",
+          "Fotos, planos y divulgaciones cargados y organizados",
+          "Sindicaci\u00f3n revisada para que precio y estado coincidan en todos lados",
+          "Invitaciones a casas abiertas, hojas de registro y listas de seguimiento",
+          "Publicaciones sociales y correos programados por propiedad",
+        ],
+      },
+      {
+        title: "Clientes potenciales y seguimiento",
+        desc: "La parte que decide si una consulta se convierte en una visita o se enfr\u00eda.",
+        items: [
+          "Consultas nuevas respondidas el mismo d\u00eda, en ingl\u00e9s o espa\u00f1ol",
+          "Solicitudes de visita agendadas en tu calendario",
+          "Registros del CRM al d\u00eda para que ning\u00fan cliente quede sin atender",
+          "Secuencias de seguimiento enviadas hasta que agende o se retire",
+          "Resumen semanal de qui\u00e9n respondi\u00f3, qui\u00e9n se qued\u00f3 callado y qu\u00e9 sigue",
+        ],
+      },
+      {
+        title: "Transacciones y documentos",
+        desc: "El papeleo que tiene fechas l\u00edmite y no se puede recrear si se pasa.",
+        items: [
+          "Contratos, adendas y divulgaciones archivados en la carpeta correcta",
+          "Fechas l\u00edmite rastreadas y recordatorios enviados antes de que venzan",
+          "Fechas de certificados y renovaciones registradas para seguros y cumplimiento",
+          "Coordinaci\u00f3n con proveedores y servicios para inspecciones y cierres",
+          "Listas de cierre actualizadas hasta la entrega",
+        ],
+      },
+    ],
+
+    weekEyebrow: "C\u00f3mo funciona",
+    weekTitle: "Una semana predecible, no un mont\u00f3n de tareas.",
+    weekDesc:
+      "El esquema es el mismo en todos los sectores: un asistente con nombre, un proceso documentado y una revisi\u00f3n que puedes leer en unos minutos.",
+    weekSteps: [
+      {
+        title: "Una incorporaci\u00f3n breve",
+        desc: "Tus propiedades, tu CRM, tus costumbres de nombres y qui\u00e9n aprueba qu\u00e9. Documentado una vez, para no explicarlo de nuevo.",
+      },
+      {
+        title: "Un asistente con nombre",
+        desc: "Una persona biling\u00fce dedicada, no una cola. Aprende tus propiedades y tu tono en lugar de empezar de cero cada vez.",
+      },
+      {
+        title: "Un horario que coincide con el tuyo",
+        desc: "Tu asistente est\u00e1 en l\u00ednea durante tu horario de oficina, as\u00ed que una consulta que llega en la ma\u00f1ana se responde en la ma\u00f1ana.",
+      },
+      {
+        title: "Una revisi\u00f3n semanal",
+        desc: "Qu\u00e9 avanz\u00f3, qu\u00e9 espera por ti y qu\u00e9 necesita la pr\u00f3xima semana. Lo bastante corto para leerlo y lo bastante concreto para actuar.",
+      },
+    ],
+
+    includesEyebrow: "Incluido",
+    includesTitle: "Lo que incluye cada servicio.",
+    includes: [
+      "Un asistente biling\u00fce dedicado, no una cola compartida",
+      "Procesos documentados, para que la calidad no dependa de la memoria",
+      "Reportes semanales que puedes leer en unos minutos",
+      "Cobertura biling\u00fce en ingl\u00e9s y espa\u00f1ol para consultas y documentos",
+      "Soporte para las herramientas que ya usas, sin migraciones forzadas",
+      "Sin cargo de instalaci\u00f3n ni de incorporaci\u00f3n",
+    ],
+    includesNote:
+      "Las horas las define el plan que elijas y se cotizan para tu negocio. Los planes se pueden cambiar cuando cambie tu volumen.",
+
+    faqEyebrow: "Preguntas",
+    faqTitle: "Lo que los agentes preguntan primero.",
+    faqItems: [
+      {
+        question: "\u00bfEl asistente es un agente inmobiliario con licencia?",
+        answer:
+          "No. Los asistentes se encargan del lado administrativo del trabajo: propiedades, seguimiento, archivo y agenda. Todo lo que requiera licencia, asesor\u00eda o negociaci\u00f3n queda en tus manos.",
+      },
+      {
+        question: "\u00bfPueden trabajar en espa\u00f1ol adem\u00e1s de ingl\u00e9s?",
+        answer:
+          "S\u00ed. Los asistentes son biling\u00fces, lo que importa cuando una consulta llega en espa\u00f1ol y el seguimiento debe sonar natural y no traducido.",
+      },
+      {
+        question: "\u00bfTrabajan con nuestro CRM y los portales de propiedades?",
+        answer:
+          "S\u00ed, con las herramientas que ya tienes. El acceso se limita a lo que el trabajo requiere, y la incorporaci\u00f3n documenta exactamente qu\u00e9 sistemas usa el asistente y qu\u00e9 puede modificar.",
+      },
+      {
+        question: "\u00bfCu\u00e1nto de la semana cubre un asistente?",
+        answer:
+          "La cobertura la define las horas mensuales de tu plan. Un servicio t\u00edpico es unas pocas horas al d\u00eda, suficiente para la administraci\u00f3n de propiedades y el seguimiento del mismo d\u00eda; los per\u00edodos de m\u00e1s transacciones se pueden ampliar.",
+      },
+      {
+        question: "\u00bfQu\u00e9 pasa cuando se publica una propiedad?",
+        answer:
+          "El asistente redacta la descripci\u00f3n, carga los recursos, revisa la sindicaci\u00f3n, programa el anuncio y da seguimiento desde la primera consulta: la secuencia completa, no solo la carga.",
+      },
+    ],
+
+    closingTitle: "\u00bfQuieres verlo con tus propias propiedades?",
+    closingDesc:
+      "Trae una propiedad activa y una semana de consultas. Revisaremos c\u00f3mo se dividir\u00eda el trabajo antes de que te comprometas a nada.",
+    closingCta: "Agenda una consulta gratuita",
+    relatedLabel: "Otros sectores",
+  },
+
   // ─── Pricing ───────────────────────────────
   pricing: {
     eyebrow: "Precios",

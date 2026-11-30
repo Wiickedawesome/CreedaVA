@@ -670,6 +670,138 @@ const en = {
     ctaSecondary: "See what it costs",
   },
 
+  // ─── Services: Real estate ─────────────────
+  //
+  // Sector landing page at /services/real-estate.
+  //
+  // Scope discipline: the three work areas and every FAQ answer are limited to
+  // what the /services sector copy already claims — listings, leads and
+  // transactions. Nothing here promises licensing, legal advice, or negotiation
+  // work, because the assistants are not licensed agents and must never imply
+  // they are.
+  realEstate: {
+    eyebrow: "Real estate",
+    heroTitle: "Your listings move faster",
+    heroTitleHighlight: "when the admin does.",
+    heroDesc:
+      "Agents and small teams lose hours to listing copy, lead follow-up, and paperwork that has to be right the first time. A dedicated bilingual assistant takes that work off your desk and keeps it moving while you are out showing property.",
+    heroCtaPrimary: "Book a free consultation",
+    heroCtaSecondary: "See what it costs",
+
+    workEyebrow: "The work",
+    workTitle: "Three areas where the week actually goes.",
+    workDesc:
+      "Support is scoped to the administrative side of a transaction. Your assistant handles the documentation and the follow-up; the relationship, the pricing, and the negotiation stay with you.",
+
+    workAreas: [
+      {
+        title: "Listings and marketing admin",
+        desc: "Getting a property live and keeping it accurate across every channel it appears on.",
+        items: [
+          "Listing descriptions drafted from your notes and photos",
+          "Photos, floor plans, and disclosures uploaded and organised",
+          "Portal syndication checked so price and status match everywhere",
+          "Open house invitations, sign-in sheets, and follow-up lists",
+          "Social posts and email blasts scheduled per listing",
+        ],
+      },
+      {
+        title: "Leads and follow-up",
+        desc: "The part that decides whether an inquiry becomes a showing or goes cold.",
+        items: [
+          "New inquiries answered the same day, in English or Spanish",
+          "Showing requests booked against your calendar",
+          "CRM records kept current so no lead sits untouched",
+          "Follow-up sequences sent until a lead books or opts out",
+          "Weekly summary of who replied, who went quiet, and what is next",
+        ],
+      },
+      {
+        title: "Transactions and documents",
+        desc: "The paperwork that has deadlines and cannot be recreated once it slips.",
+        items: [
+          "Contracts, addenda, and disclosures filed into the right folder",
+          "Deadlines tracked and reminders sent before they are due",
+          "Certificate and renewal dates logged for insurance and compliance",
+          "Vendor and utility coordination for inspections and closings",
+          "Closing checklists kept current through to handover",
+        ],
+      },
+    ],
+
+    weekEyebrow: "How it runs",
+    weekTitle: "A predictable week, not a pile of tasks.",
+    weekDesc:
+      "The arrangement is the same one used across every sector: a named assistant, a documented process, and a review you can read in a few minutes.",
+    weekSteps: [
+      {
+        title: "A short onboarding",
+        desc: "Your listings, your CRM, your naming habits, and who approves what. Documented once, so it does not have to be explained again.",
+      },
+      {
+        title: "A named assistant",
+        desc: "One dedicated bilingual person, not a queue. They learn your properties and your tone instead of starting cold each time.",
+      },
+      {
+        title: "Working hours that match yours",
+        desc: "Your assistant is online during your office hours, so an inquiry that arrives in the morning is answered in the morning.",
+      },
+      {
+        title: "A weekly review",
+        desc: "What moved, what is waiting on you, and what the next week needs. Short enough to read, specific enough to act on.",
+      },
+    ],
+
+    includesEyebrow: "Included",
+    includesTitle: "What every engagement includes.",
+    includes: [
+      "A dedicated bilingual assistant, not a shared queue",
+      "Documented processes, so quality does not depend on memory",
+      "Weekly reporting you can read in a few minutes",
+      "Bilingual English and Spanish coverage for inquiries and documents",
+      "Support for the tools you already use, not a forced migration",
+      "No setup fee and no onboarding charge",
+    ],
+    includesNote:
+      "Hours are set by the plan you choose and quoted for your business. Plans can be changed as your volume changes.",
+
+    faqEyebrow: "Questions",
+    faqTitle: "What agents ask first.",
+    faqItems: [
+      {
+        question: "Is the assistant a licensed real estate agent?",
+        answer:
+          "No. Assistants handle the administrative side of the work \u2014 listings, follow-up, filing, and scheduling. Anything that requires a licence, advice, or negotiation stays with you.",
+      },
+      {
+        question: "Can they work in Spanish as well as English?",
+        answer:
+          "Yes. Assistants are bilingual, which matters when an inquiry arrives in Spanish and the follow-up needs to sound natural rather than translated.",
+      },
+      {
+        question: "Will they touch our CRM and listing portals?",
+        answer:
+          "Yes, using the tools you already have. Access is scoped to what the work requires, and onboarding documents exactly which systems the assistant uses and what they may change.",
+      },
+      {
+        question: "How much of the week does an assistant cover?",
+        answer:
+          "Coverage is set by your plan's monthly hours. A typical engagement is a few hours a day, which is enough for listing admin and same-day lead follow-up; heavier transaction periods can be scaled up.",
+      },
+      {
+        question: "What happens when a listing goes live?",
+        answer:
+          "The assistant drafts the description, uploads assets, checks syndication, schedules the announcement, and tracks follow-up from the first inquiry \u2014 the whole sequence, not just the upload.",
+      },
+    ],
+
+    closingTitle: "Want to see it against your own listings?",
+    closingDesc:
+      "Bring one active listing and one week of inquiries. We will walk through how the work would be split before you commit to anything.",
+    closingCta: "Book a free consultation",
+    relatedLabel: "Other sectors",
+  },
+
   // ─── Pricing ───────────────────────────────
   //
   // Every claim below is traceable to copy that already existed: the package
