@@ -145,6 +145,24 @@ Record in PR/incident doc:
 
 ## Deploy Log
 
+### 2026-11-30 — storage rules: forum uploads scoped to the poster's uid (`6786dd2`)
+
+`firebase deploy --only storage --project creeda-va`. Released ruleset
+`4ec920fb`; compile clean, read back from the live API and matched against
+`storage.rules`.
+
+Fixes a silent failure: non-admin forum attachments were denied by the admin
+catch-all. Verified locally with 12/12 emulator assertions before deploying.
+
+| Target | Result |
+|---|---|
+| Storage rules | deployed, verified by reading the ruleset back |
+| Firestore rules / indexes | not deployed: unchanged |
+| Functions | not deployed: unchanged |
+| Next.js app | not deployed by this step |
+
+Not yet proven: a real production upload from a signed-in non-admin account.
+
 ### 2026-11-06 (late) — redesign release verified on `a47477f`
 
 | | |

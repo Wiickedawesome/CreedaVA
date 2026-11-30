@@ -163,8 +163,10 @@ refusal, cross-user overwrite refusal, non-image refusal, >10 MB refusal,
 non-admin refusal on `blog/` and on an existing thread folder, admin writes on
 both paths, and public reads of both buckets.
 
-**Not yet deployed.** The rule is committed and emulator-verified; production
-still runs the old rules until `firebase deploy --only storage --project creeda-va`.
+**Deployed 2026-11-30.** Released ruleset `4ec920fb`, read back from
+`firebaserules.googleapis.com` and matched against this file. `curl` without a
+token is not a usable probe — the Storage REST API answers `401` even for
+`allow read: if true`.
 
 
 ### F4 — MEDIUM: unauthenticated create on `/analytics` and `/bookings`
@@ -269,9 +271,8 @@ partial mitigation while F1 is being fixed.
 | 6 | Validate the `reactionOnly` payload (F5) | Low | No |
 | 7 | Add an allowed-field set to `forumProfiles` (F8) | Low | No |
 
-**Item 3 is done** (2026-11-30, uid-scoped form, 12/12 emulator assertions). It is
-**committed but not deployed** — production still runs the old rules until
-`firebase deploy --only storage --project creeda-va`.
+**Item 3 is done and deployed** (2026-11-30, uid-scoped form, 12/12 emulator
+assertions, released ruleset `4ec920fb` read back from the live API).
 
 Nothing else above was applied. Every remaining item changes rules, production
 data, or a client write path.

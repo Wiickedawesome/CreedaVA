@@ -502,7 +502,7 @@ The a11y one is now cheap to add — the axe harness in this audit is a few doze
 | 1 | Interactive UX | DONE | 16 admin + 15 public routes, 0 console/page errors |
 | 2 | Accessibility (public) | DONE | axe 0 violations on 17 routes, live |
 | 2b | Accessibility (admin) | PARTIAL | fixed + deployed, live re-measure blocked by expired session |
-| 3 | Security | DONE (code) / **rules not deployed** | `email_verified` + booking throttle |
+| 3 | Security | DONE | `email_verified` + booking throttle; rules deployed 2026-11-30 |
 | 4 | Performance | PARTIAL | measured; P1 recommendation not implemented |
 | 5 | SEO | DONE | verified live |
 | 6 | Content / i18n | DONE | 283/283 keys, 0 untranslated |
