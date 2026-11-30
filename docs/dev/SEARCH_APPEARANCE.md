@@ -55,9 +55,14 @@ Both draw the C cream (`--mk-paper`, #F7F7F2) on a solid `--mk-brand` tile
 whatever background the browser uses; at 16 px the old transparent green C read
 as an empty box.
 
-`app/icon.svg` is kept because browsers like it — and because
-`lib/utils/structured-data.ts` uses it as the JSON-LD `logo` — not because
-Google does.
+`app/icon.svg` is kept because browsers like it — not because Google does.
+
+> **Correction 2026-11-30.** This paragraph used to say `lib/utils/structured-data.ts`
+> used `/icon.svg` as the JSON-LD `logo`. It no longer does: the logo is now
+> `${SITE}/apple-icon` (the 180×180 PNG), because Google's logo guidance asks for
+> a raster of at least 112×112. `/apple-icon.png` is a 404 — the route carries no
+> extension. Nothing in the structured data references `icon.svg` any more, so
+> the SVG survives purely as a browser favicon.
 
 ### Verifying it, without guessing
 

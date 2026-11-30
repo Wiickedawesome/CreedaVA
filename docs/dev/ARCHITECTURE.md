@@ -223,10 +223,32 @@ string in the English HTML is the language toggle's deliberate
 | Primary Light     | `#007A6D` | `text-primary-light` |
 | Navy / Foreground | `#002D72` | `text-foreground`  |
 | Gray 10           | `#F9FBFF` | `bg-gray-10`       |
-| Gray 30           | `#C5CDE0` | `text-gray-30`     |
-| Gray 50           | `#8892A8` | `text-gray-50`     |
-| Gray 70           | `#4D5B7C` | `text-gray-70`     |
+| Gray 20           | `#F2F4F8` | `bg-gray-20`       |
+| Gray 30           | `#DDE1E6` | `text-gray-30`     |
+| Gray 40           | `#C1C7CD` | `border-border`    |
+| Gray 50           | `#6D747D` | `text-gray-50`     |
+| Gray 60           | `#6D747D` | `text-gray-60`     |
+| Gray 70           | `#697077` | `text-gray-70`     |
+| Gray 80           | `#4D5358` | `text-gray-80`     |
 | Gray 100          | `#002D72` | `text-gray-100`    |
+
+Values transcribed from `app/globals.css` on 2026-11-30; that file is
+authoritative if the two ever diverge again. This table previously listed
+`#C5CDE0`, `#8892A8` and `#4D5B7C` for gray-30/50/70, none of which has been in
+the stylesheet for some time.
+
+**The table is light theme only.** `:root[data-theme="dark"]` redefines
+`--gray-10` (`#202124`) and `--gray-50` (`#8b949e`, 4.85:1 on `--card`, which
+passes) among others — read the stylesheet for the dark ramp.
+
+**Only `gray-10`…`gray-100` are overridden by this project.** `gray-200`…
+`gray-900` are Tailwind's own and never follow the theme — `bg-gray-100` resolves
+to the project's navy, not Tailwind's light grey.
+
+`--gray-50` and `--gray-60` are the same colour **on purpose**: no step on the
+scale is both lighter and WCAG AA-compliant on white. `--gray-50` was `#A2A9B0`
+(2.38:1, failing) until 2026-11-29. A caption over a `--gray-20` surface still
+needs `--gray-60` or darker (4.29:1 otherwise).
 
 ### Typography
 

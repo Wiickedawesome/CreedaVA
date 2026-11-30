@@ -697,13 +697,18 @@ If either misbehaves, the logs are the first stop:
 
 ### 3. Decide on the two deferred items — no action taken, deliberately
 
-- **`--gray-50` admin caption contrast.** 338 occurrences inside `/admin`, 0
-  outside it, measured 2.38:1 on white (fails AA). The one-line fix is
-  `--gray-50: #6D747D`, but it visibly restyles every admin caption, so it needs
-  sign-off rather than a drive-by change.
+- ~~**`--gray-50` admin caption contrast.**~~ **DECIDED AND SHIPPED 2026-11-29**
+  (`d7d4ae4`). The count is 322 `text-gray-50`, not 338. `--gray-50` is now
+  `#6D747D`: measured 4.72:1 on white and 4.56:1 on `--gray-10`, up from 2.38:1
+  and 2.29:1. It now equals `--gray-60` on purpose — no lighter step on the
+  scale is both lighter than `--gray-60` and AA-clean. **One residual:** on a
+  `--gray-20` surface `#6D747D` reaches only 4.29:1, so a caption over that
+  background still needs `--gray-60` or darker. Verified no known `bg-gray-20`
+  call site pairs with `text-gray-50`.
 - **CDN caching / i18n.** Every marketing page is dynamic because i18n reads
   `cookies()`. A real performance win, but it means `/[lang]/` routes or client
   i18n, with hreflang SEO implications. Not a change to make casually.
+  **Still open.**
 
 ### What is explicitly NOT pending
 

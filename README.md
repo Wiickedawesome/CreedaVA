@@ -6,7 +6,7 @@
 <p align="center">
   <a href="https://creedava.com"><img src="https://img.shields.io/badge/live-creedava.com-005148?style=flat-square&logo=google-chrome&logoColor=white" alt="Live Site"></a>
   <img src="https://img.shields.io/badge/TypeScript-99.6%25-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
-  <img src="https://img.shields.io/badge/tests-335%20passing-22C55E?style=flat-square&logo=vitest&logoColor=white" alt="Tests">
+  <img src="https://img.shields.io/badge/tests-635%20passing-22C55E?style=flat-square&logo=vitest&logoColor=white" alt="Tests">
   <img src="https://img.shields.io/badge/lint-clean-22C55E?style=flat-square&logo=eslint&logoColor=white" alt="Lint">
   <img src="https://img.shields.io/badge/license-proprietary-E8A317?style=flat-square" alt="License">
 </p>
@@ -51,7 +51,7 @@ CreedaVA is a full-stack platform for a Belize-based virtual assistant agency. I
 | **Styling** | Tailwind CSS v4 | Design tokens via `@theme inline` |
 | **Backend** | Firebase 12.9 | Auth, Firestore, Storage, Cloud Functions |
 | **AI** | Gemini 2.0/2.5 Flash | Content gen, translation, SEO audits |
-| **Testing** | Vitest + RTL | Unit tests across 30 test files |
+| **Testing** | Vitest + RTL | 635 unit tests across 56 files |
 | **Linting** | ESLint 9 | Flat config, clean |
 
 ## Quick Start
@@ -143,11 +143,16 @@ firebase deploy
 
 ## Documentation
 
+**Full index: [`docs/README.md`](docs/README.md)** — every dev doc, marked as
+reference, current audit, or superseded.
+
 | Document | Description |
 |:--|:--|
+| [Session record (latest)](docs/dev/SESSION_2026-11-29_30.md) | What the last audit-and-fix cycle changed, with measured evidence |
 | [Architecture](docs/dev/ARCHITECTURE.md) | System design, Firebase architecture, design system |
 | [Testing](docs/dev/TESTING.md) | Test setup, mocking Firebase, CI integration |
 | [Firebase](docs/dev/FIREBASE.md) | Firebase setup, deployment, security rules |
+| [Error monitoring](docs/dev/ERROR_MONITORING_2026-11-30.md) | Crashlytics for web: capture, verification, source-map gap |
 | [Production Runbook](docs/dev/PRODUCTION_RUNBOOK.md) | Release, smoke checks, rollback checklist for creedava.com |
 | [Contributing](docs/dev/CONTRIBUTING.md) | Dev workflow, code style, adding pages/components |
 

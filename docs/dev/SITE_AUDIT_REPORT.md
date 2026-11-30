@@ -701,7 +701,7 @@
 | # | Checkpoint | Status | Evidence |
 |---|-----------|--------|----------|
 | 31.1 | Navbar mobile hamburger + desktop nav | ✅ | `lg:hidden` / `hidden lg:flex` |
-| 31.2 | Mobile menu accessibility (focus trap, Escape) | ✅ | Tab/Shift+Tab trap, `aria-controls` |
+| 31.2 | Mobile menu accessibility (focus trap, Escape) | ✅ | Tab/Shift+Tab trap, Escape closes |
 | 31.3 | Language toggle at both breakpoints | ✅ | Desktop + mobile |
 | 31.4 | Admin sidebar hidden on mobile, topbar shown | ✅ | `hidden lg:block` sidebar, `lg:hidden` topbar |
 | 31.5 | Admin topbar overlay sidebar | ✅ | `fixed inset-0 z-40` with backdrop |
@@ -763,7 +763,28 @@
 
 | # | Severity | Issue | Location |
 |---|----------|-------|----------|
-| **F31** | Medium | **5 of 8 JSON-LD generators are dead code** — `breadcrumbJsonLd`, `faqJsonLd`, `blogPostingJsonLd`, `forumPostingJsonLd`, `pricingJsonLd` never imported | `lib/utils/structured-data.ts` |
+| **F31** | Medium | ~~**5 of 8 JSON-LD generators are dead code** — `breadcrumbJsonLd`, `faqJsonLd`, `blogPostingJsonLd`, `forumPostingJsonLd`, `pricingJsonLd` never imported~~ **RESOLVED** — see below | `lib/utils/structured-data.ts` |
+
+> **F31 resolved 2026-11-29** (`d7d4ae4`). Verified by grepping every generator's
+> call sites with tests and the generator module itself excluded: all 8 now have
+> at least one consumer. The last two wired up were `forumPostingJsonLd`
+> (`/forum/[id]`) and `contactPageJsonLd` (`/contact`); the other three named in
+> this finding had already been wired by an earlier pass. `breadcrumbJsonLd` 4
+> sites, `faqJsonLd` 8, `serviceJsonLd` 6, everything else 2 — so the "dead code"
+> count is now **0 of 8**, not 5 of 8.
+>
+> Note `pricingJsonLd` is not an exported function; this audit named a symbol that
+> does not exist. The eight real generators are `websiteJsonLd`,
+> `breadcrumbJsonLd`, `serviceJsonLd`, `faqJsonLd`, `blogPostingJsonLd`,
+> `webPageJsonLd`, `forumPostingJsonLd`, `contactPageJsonLd`.
+>
+> Also corrected in the same pass: `logo` moved from the vector `/icon.svg` to
+> `/apple-icon`; `WebSite.potentialAction` (a SearchAction against
+> `/forum?q={...}`, which no route reads) was deleted; `info@creedava.com` in
+> `contactPageJsonLd` became `contact@creedava.com` because the former is not a
+> Workspace group; and the Organization node is now declared once with a stable
+> `@id` instead of copied up to three times per page. Evidence in
+> `STRUCTURED_DATA_AUDIT_2026-11-29.md` § Resolution.
 
 **Concerns:**
 
@@ -833,7 +854,7 @@
 | **F28** | `blogPostingJsonLd()` never rendered | Dead code | Missed SEO opportunity for blog posts |
 | **F29** | `faqJsonLd()` never rendered | Dead code | Missed SEO opportunity for FAQ page |
 | **F30** | Admin pages have no `noindex` | `app/(admin)/layout.tsx` | Admin URLs could be indexed by search engines |
-| **F31** | 5/8 JSON-LD generators are dead code | `structured-data.ts` | Dead code + missed SEO opportunities |
+| **F31** | ~~5/8 JSON-LD generators are dead code~~ **RESOLVED 2026-11-29** — 0/8 dead | `structured-data.ts` | Closed |
 
 ### Low (Polish/UX)
 
