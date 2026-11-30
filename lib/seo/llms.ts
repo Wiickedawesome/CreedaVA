@@ -1,4 +1,10 @@
-# CreedaVA
+/**
+ * Contents of `/llms.txt`, the GEO discovery file for AI crawlers.
+ *
+ * Lives in code rather than `public/` because App Hosting does not serve
+ * untraced public files; `app/llms.txt/route.ts` prerenders this at build time.
+ */
+export const LLMS_TXT = `# CreedaVA
 
 > CreedaVA is a Belize-based virtual assistant agency providing dedicated, long-term bilingual (English and Spanish) assistants to businesses in the US and abroad.
 
@@ -56,3 +62,4 @@ The process is a free consultation, then matching with an assistant, then onboar
 
 - [Privacy policy](https://creedava.com/privacy)
 - [Terms of service](https://creedava.com/terms)
+`;
