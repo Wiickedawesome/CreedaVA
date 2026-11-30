@@ -181,28 +181,72 @@ contact details.
 
 ---
 
-## Outstanding follow-up — source maps
+## Source maps — implemented 2026-11-30
 
-Without source maps, issue stack traces show minified frames
-(`a.b.c is not a function` with a column offset), which is usable but slow to
-act on.
+Stack traces de-minify now that maps are uploaded. Run **`npm run
+crashlytics:sourcemaps`** on the commit that is deployed.
 
-Deliberately **not** implemented, because the documented approach does not fit
-this deployment:
+### Why it is not part of `npm run build`
 
-- `productionBrowserSourceMaps: true` emits `.js.map` files into the **public**
-  build output. They must then be uploaded and deleted (`--clean`) or the
-  application's source is publicly downloadable.
-- The documented automation puts `firebase crashlytics:sourcemap:upload` in the
-  `build` script. App Hosting builds **remotely**, where no Firebase CLI
-  credentials exist, so that step would silently do nothing — or fail the build.
+App Hosting builds **remotely from a git push**, with no Firebase CLI credentials
+and no access to a developer machine. Putting
+`firebase crashlytics:sourcemap:upload` in the `build` script — the documented
+recipe — would either no-op silently or fail the deploy. So the upload is a
+separate, local, per-release command.
 
-Options, both needing an owner decision:
+### The leak this had to avoid
 
-1. Upload from CI (GitHub Actions) after a local build, with a service account.
-2. Upload manually from a developer machine per release.
+`productionBrowserSourceMaps: true` writes `.js.map` files into
+`.next/static/**`, and App Hosting serves that directory **publicly**. Enabling
+it unconditionally would publish the application's source.
 
-Until one is chosen, treat stack traces as minified.
+Both sides are guarded:
+
+1. `next.config.mjs` sets `productionBrowserSourceMaps` from
+   `process.env.CRASHLYTICS_SOURCE_MAPS === "true"`. **No deployed build sets
+   that variable**, so production never emits browser maps.
+2. `scripts/upload-sourcemaps.mjs` builds with it on, uploads with `--clean`,
+   then verifies. `--clean` is documented to delete them, but a silent miss here
+   publishes source code, so the script re-scans `.next` and deletes anything
+   left — then fails loudly if anything remains under `.next/static`.
+
+### Measured
+
+| Check | Result |
+|---|---|
+| Default build (`npm run build`) | **0** maps under `.next/static` |
+| Maps present but not public | 448 under `.next/server` + `.next/build` — Next emits server-side maps regardless; these are **not** served |
+| `npm run crashlytics:sourcemaps` | Built **80** browser maps, uploaded **528** files, **0 failed**, deleted locally |
+| Maps left after upload | **0** anywhere in `.next` |
+| Production `GET /_next/static/chunks/<hash>.js.map` | **404** — no source is publicly downloadable |
+| Storage bucket | `gs://firebasecrashlytics-sourcemaps-53722795216-us-central1` → **528** objects |
+
+The bucket was created automatically by the first upload (this is Google's
+required layout for the feature, not an extra I chose).
+
+### `--app-version` must match what the client sends
+
+The CLI defaults `--app-version` to the **git commit hash**, while the SDK sends
+`APP_VERSION` from `lib/constants/version.ts` — i.e. `package.json`'s `version`.
+A mismatch would upload maps under a label no report references. The script
+passes the package version explicitly so both sides agree.
+
+**Consequence:** bump `version` in `package.json` when you release, or several
+deployments will share one `appVersion` label and you lose per-release triage.
+
+### If you ever move this into CI
+
+The GitHub Actions runner has no Firebase CLI session either. It would need a
+service-account secret with Storage write access on the project, then:
+
+```bash
+npm run build   # with CRASHLYTICS_SOURCE_MAPS=true
+npx firebase-tools@15.35.0 crashlytics:sourcemap:upload \
+  --project creeda-va --app 1:53722795216:web:18065a250c22647774a2d5 \
+  --app-version "$(node -p "require('./package.json').version")" --clean .next
+```
+
+**Not done** — it needs a new service account, which is an owner decision.
 
 ---
 

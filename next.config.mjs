@@ -102,6 +102,17 @@ const nextConfig = {
   // firebase-admin uses native modules (grpc, etc.) that must not be bundled
   serverExternalPackages: ["firebase-admin"],
 
+  /**
+   * Browser source maps for de-minifying Crashlytics stack traces.
+   *
+   * OFF unless explicitly opted in, because enabling it makes Next write
+   * `.js.map` files into `.next/static/**` — which App Hosting serves publicly.
+   * That would publish the application's source code. Deployed builds therefore
+   * never emit maps; `npm run crashlytics:sourcemaps` builds locally with this
+   * on, uploads, then deletes them (`scripts/upload-sourcemaps.mjs`).
+   */
+  productionBrowserSourceMaps: process.env.CRASHLYTICS_SOURCE_MAPS === "true",
+
   // Consumed by lib/constants/version.ts, which the Crashlytics client reports
   // as `appVersion`. An explicit NEXT_PUBLIC_APP_VERSION (e.g. a commit SHA) is
   // set in the environment and takes precedence automatically.

@@ -26,6 +26,40 @@ service firebase.storage {
       allow write: if isAdmin();
     }
 
+    // ─── Forum attachments ──────────────────────────────
+    //
+    // Threads are publicly readable in Firestore, so their images are public
+    // here too. Previously the catch-all below made these admin-only, which
+    // meant a signed-in non-admin's upload was rejected — and the client only
+    // logged it to the console, so the image silently never appeared.
+    match /forum/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Posters upload BEFORE the thread document exists (there is no id yet),
+    // so the path is `forum/new/<uid>/<timestamp>_<name>`.
+    //
+    // The uid segment is not decoration: the rule requires it to equal the
+    // caller's uid, which makes "write into someone else's folder"
+    // unrepresentable rather than merely forbidden. A flat `forum/new/` would
+    // leave a poster able to replace another poster's object by reusing its
+    // path — the emulator confirmed exactly that.
+    //
+    // Deliberately no update or delete for non-admins: `create` alone means a
+    // poster cannot overwrite or remove an existing object, and the client
+    // never deletes (removing an image from the form only drops the URL).
+    //
+    // The size and type limits mirror `uploadImage()` in lib/firebase/storage.ts.
+    // They are enforced here because client checks are advisory — the emulator
+    // and production both evaluate these, the browser ones can be bypassed.
+    match /forum/new/{userId}/{fileName} {
+      allow create: if isAuth()
+        && request.auth.uid == userId
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
     // Everything else defaults to admin-only.
     match /{allPaths=**} {
       allow read, write: if isAdmin();

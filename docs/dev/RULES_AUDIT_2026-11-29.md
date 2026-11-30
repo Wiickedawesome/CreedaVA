@@ -93,7 +93,13 @@ for readers. The fix is to stop letting the client be the writer:
 Note the same helper means a malicious user can also flip `lang`, which changes which variant the
 site treats as the source language.
 
-### F3 — MEDIUM (live bug): non-admin forum image uploads are denied
+### F3 — ✅ FIXED 2026-11-30: non-admin forum image uploads were denied
+
+> **The shipped rule is stricter than the suggestion at the end of this section.**
+> The suggestion would let any signed-in user write anywhere under `forum/` —
+> including over another poster's object. A second user re-uploading the first
+> user's path returned **200** in the emulator, so that form is genuinely
+> exploitable. See the resolution note at the end of this finding.
 
 `storage.rules` has exactly three matches: `blog/**` (public read, admin write), `landing-pages/**`
 (public read, admin write), and a catch-all `allow read, write: if isAdmin()`.
@@ -125,6 +131,41 @@ match /forum/{allPaths=**} {
 Keep it authenticated (not fully public) so anonymous upload abuse is not opened up. Note that
 `getDownloadURL` issues tokenised URLs, so already-uploaded images render for the public regardless
 of the read rule — the read side is not the blocker; the write side is.
+
+#### Resolution — what actually shipped
+
+``` 
+match /forum/{allPaths=**} {
+  allow read: if true;          // threads are public in Firestore too
+  allow write: if isAdmin();
+}
+
+match /forum/new/{userId}/{fileName} {
+  allow create: if isAuth()
+    && request.auth.uid == userId
+    && request.resource.size < 10 * 1024 * 1024
+    && request.resource.contentType.matches('image/.*');
+}
+```
+
+The uploader's uid is now part of the path — `forum-list.tsx` uploads to
+`forum/new/${user.uid}`, not `forum/new` — so "write into another poster's
+folder" is **unrepresentable**, not merely denied. `create` alone (no
+`update`/`delete` for non-admins) means no one can replace or remove an existing
+object. The admin forum page keeps the flat `forum/new/<file>` path, which the
+parent `isAdmin()` grant still covers.
+
+**Verified, not assumed:** new `scripts/storage-rules-check.mjs`
+(`npm run smoke:emulator:storage-rules`, wired into `check:preflight`) makes real
+authenticated REST uploads against the Storage emulator. **12/12 assertions
+pass**, covering the upload succeeding, anonymous refusal, cross-user folder
+refusal, cross-user overwrite refusal, non-image refusal, >10 MB refusal,
+non-admin refusal on `blog/` and on an existing thread folder, admin writes on
+both paths, and public reads of both buckets.
+
+**Not yet deployed.** The rule is committed and emulator-verified; production
+still runs the old rules until `firebase deploy --only storage --project creeda-va`.
+
 
 ### F4 — MEDIUM: unauthenticated create on `/analytics` and `/bookings`
 
@@ -222,13 +263,18 @@ partial mitigation while F1 is being fixed.
 |---|---|---|---|
 | 1 | Delete the 8 legacy duplicate `integrations` docs | Low — code prefers doc IDs | **Yes** — production data |
 | 2 | Move secrets to Secret Manager, strip from `/integrations` (F1) | Medium — touches the admin settings UI + function config reads | **Yes** |
-| 3 | Add a bounded `forum/**` write match to `storage.rules` (F3) | Low — restores a broken feature | **Yes** — rules deploy |
+| 3 | Add a bounded `forum/**` write match to `storage.rules` (F3) | Low — restores a broken feature | ✅ **done** — stricter uid-scoped form |
 | 4 | Route translation writes through a callable, make `translations` admin-only (F2 + F7) | Medium — client change | **Yes** |
 | 5 | Confirm App Check enforcement, then add `request.app != null` (F4) | Medium — can break writes if App Check is off | **Yes** |
 | 6 | Validate the `reactionOnly` payload (F5) | Low | No |
 | 7 | Add an allowed-field set to `forumProfiles` (F8) | Low | No |
 
-Nothing above was applied. Every item changes rules, production data, or a client write path.
+**Item 3 is done** (2026-11-30, uid-scoped form, 12/12 emulator assertions). It is
+**committed but not deployed** — production still runs the old rules until
+`firebase deploy --only storage --project creeda-va`.
+
+Nothing else above was applied. Every remaining item changes rules, production
+data, or a client write path.
 
 ---
 

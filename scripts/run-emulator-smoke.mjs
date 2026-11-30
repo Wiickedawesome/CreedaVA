@@ -6,6 +6,7 @@ const projectId = process.env.FIREBASE_PROJECT_ID || "demo-creeda-va";
 const functionsPort = Number(process.env.FUNCTIONS_EMULATOR_PORT || 5005);
 const firestorePort = Number(process.env.FIRESTORE_EMULATOR_PORT || 8085);
 const authPort = Number(process.env.AUTH_EMULATOR_PORT || 9098);
+const storagePort = Number(process.env.STORAGE_EMULATOR_PORT || 9199);
 const tempConfigPath = join(process.cwd(), ".firebase.emu.temp.json");
 const functionsPackagePath = join(process.cwd(), "functions", "package.json");
 
@@ -99,6 +100,10 @@ async function createTempEmulatorConfig() {
     ...(config.emulators.auth || {}),
     port: authPort,
   };
+  config.emulators.storage = {
+    ...(config.emulators.storage || {}),
+    port: storagePort,
+  };
 
   await writeFile(tempConfigPath, `${JSON.stringify(config, null, 2)}\n`, "utf8");
 }
@@ -130,8 +135,8 @@ async function main() {
       "--project",
       projectId,
       "--only",
-      "functions,firestore,auth",
-      `FUNCTIONS_EMULATOR_PORT=${functionsPort} FIRESTORE_EMULATOR_HOST=127.0.0.1:${firestorePort} FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:${authPort} node ${targetScript}`,
+      "functions,firestore,auth,storage",
+      `FUNCTIONS_EMULATOR_PORT=${functionsPort} FIRESTORE_EMULATOR_HOST=127.0.0.1:${firestorePort} FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:${authPort} FIREBASE_STORAGE_EMULATOR_HOST=127.0.0.1:${storagePort} STORAGE_EMULATOR_PORT=${storagePort} node ${targetScript}`,
     ], emulatorEnv(), EMULATOR_TIMEOUT_MS);
   } finally {
     await writeFile(functionsPackagePath, originalFunctionsPackageJson, "utf8");

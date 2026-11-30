@@ -19,13 +19,15 @@
     "smoke:emulator:security": "node scripts/run-emulator-smoke.mjs scripts/emulator-security-smoke.mjs",
     "smoke:emulator:forum-rules": "node scripts/run-emulator-smoke.mjs scripts/forum-rules-check.mjs",
     "repair:page-seo": "node scripts/repair-page-seo.mjs",
-    "check:preflight": "npm run sync:thumbnails:check && npm run lint && npm run audit:design && npm test && npm run build && npm --prefix functions run build && npm run smoke:emulator:functions-load && npm run smoke:emulator:security && npm run smoke:emulator:forum-rules && npm run smoke:emulator:e2e",
+    "check:preflight": "npm run sync:thumbnails:check && npm run lint && npm run audit:design && npm test && npm run build && npm --prefix functions run build && npm run smoke:emulator:functions-load && npm run smoke:emulator:security && npm run smoke:emulator:forum-rules && npm run smoke:emulator:storage-rules && npm run smoke:emulator:e2e",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "smoke:emulator:storage-rules": "node scripts/run-emulator-smoke.mjs scripts/storage-rules-check.mjs",
+    "crashlytics:sourcemaps": "node scripts/upload-sourcemaps.mjs"
   },
   "engines": {
     "node": "24.x",

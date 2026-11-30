@@ -219,12 +219,16 @@ export function ForumList({ initialThreads }: { initialThreads?: ForumThreadRow[
   async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const files = e.target.files;
     if (!files?.length) return;
+    if (!user) return;
     setUploading(true);
     try {
       const { uploadImage } = await import("@/lib/firebase/storage");
       const urls: string[] = [];
       for (const file of Array.from(files)) {
-        const result = await uploadImage(file, "forum/new");
+        // The uid segment is required by storage.rules, which rejects any
+        // write where it does not match the caller. It is what stops one
+        // poster from overwriting another's attachment.
+        const result = await uploadImage(file, `forum/new/${user.uid}`);
         urls.push(result.url);
       }
       setCreateForm((prev) => ({ ...prev, images: [...prev.images, ...urls] }));

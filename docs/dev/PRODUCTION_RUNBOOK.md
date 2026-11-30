@@ -31,6 +31,28 @@ cd functions && npm run build && cd ..
 SITE_URL=https://creedava.com npm run smoke:prod
 ```
 
+### Upload source maps (per release, after the deploy)
+
+Without this, Crashlytics issues show minified stack traces.
+
+```bash
+npm run crashlytics:sourcemaps
+```
+
+Run it **on the commit that is deployed**. Two things to know:
+
+- It builds locally with `CRASHLYTICS_SOURCE_MAPS=true`, uploads, then deletes the
+  `.js.map` files and fails if any survive under `.next/static`. Those files are
+  served publicly by App Hosting, so leaving them would publish the source code.
+  Normal builds never emit them — the flag is opt-in and no deployed build sets
+  it.
+- `--app-version` is `package.json`'s `version`, matching what the client reports.
+  **Bump that version when you release**, or several deploys will share one label
+  and per-release triage is lost.
+
+This is deliberately manual: App Hosting builds remotely with no Firebase CLI
+credentials, so it cannot run inside `npm run build`.
+
 ## Deploy
 
 There are two independent targets. A push to `main` does not deploy Cloud

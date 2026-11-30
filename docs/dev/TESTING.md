@@ -30,6 +30,12 @@ npm run smoke:emulator:functions-load
 # Webhook validation + method security baseline checks
 npm run smoke:emulator:security
 
+# Forum Firestore rules — authorship, reactions, translations
+npm run smoke:emulator:forum-rules
+
+# Storage rules — forum uploads, admin surfaces, public reads
+npm run smoke:emulator:storage-rules
+
 # Full local release gate
 npm run check:preflight
 ```
@@ -38,6 +44,7 @@ This command starts Firestore + Functions emulators on temporary non-default por
 
 - `smoke:emulator:functions-load` verifies the webhook route is mounted and correctly returns `405` for disallowed methods.
 - `smoke:emulator:security` verifies request validation/method restrictions (`400`/`405`) for malformed webhook inputs.
+- `smoke:emulator:forum-rules` and `smoke:emulator:storage-rules` are different in kind: they sign real users in against the Auth emulator and make real REST calls, so the **rules engine actually evaluates**. "The emulator started" only proves the rules compile, which is not the same as proving they *decide* correctly — the storage bug they now guard was silent for exactly that reason.
 - App Check `401` enforcement is not asserted in emulator mode because Functions emulator bypasses strict App Check token verification.
 
 ---
