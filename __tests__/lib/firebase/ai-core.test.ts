@@ -45,6 +45,12 @@ vi.mock("@/lib/firebase/ai-memory", () => ({
   switchToConversation: (...args: unknown[]) => mockSwitchToConversation(...args),
 }));
 
+vi.mock("@/lib/firebase/ai-knowledge", () => ({
+  retrieveKnowledge: vi.fn().mockResolvedValue([]),
+  formatKnowledgeForPrompt: vi.fn().mockReturnValue(""),
+  citedSources: vi.fn().mockReturnValue([]),
+}));
+
 vi.mock("@/lib/firebase/ai", () => ({
   generateText: (...args: unknown[]) => mockGenerateText(...args),
   generateTextStream: (...args: unknown[]) => mockGenerateTextStream(...args),
@@ -77,6 +83,10 @@ import {
   logActionToMemory,
   switchConversation,
 } from "@/lib/firebase/ai-core";
+import {
+  retrieveKnowledge,
+  citedSources,
+} from "@/lib/firebase/ai-knowledge";
 
 const makeConvo = (overrides = {}) => ({
   id: "conv-1",
@@ -94,14 +104,29 @@ beforeEach(() => {
   process.env.NEXT_PUBLIC_GEMINI_API_KEY = "test-key";
   clearCache(); // Ensure cache is clean between tests
 
-  // Mock the AI proxy endpoint used by callChatProxy in ai-core.ts
+  // Mock the AI proxy endpoint used by callChatStreamProxy in ai-core.ts
+  const events = [
+    { type: "text", text: "AI reply" },
+    { type: "done", parts: [{ text: "AI reply" }], text: "AI reply" },
+  ]
+    .map((event) => JSON.stringify(event))
+    .join("\n")
+    .concat("\n");
+  const encoded = new TextEncoder().encode(events);
+  let sent = false;
+
   mockFetch = vi.spyOn(global, "fetch").mockResolvedValue({
     ok: true,
-    json: () =>
-      Promise.resolve({
-        parts: [{ text: "AI reply" }],
-        text: "AI reply",
+    body: {
+      getReader: () => ({
+        read: async () => {
+          if (sent) return { done: true, value: undefined };
+          sent = true;
+          return { done: false, value: encoded };
+        },
+        cancel: async () => {},
       }),
+    },
   } as unknown as Response);
 });
 
@@ -140,6 +165,39 @@ describe("sendMessage", () => {
     await sendMessage("u1", "Question", { dataContext: "Some data" });
 
     expect(mockFetch).toHaveBeenCalledOnce();
+  });
+
+  it("streams text chunks and returns cited sources", async () => {
+    const convo = makeConvo();
+    mockGetActiveConversation.mockResolvedValue(convo);
+    mockAddMessage.mockImplementation((_id, msg, existing) => [...existing, msg]);
+    mockCompressIfNeeded.mockImplementation((_id, msgs) => ({
+      messages: msgs,
+      memorySummary: undefined,
+    }));
+    mockFormatHistoryForPrompt.mockReturnValue("");
+
+    const source = {
+      id: "services",
+      title: "CreedaVA — services",
+      url: "/services",
+      text: "CreedaVA provides administrative support.",
+      kind: "page" as const,
+    };
+    vi.mocked(retrieveKnowledge).mockResolvedValueOnce([source]);
+    vi.mocked(citedSources).mockReturnValueOnce([
+      { title: source.title, url: source.url },
+    ]);
+
+    const chunks: string[] = [];
+    const result = await sendMessage("u1", "What do you offer?", {
+      onText: (chunk) => chunks.push(chunk),
+    });
+
+    expect(chunks.join("")).toBe("AI reply");
+    expect(result.sources).toEqual([
+      { title: source.title, url: source.url },
+    ]);
   });
 });
 
@@ -208,6 +266,25 @@ describe("logActionToMemory", () => {
     const savedMsg = mockAddMessage.mock.calls[1][1];
     expect(savedMsg.content.length).toBeLessThan(600);
     expect(savedMsg.content).toContain("…");
+  });
+
+  it("summarizes JSON results instead of storing the raw payload", async () => {
+    const convo = makeConvo();
+    mockGetActiveConversation.mockResolvedValue(convo);
+    mockAddMessage.mockImplementation((_id, msg, existing) => [...existing, msg]);
+
+    const result = JSON.stringify({
+      title: "Why bilingual support matters",
+      excerpt: "Spanish-speaking customers get an answer, not a translation.",
+      content: "<p>Long body</p>",
+    });
+    await logActionToMemory("u1", "Generate blog", result, "Blog AI", "/admin/blog");
+
+    const savedMsg = mockAddMessage.mock.calls[1][1];
+    expect(savedMsg.content).toContain("Why bilingual support matters");
+    expect(savedMsg.content).toContain("Spanish-speaking customers");
+    expect(savedMsg.content).not.toContain("{");
+    expect(savedMsg.content).not.toContain("<p>");
   });
 });
 

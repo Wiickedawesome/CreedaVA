@@ -206,6 +206,20 @@ export async function lazySwitchConversation(
   return switchConversation(...args);
 }
 
+export async function lazyRenameConversation(
+  ...args: Parameters<typeof import("./ai-core").renameConversation>
+) {
+  const { renameConversation } = await import("./ai-core");
+  return renameConversation(...args);
+}
+
+export async function lazyDeleteConversation(
+  ...args: Parameters<typeof import("./ai-core").deleteConversation>
+) {
+  const { deleteConversation } = await import("./ai-core");
+  return deleteConversation(...args);
+}
+
 /** Stream a message through AI Core — yields text chunks, persists when done */
 export async function* lazySendMessageStream(
   ...args: Parameters<typeof import("./ai-core").sendMessageStream>

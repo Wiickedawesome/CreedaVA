@@ -15,6 +15,13 @@
 > `projects` collections and the ATLAS specialist that covered them. Route-presence entries
 > for those paths below are historical. See `REMOVED_ADMIN_SURFACES.md`.
 
+> **Superseded in part (2026-11-30):** chat now streams through the proxy's
+> `chat-stream` type (NDJSON) with the tool loop intact, so `sendMessage()` is both
+> streaming and tool-enabled. `sendMessageStream()` remains text-only. Conversation
+> titles can be renamed or deleted, and answers cite retrieved passages from
+> `lib/firebase/ai-knowledge.ts`. Rows below describing non-streaming chat or
+> stream-only tool limitations are historical.
+
 **Remediation Status:** All 12 identified issues resolved ✅  
 
 ---

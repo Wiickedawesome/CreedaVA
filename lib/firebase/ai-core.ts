@@ -24,7 +24,14 @@ import {
   compressIfNeeded,
   formatHistoryForPrompt,
   switchToConversation,
+  renameConversation as renameConversationDoc,
+  deleteConversation as deleteConversationDoc,
 } from "./ai-memory";
+import {
+  retrieveKnowledge,
+  formatKnowledgeForPrompt,
+  citedSources,
+} from "./ai-knowledge";
 import {
   buildTrainedPrompt,
   getPageContext,
@@ -39,21 +46,21 @@ import {
   type ToolExecutionResult,
   type PendingAction,
 } from "./ai-tool-executor";
-import type { AIMessage, AIConversation, CreeaAICoreOptions } from "@/lib/types/ai";
+import type { AIMessage, AIConversation, CreeaAICoreOptions, KnowledgeCitation } from "@/lib/types/ai";
 
 // ─── Tool-Aware Model ────────────────────────────────
 
 /**
- * Separate model instance for tool-enabled calls.
- * The base `ai.ts` model doesn't support tools — this one does.
+ * Call the /api/ai proxy in "chat-stream" mode — one round of the tool loop,
+ * streamed as NDJSON. Returns a mock GenerateContentResult so the existing
+ * loop logic works unchanged.
+ *
+ * Events: { type: "text", text } | { type: "done", parts, text } | { type: "error", error }
  */
-/**
- * Call the /api/ai proxy in "chat" mode — one round of the tool loop.
- * Returns a mock GenerateContentResult so the existing loop logic works unchanged.
- */
-async function callChatProxy(
+async function callChatStreamProxy(
   systemInstruction: string,
   contents: Content[],
+  onChunk?: (chunk: string) => void,
 ): Promise<{
   response: {
     candidates: Array<{ content: { parts: Part[]; role: string } }>;
@@ -63,17 +70,61 @@ async function callChatProxy(
   const res = await fetch("/api/ai", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ type: "chat", systemInstruction, contents }),
+    body: JSON.stringify({ type: "chat-stream", systemInstruction, contents }),
   });
-  if (!res.ok) {
+  if (!res.ok || !res.body) {
     const errBody = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
     throw new Error(`[AI Core Proxy] ${errBody.error ?? res.status}`);
   }
-  const { parts, text } = await res.json();
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let streamedText = "";
+  let parts: Part[] = [];
+  let streamError: string | null = null;
+
+  const handleLine = (line: string) => {
+    if (!line.trim() || streamError) return;
+
+    let event: { type?: string; text?: string; parts?: Part[]; error?: string };
+    try {
+      event = JSON.parse(line);
+    } catch {
+      return;
+    }
+
+    if (event.type === "text" && event.text) {
+      streamedText += event.text;
+      onChunk?.(event.text);
+    } else if (event.type === "done") {
+      parts = event.parts ?? parts;
+      if (!streamedText && event.text) streamedText = event.text;
+    } else if (event.type === "error") {
+      streamError = event.error || "AI stream failed";
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    for (const line of lines) handleLine(line);
+  }
+  buffer += decoder.decode();
+  handleLine(buffer);
+
+  if (streamError) {
+    await reader.cancel().catch(() => {});
+    throw new Error(`[AI Core Proxy] ${streamError}`);
+  }
+
   return {
     response: {
-      candidates: [{ content: { parts: parts ?? [], role: "model" } }],
-      text: () => text ?? "",
+      candidates: [{ content: { parts, role: "model" } }],
+      text: () => streamedText,
     },
   };
 }
@@ -184,6 +235,8 @@ export interface SendMessageResult {
   toolsUsed?: ToolExecutionResult[];
   /** Actions waiting for user confirmation */
   pendingActions?: PendingAction[];
+  /** Pages/posts the answer was grounded in */
+  sources?: KnowledgeCitation[];
 }
 
 /**
@@ -261,6 +314,13 @@ export async function sendMessage(
     }
   }
 
+  // 5.6 Retrieve verified Creeda passages (site pages + published posts)
+  const knowledge = await retrieveKnowledge(userMessage).catch((err) => {
+    console.warn("[Creeda AI Core] Knowledge retrieval failed:", err);
+    return [];
+  });
+  const knowledgeBlock = formatKnowledgeForPrompt(knowledge);
+
   // 6. Build the fully-trained prompt using the area's modules + memory
   const pageContext = getPageContext(pagePath);
   const trained = buildTrainedPrompt(section, userMessage, dataContext, {
@@ -269,6 +329,7 @@ export async function sendMessage(
     webSearchResults: webResearchContext || undefined,
     pageContext: [
       pageContext,
+      knowledgeBlock,
       historyBlock,
       `\nIMPORTANT: You have conversation memory. The user may refer to things discussed earlier. Use the conversation history above to maintain continuity. If they mention "earlier" or "before", check the history. Always respond as the same Creeda AI identity — you are one unified assistant, not separate per-page instances.`,
     ]
@@ -277,12 +338,22 @@ export async function sendMessage(
     customInstructions: options.customInstructions,
   });
 
-  // 7. Call proxy in tool-calling mode (first round)
+  // 7. Call proxy in tool-calling mode (first round), streaming text to the UI
   const contents: Content[] = [
     { role: "user", parts: [{ text: trained.userContent }] },
   ];
 
-  let response = await callChatProxy(trained.systemInstruction, contents);
+  let liveText = "";
+  const streamText = (chunk: string) => {
+    liveText += chunk;
+    options.onText?.(chunk);
+  };
+
+  let response = await callChatStreamProxy(
+    trained.systemInstruction,
+    contents,
+    streamText,
+  );
 
   // 8. Tool-call loop: execute function calls, feed results back to Gemini
   const toolsUsed: ToolExecutionResult[] = [];
@@ -317,6 +388,7 @@ export async function sendMessage(
     // Execute each function call
     const functionResponses: Part[] = [];
     for (const fc of functionCalls) {
+      options.onTool?.(fc.functionCall.name);
       const result = await executeTool(fc.functionCall, convo.id);
       toolsUsed.push(result);
 
@@ -349,7 +421,16 @@ export async function sendMessage(
       parts: functionResponses,
     });
 
-    response = await callChatProxy(trained.systemInstruction, contents);
+    // Separate a pre-tool preamble from the answer that follows it
+    if (liveText && !liveText.endsWith("\n")) {
+      streamText("\n\n");
+    }
+
+    response = await callChatStreamProxy(
+      trained.systemInstruction,
+      contents,
+      streamText,
+    );
 
     rounds++;
   }
@@ -358,8 +439,16 @@ export async function sendMessage(
     toolChainWarning = `\n\n> ⚠️ ${autoExecuteCount} tools were auto-executed in this response. Review the actions above to ensure they are correct.`;
   }
 
-  // 9. Extract the final text response
-  const finalText = response.response.text() ?? "";
+  // 9. Extract the final text response. Use everything streamed across tool
+  // rounds so a preamble before a tool call is not dropped from history.
+  const finalText = liveText || response.response.text() || "";
+
+  // 9b. Attach the pages/posts the answer was grounded in. When it cited no
+  // marketing knowledge, the current page's data is the likely source.
+  const sources = citedSources(finalText, knowledge);
+  if (sources.length === 0 && dataContext && pagePath) {
+    sources.push({ title: `${section} — current page data`, url: pagePath });
+  }
 
   // 10. Build tool usage summary for the memory log
   const toolSummary =
@@ -367,12 +456,14 @@ export async function sendMessage(
       ? `\n[Tools used: ${toolsUsed.map((t) => t.name).join(", ")}]`
       : "";
 
-  // 11. Add AI response to conversation
+  // 11. Add AI response to conversation. Omit `sources` entirely when empty —
+  // Firestore rejects undefined nested inside the messages array.
   const aiMsg: AIMessage = {
     role: "assistant",
     content: finalText + toolSummary + toolChainWarning,
     timestamp: new Date().toISOString(),
     page: pagePath,
+    ...(sources.length > 0 ? { sources } : {}),
   };
   const messagesAfterAI = await addMessage(convo.id, aiMsg, convo.messages);
   convo.messages = messagesAfterAI;
@@ -386,6 +477,7 @@ export async function sendMessage(
     messageCount: messagesAfterAI.length,
     toolsUsed: toolsUsed.length > 0 ? toolsUsed : undefined,
     pendingActions: pendingConfirmations.length > 0 ? pendingConfirmations : undefined,
+    sources: sources.length > 0 ? sources : undefined,
   };
 }
 
@@ -435,6 +527,30 @@ export async function switchConversation(
 }
 
 /**
+ * Rename a conversation and keep the in-memory cache in step.
+ */
+export async function renameConversation(
+  conversationId: string,
+  title: string,
+): Promise<void> {
+  await renameConversationDoc(conversationId, title);
+  if (_cachedConvo?.id === conversationId) {
+    _cachedConvo = { ..._cachedConvo, title: title.trim().slice(0, 80) };
+  }
+}
+
+/**
+ * Delete a conversation. The next message creates or restores an active one.
+ */
+export async function deleteConversation(
+  userId: string,
+  conversationId: string,
+): Promise<void> {
+  invalidateCache();
+  await deleteConversationDoc(userId, conversationId);
+}
+
+/**
  * Clear the in-memory cache. Call when user signs out.
  */
 export function clearCache() {
@@ -442,6 +558,50 @@ export function clearCache() {
 }
 
 // ─── Action Mode Logging ─────────────────────────────
+
+const ACTION_SUMMARY_LIMIT = 300;
+
+/**
+ * Turn a one-shot AI result into a line worth remembering.
+ *
+ * Action results are often JSON (blog drafts, landing pages) or HTML. Storing
+ * the raw payload made the chat history unreadable, so pull out the human
+ * fields and fall back to the cleaned text.
+ */
+function summarizeActionResult(aiResult: string): string {
+  const fenced = aiResult.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = (fenced ? fenced[1] : aiResult).trim();
+
+  if (candidate.startsWith("{") || candidate.startsWith("[")) {
+    try {
+      const parsed: unknown = JSON.parse(candidate);
+      if (Array.isArray(parsed)) {
+        return `Structured result (${parsed.length} items)`;
+      }
+      if (parsed && typeof parsed === "object") {
+        const record = parsed as Record<string, unknown>;
+        const read = (...keys: string[]) =>
+          keys
+            .map((key) => record[key])
+            .find((value): value is string => typeof value === "string" && value.trim().length > 0) ?? "";
+
+        const title = read("title", "headline", "heroTitle", "subject", "name");
+        const detail = read("excerpt", "summary", "metaDescription", "heroDesc", "description");
+        if (title) {
+          return [title, detail].filter(Boolean).join(" — ");
+        }
+        return `Structured result (${Object.keys(record).slice(0, 6).join(", ")})`;
+      }
+    } catch {
+      // Not JSON after all — fall through to the text summary.
+    }
+  }
+
+  const text = aiResult.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return text.length > ACTION_SUMMARY_LIMIT
+    ? `${text.slice(0, ACTION_SUMMARY_LIMIT)}…`
+    : text;
+}
 
 /**
  * Log a one-shot action (e.g. blog generation, landing page creation)
@@ -451,7 +611,7 @@ export function clearCache() {
  *
  * @param userId — Firebase Auth UID
  * @param userPrompt — What the user requested
- * @param aiResult — Truncated result (we don't store the full HTML)
+ * @param aiResult — Full result; only a readable summary is stored
  * @param section — Which page/section triggered it (e.g. "Blog AI")
  * @param pagePath — Admin route path
  */
@@ -472,15 +632,9 @@ export async function logActionToMemory(
       page: pagePath,
     };
 
-    // Truncate result to keep memory lightweight — store summary, not full HTML
-    const truncated =
-      aiResult.length > 500
-        ? aiResult.slice(0, 500).replace(/<[^>]*>/g, "").trim() + "…"
-        : aiResult.replace(/<[^>]*>/g, "").trim();
-
     const aiMsg: AIMessage = {
       role: "assistant",
-      content: `[Generated ${section} content] ${truncated}`,
+      content: `[Generated ${section} content] ${summarizeActionResult(aiResult)}`,
       timestamp: new Date().toISOString(),
       page: pagePath,
     };

@@ -1,16 +1,16 @@
 "use client";
 
-import React, { useState, useRef, useEffect, type ReactNode } from "react";
+import React, { useState, useRef, useEffect, useMemo, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Modal, useToast } from "@/components/admin";
 import { Button } from "@/components/ui";
-import { lazyGenerateText, lazySendMessage, lazyGetCurrentMessages, lazyLogActionToMemory, lazyGetConversationHistory, lazySwitchConversation, lazyNewConversation, lazyConfirmAction, lazyRejectAction } from "@/lib/firebase/ai-lazy";
+import { lazyGenerateText, lazySendMessage, lazyGetCurrentMessages, lazyLogActionToMemory, lazyGetConversationHistory, lazySwitchConversation, lazyNewConversation, lazyRenameConversation, lazyDeleteConversation, lazyConfirmAction, lazyRejectAction } from "@/lib/firebase/ai-lazy";
 import { buildTrainedPrompt, getPageContext } from "@/lib/utils/ai-system-prompt";
 import { buildSectionPreview } from "@/lib/utils/ai-preview";
 import { CREEDA_AI_NAME, describeAdminArea } from "@/lib/constants/ai-brand";
 import { useAuth } from "@/lib/firebase/auth-context";
 import { Markdown } from "@/components/admin/markdown";
-import type { AIMessage, AIConversation } from "@/lib/types/ai";
+import type { AIMessage, AIConversation, KnowledgeCitation } from "@/lib/types/ai";
 import type { ToolExecutionResult, PendingAction } from "@/lib/firebase/ai-tool-executor";
 import type { PromptInput } from "@/lib/firebase/ai";
 
@@ -122,8 +122,8 @@ export function AIPromptButton({
 
 const TOUR_STEPS = [
   {
-    title: "Meet Your AI Specialist",
-    body: "Each page has a dedicated expert. ORACLE handles SEO, NOVA creates content, SCOUT tracks sales performance, and more.",
+    title: "One Assistant, Every Page",
+    body: "Creeda AI is the same assistant everywhere. It adapts to the page you are on — SEO, content, sales, email, and more.",
   },
   {
     title: "Persistent Memory",
@@ -138,10 +138,109 @@ const TOUR_STEPS = [
     body: "Any insight I generate can be saved to AI Tasks with one click using the bookmark icon below each response.",
   },
   {
-    title: "Switch Specialists",
+    title: "Just Ask",
     body: "I carry the context of the page you are on, so ask in plain language — no mode switching needed.",
   },
 ];
+
+/** Concrete starting points shown in the chat empty state, per admin area. */
+const PAGE_CAPABILITIES: { match: string; items: string[] }[] = [
+  {
+    match: "/admin/blog",
+    items: [
+      "Draft, outline, or rewrite a post",
+      "Suggest a cover image, tags, and SEO metadata",
+      "Check an article for gaps before publishing",
+    ],
+  },
+  {
+    match: "/admin/leads",
+    items: [
+      "Find and summarize leads in this pipeline",
+      "Draft a follow-up that matches their history",
+      "Explain why a lead has gone quiet",
+    ],
+  },
+  {
+    match: "/admin/customers",
+    items: [
+      "Summarize an account's health and history",
+      "Draft a check-in or renewal nudge",
+      "Spot customers at risk of churning",
+    ],
+  },
+  {
+    match: "/admin/emails",
+    items: [
+      "Draft or tighten a campaign",
+      "Write a subject line that fits the audience",
+      "Summarize how a send performed",
+    ],
+  },
+  {
+    match: "/admin/keywords",
+    items: [
+      "Suggest keywords and topic clusters",
+      "Review a page against a target keyword",
+      "Explain a ranking or traffic change",
+    ],
+  },
+  {
+    match: "/admin/landing-pages",
+    items: [
+      "Write a page from a short brief",
+      "Critique the offer, headline, and CTA",
+      "Compare two variants",
+    ],
+  },
+  {
+    match: "/admin/forum",
+    items: [
+      "Summarize an active thread",
+      "Draft a reply in Creeda's voice",
+      "Find questions still waiting on an answer",
+    ],
+  },
+  {
+    match: "/admin/tasks",
+    items: [
+      "Prioritize today's work",
+      "Summarize what is overdue and why",
+      "Turn a note into a task",
+    ],
+  },
+];
+
+const DEFAULT_CAPABILITIES = [
+  "Ask about the data on this page",
+  "Run a tool: email, CRM, blog, SEO, and more",
+  "Get an answer with the page or post it came from cited",
+];
+
+function capabilitiesForPath(pathname: string): string[] {
+  return (
+    PAGE_CAPABILITIES.find(({ match }) => pathname.startsWith(match))?.items ??
+    DEFAULT_CAPABILITIES
+  );
+}
+
+function formatConversationDate(value: unknown): string {
+  if (!value) return "";
+
+  let date: Date | null = null;
+  if (value instanceof Date) {
+    date = value;
+  } else if (typeof value === "string") {
+    date = new Date(value);
+  } else if (typeof value === "object" && "toDate" in value) {
+    date = (value as { toDate: () => Date }).toDate();
+  } else if (typeof value === "object" && "seconds" in value) {
+    date = new Date((value as { seconds: number }).seconds * 1000);
+  }
+
+  if (!date || Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString();
+}
 
 interface AIPromptDialogProps extends AIPromptConfig {
   open: boolean;
@@ -183,11 +282,15 @@ function AIPromptDialog({
   const [showResult, setShowResult] = useState(false);
 
   // Chat mode state (persistent memory)
-  const [chatMessages, setChatMessages] = useState<{ role: "user" | "assistant"; content: string; toolsUsed?: ToolExecutionResult[] }[]>([]);
+  const [chatMessages, setChatMessages] = useState<{ role: "user" | "assistant"; content: string; toolsUsed?: ToolExecutionResult[]; sources?: KnowledgeCitation[] }[]>([]);
   const [chatLoaded, setChatLoaded] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [pastConversations, setPastConversations] = useState<AIConversation[]>([]);
   const [activeConvoId, setActiveConvoId] = useState<string | null>(null);
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   // Onboarding tour state
   const [showOnboarding, setShowOnboarding] = useState(false);
@@ -200,6 +303,24 @@ function AIPromptDialog({
   const [pendingActions, setPendingActions] = useState<PendingAction[]>([]);
   const [activeToolName, setActiveToolName] = useState<string | null>(null);
   const [confirmingActionId, setConfirmingActionId] = useState<string | null>(null);
+
+  const pageCapabilities = useMemo(
+    () => capabilitiesForPath(pathname ?? ""),
+    [pathname],
+  );
+
+  const filteredConversations = useMemo(() => {
+    const query = historyQuery.trim().toLowerCase();
+    if (!query) return pastConversations;
+
+    return pastConversations.filter(
+      (convo) =>
+        convo.title.toLowerCase().includes(query) ||
+        convo.messages?.some((message) =>
+          message.content.toLowerCase().includes(query),
+        ),
+    );
+  }, [historyQuery, pastConversations]);
 
   // Auto-focus textarea on open
   useEffect(() => {
@@ -236,13 +357,17 @@ function AIPromptDialog({
     (async () => {
       try {
         const result = await lazyGetCurrentMessages(user.uid);
-        if (!cancelled && result.messages.length > 0) {
-          setChatMessages(
-            result.messages.map((m: AIMessage) => ({
-              role: m.role as "user" | "assistant",
-              content: m.content,
-            }))
-          );
+        if (!cancelled) {
+          setActiveConvoId(result.conversationId);
+          if (result.messages.length > 0) {
+            setChatMessages(
+              result.messages.map((m: AIMessage) => ({
+                role: m.role as "user" | "assistant",
+                content: m.content,
+                sources: m.sources,
+              }))
+            );
+          }
         }
       } catch (err) {
         console.warn("[AI Prompt] Chat history loading failed:", err);
@@ -300,7 +425,8 @@ function AIPromptDialog({
       section,
       pagePath: pathname ?? "/admin",
     }).then((result) => {
-      setChatMessages([{ role: "assistant", content: result.response, toolsUsed: result.toolsUsed }]);
+      setChatMessages([{ role: "assistant", content: result.response, toolsUsed: result.toolsUsed, sources: result.sources }]);
+      setActiveConvoId(result.conversationId);
       if (result.pendingActions?.length) setPendingActions(result.pendingActions);
     }).catch((err) => {
       console.warn("[AI Prompt] Proactive analysis failed:", err);
@@ -362,17 +488,35 @@ function AIPromptDialog({
           return;
         }
 
-        setChatMessages((prev) => [...prev, { role: "user", content: userMsg }]);
+        setChatMessages((prev) => [
+          ...prev,
+          { role: "user", content: userMsg },
+          { role: "assistant", content: "" },
+        ]);
         setPrompt("");
 
-        // Use sendMessage (non-streaming) to support tool-call loop
+        // Stream text into the placeholder while tools run through the proxy
         setActiveToolName("thinking");
+        let streamed = "";
         const msgResult = await lazySendMessage(user.uid, userMsg, {
           pagePath: pathname ?? "/admin",
           dataContext: enrichedDataContext || dataContext,
           section,
           includeCompetitors: true,
           includeKPIs: true,
+          onText: (chunk) => {
+            streamed += chunk;
+            setActiveToolName(null);
+            setChatMessages((prev) => {
+              const next = [...prev];
+              const last = next[next.length - 1];
+              if (last?.role === "assistant") {
+                next[next.length - 1] = { ...last, content: streamed };
+              }
+              return next;
+            });
+          },
+          onTool: (toolName) => setActiveToolName(toolName),
         });
         setActiveToolName(null);
 
@@ -380,15 +524,21 @@ function AIPromptDialog({
         // persona. There is one assistant now, so strip it if it still appears.
         const cleanResponse = msgResult.response.replace(/\[HANDOFF:[A-Z]+\]/g, "").trim();
 
-        // Add assistant message with tools metadata
-        setChatMessages((prev) => [
-          ...prev,
-          {
-            role: "assistant",
-            content: cleanResponse,
-            toolsUsed: msgResult.toolsUsed,
-          },
-        ]);
+        // Finalize the streamed message with tools and citations
+        setChatMessages((prev) => {
+          const next = [...prev];
+          const last = next[next.length - 1];
+          if (last?.role === "assistant") {
+            next[next.length - 1] = {
+              role: "assistant",
+              content: cleanResponse || streamed,
+              toolsUsed: msgResult.toolsUsed,
+              sources: msgResult.sources,
+            };
+          }
+          return next;
+        });
+        setActiveConvoId(msgResult.conversationId);
 
         // Store any pending actions for confirmation UI
         if (msgResult.pendingActions?.length) {
@@ -398,9 +548,21 @@ function AIPromptDialog({
     } catch (err) {
       console.error("AI generation failed:", err);
       toast("AI generation failed — try again", "error");
-      // Remove optimistic user message on chat mode failure
       if (!isActionMode) {
-        setChatMessages((prev) => prev.slice(0, -1));
+        // Keep the user's prompt and whatever streamed, so nothing looks lost.
+        setChatMessages((prev) => {
+          const next = [...prev];
+          const last = next[next.length - 1];
+          if (last?.role === "assistant") {
+            next[next.length - 1] = {
+              ...last,
+              content: last.content
+                ? `${last.content}\n\n_Response interrupted — try again._`
+                : "_Response failed — try again._",
+            };
+          }
+          return next;
+        });
         setActiveToolName(null);
       }
     } finally {
@@ -440,6 +602,9 @@ function AIPromptDialog({
     } catch (err) {
       console.warn("[AI Prompt] History loading failed:", err);
     }
+    setHistoryQuery("");
+    setRenamingId(null);
+    setDeleteConfirmId(null);
     setShowHistory(true);
   }
 
@@ -451,10 +616,12 @@ function AIPromptDialog({
         result.messages.map((m: AIMessage) => ({
           role: m.role as "user" | "assistant",
           content: m.content,
+          sources: m.sources,
         }))
       );
       setActiveConvoId(convoId);
       setShowHistory(false);
+      setHistoryQuery("");
     } catch (err) {
       console.error("[AI Prompt] Conversation switch failed:", err);
       toast("Failed to switch conversation", "error");
@@ -464,13 +631,62 @@ function AIPromptDialog({
   async function handleNewChat() {
     if (!user?.uid) return;
     try {
-      await lazyNewConversation(user.uid);
+      const conversationId = await lazyNewConversation(user.uid);
       setChatMessages([]);
-      setActiveConvoId(null);
+      setActiveConvoId(conversationId);
       setShowHistory(false);
+      setHistoryQuery("");
+      setPendingActions([]);
     } catch (err) {
       console.error("[AI Prompt] New conversation failed:", err);
       toast("Failed to start new conversation", "error");
+    }
+  }
+
+  function beginRename(convo: AIConversation) {
+    setRenamingId(convo.id);
+    setRenameValue(convo.title || "");
+    setDeleteConfirmId(null);
+  }
+
+  async function handleRenameConversation(convoId: string) {
+    const title = renameValue.trim();
+    if (!title) return;
+    try {
+      await lazyRenameConversation(convoId, title);
+      setPastConversations((prev) =>
+        prev.map((convo) => (convo.id === convoId ? { ...convo, title } : convo)),
+      );
+      setRenamingId(null);
+      setRenameValue("");
+    } catch (err) {
+      console.error("[AI Prompt] Conversation rename failed:", err);
+      toast("Failed to rename conversation", "error");
+    }
+  }
+
+  async function handleDeleteConversation(convoId: string) {
+    if (!user?.uid) return;
+    try {
+      await lazyDeleteConversation(user.uid, convoId);
+      setPastConversations((prev) => prev.filter((convo) => convo.id !== convoId));
+      setDeleteConfirmId(null);
+
+      // Deleting the active conversation creates a fresh one; reload either way
+      // so the pane never points at a document that no longer exists.
+      const result = await lazyGetCurrentMessages(user.uid);
+      setChatMessages(
+        result.messages.map((m: AIMessage) => ({
+          role: m.role as "user" | "assistant",
+          content: m.content,
+          sources: m.sources,
+        })),
+      );
+      setActiveConvoId(result.conversationId);
+      setPendingActions([]);
+    } catch (err) {
+      console.error("[AI Prompt] Conversation delete failed:", err);
+      toast("Failed to delete conversation", "error");
     }
   }
 
@@ -572,7 +788,7 @@ function AIPromptDialog({
       <Modal
         open={open}
         onClose={onClose}
-        title={section}
+        title={CREEDA_AI_NAME}
         size="lg"
         footer={
           <Button
@@ -658,14 +874,7 @@ function AIPromptDialog({
             </div>
           )}
           {/* Chat toolbar */}
-          <div className="flex items-center justify-between gap-1 pb-2 border-b border-border mb-2 shrink-0">
-            {/* Specialist badge + switcher */}
-            <div className="relative flex items-center" onClick={e => e.stopPropagation()}>
-              <div className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium assistant-badge">
-                <span className="font-bold tracking-wide">{CREEDA_AI_NAME}</span>
-                {areaLabel && <span className="text-[9px] opacity-60">· {areaLabel}</span>}
-              </div>
-            </div>
+          <div className="flex items-center justify-end gap-1 pb-2 border-b border-border mb-2 shrink-0">
             {/* History + new conversation */}
             <div className="flex items-center gap-1">
               <button
@@ -691,26 +900,132 @@ function AIPromptDialog({
 
           {/* Conversation history dropdown */}
           {showHistory && (
-            <div className="border border-border rounded-lg bg-card max-h-40 overflow-y-auto mb-2 shrink-0">
-              <div className="px-3 py-1.5 text-[10px] font-medium text-gray-50 uppercase tracking-wider border-b border-border">Past Conversations</div>
-              {pastConversations.length === 0 && (
-                <p className="px-3 py-3 text-xs text-gray-50 text-center">No past conversations</p>
-              )}
-              {pastConversations.map((convo) => (
-                <button
-                  key={convo.id}
-                  onClick={() => handleSwitchConversation(convo.id)}
-                  className={`w-full text-left px-3 py-2 text-xs hover:bg-primary/5 transition-colors cursor-pointer border-b border-border/50 last:border-b-0 ${
-                    convo.id === activeConvoId ? "bg-primary/10 text-primary font-medium" : "text-gray-70"
-                  }`}
-                >
-                  <div className="truncate">{convo.title || "Untitled"}</div>
-                  <div className="text-[10px] text-gray-50 mt-0.5">
-                    {convo.messages?.length || 0} messages
-                    {convo.updatedAt ? ` · ${new Date(typeof convo.updatedAt === "string" ? convo.updatedAt : (convo.updatedAt as { seconds: number }).seconds * 1000).toLocaleDateString()}` : ""}
+            <div className="border border-border rounded-lg bg-card mb-2 shrink-0 overflow-hidden">
+              <div className="p-2 border-b border-border">
+                <input
+                  type="search"
+                  value={historyQuery}
+                  onChange={(event) => setHistoryQuery(event.target.value)}
+                  placeholder="Search conversations…"
+                  aria-label="Search conversations"
+                  className="w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-gray-80 focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+              </div>
+              <div className="max-h-64 overflow-y-auto">
+                {filteredConversations.length === 0 && (
+                  <p className="px-3 py-3 text-xs text-gray-50 text-center">
+                    {pastConversations.length === 0
+                      ? "No past conversations"
+                      : "No conversations match that search"}
+                  </p>
+                )}
+                {filteredConversations.map((convo) => {
+                  const updatedLabel = formatConversationDate(convo.updatedAt);
+                  return (
+                  <div
+                    key={convo.id}
+                    className={`flex items-center gap-1 px-2 py-1.5 border-b border-border/50 last:border-b-0 ${
+                      convo.id === activeConvoId ? "bg-primary/10" : ""
+                    }`}
+                  >
+                    {renamingId === convo.id ? (
+                      <form
+                        className="flex flex-1 min-w-0 items-center gap-1"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          handleRenameConversation(convo.id);
+                        }}
+                      >
+                        <input
+                          autoFocus
+                          value={renameValue}
+                          onChange={(event) => setRenameValue(event.target.value)}
+                          maxLength={80}
+                          aria-label="Conversation title"
+                          className="flex-1 min-w-0 rounded border border-border bg-background px-1.5 py-1 text-xs text-gray-80 focus:outline-none focus:ring-1 focus:ring-primary"
+                        />
+                        <button
+                          type="submit"
+                          title="Save name"
+                          className="p-1 text-primary hover:bg-primary/10 rounded transition-colors cursor-pointer"
+                        >
+                          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <polyline points="20 6 9 17 4 12" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          title="Cancel rename"
+                          onClick={() => {
+                            setRenamingId(null);
+                            setRenameValue("");
+                          }}
+                          className="p-1 text-gray-50 hover:text-gray-80 rounded transition-colors cursor-pointer"
+                        >
+                          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+                          </svg>
+                        </button>
+                      </form>
+                    ) : deleteConfirmId === convo.id ? (
+                      <>
+                        <span className="flex-1 min-w-0 truncate px-1 text-xs text-gray-70">
+                          Delete “{convo.title || "Untitled"}”?
+                        </span>
+                        <button
+                          onClick={() => handleDeleteConversation(convo.id)}
+                          className="rounded px-1.5 py-0.5 text-[10px] font-medium text-danger-text hover:bg-danger-soft transition-colors cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                        <button
+                          onClick={() => setDeleteConfirmId(null)}
+                          className="rounded px-1.5 py-0.5 text-[10px] text-gray-50 hover:text-gray-80 transition-colors cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => handleSwitchConversation(convo.id)}
+                          className={`flex-1 min-w-0 rounded px-1 py-1 text-left hover:bg-primary/5 transition-colors cursor-pointer ${
+                            convo.id === activeConvoId ? "text-primary font-medium" : "text-gray-70"
+                          }`}
+                        >
+                          <span className="block truncate text-xs">{convo.title || "Untitled"}</span>
+                          <span className="block text-[10px] text-gray-50 mt-0.5">
+                            {convo.messages?.length || 0} messages
+                            {updatedLabel && ` · ${updatedLabel}`}
+                          </span>
+                        </button>
+                        <button
+                          onClick={() => beginRename(convo)}
+                          title="Rename conversation"
+                          className="p-1 text-gray-50 hover:text-primary rounded transition-colors cursor-pointer"
+                        >
+                          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" />
+                          </svg>
+                        </button>
+                        <button
+                          onClick={() => {
+                            setDeleteConfirmId(convo.id);
+                            setRenamingId(null);
+                          }}
+                          title="Delete conversation"
+                          className="p-1 text-gray-50 hover:text-danger-text rounded transition-colors cursor-pointer"
+                        >
+                          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                            <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2" />
+                          </svg>
+                        </button>
+                      </>
+                    )}
                   </div>
-                </button>
-              ))}
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -722,7 +1037,7 @@ function AIPromptDialog({
               </div>
             )}
             {chatLoaded && chatMessages.length === 0 && (
-              <div className="flex flex-col items-center justify-center py-12 text-center">
+              <div className="flex flex-col items-center justify-center py-8 text-center">
                 <div
                   className="w-14 h-14 rounded-full flex items-center justify-center mb-3 shadow-sm assistant-ring"
                 >
@@ -730,9 +1045,23 @@ function AIPromptDialog({
                     <path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4L12 3z" />
                   </svg>
                 </div>
-                <p className="text-sm font-medium mb-1 assistant-name">{CREEDA_AI_NAME}</p>
                 <p className="text-sm text-gray-60 max-w-xs">{description}</p>
-                <p className="text-xs text-gray-50 mt-1">I remember our conversations across pages</p>
+                <div className="mt-4 w-full max-w-sm space-y-1.5 text-left">
+                  {pageCapabilities.map((capability) => (
+                    <div
+                      key={capability}
+                      className="flex items-start gap-2 rounded-lg border border-border/60 bg-card/50 px-2.5 py-1.5"
+                    >
+                      <svg className="w-3.5 h-3.5 mt-0.5 shrink-0 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                      <span className="text-xs text-gray-70">{capability}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-gray-50 mt-3">
+                  I remember our conversations and cite the page or post behind an answer.
+                </p>
               </div>
             )}
             {chatMessages.map((msg, i) => (
@@ -769,6 +1098,25 @@ function AIPromptDialog({
                           {tool.name.replace(/_/g, " ")}
                         </span>
                       ))}
+                    </div>
+                  )}
+                  {msg.role === "assistant" && msg.sources && msg.sources.length > 0 && (
+                    <div className="mt-2 pt-2 border-t border-border/50">
+                      <p className="text-[10px] uppercase tracking-wider text-gray-50 mb-1">Sources</p>
+                      <ol className="space-y-0.5">
+                        {msg.sources.map((source, sourceIndex) => (
+                          <li key={`${source.url}-${sourceIndex}`} className="text-[11px] leading-snug">
+                            <a
+                              href={source.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-primary hover:underline"
+                            >
+                              {source.index ?? sourceIndex + 1}. {source.title}
+                            </a>
+                          </li>
+                        ))}
+                      </ol>
                     </div>
                   )}
                   {msg.role === "assistant" && msg.content && (
@@ -832,7 +1180,7 @@ function AIPromptDialog({
                 ))}
               </div>
             )}
-            {generating && (
+            {generating && !lastChatContent && (
               <div className="flex justify-start">
                 <div className="bg-gray-10 border border-border rounded-2xl rounded-bl-md px-4 py-3">
                   <div className="flex items-center gap-2">
@@ -877,7 +1225,7 @@ function AIPromptDialog({
     <Modal
       open={open}
       onClose={onClose}
-      title={section}
+      title={CREEDA_AI_NAME}
       size="lg"
       footer={
         <>
@@ -896,12 +1244,6 @@ function AIPromptDialog({
       }
     >
       <div className="space-y-3" style={{ '--sc': "var(--primary)" } as React.CSSProperties}>
-        <div className="relative flex items-center mb-1" onClick={e => e.stopPropagation()}>
-          <div className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium assistant-badge">
-            <span className="font-bold tracking-wide">{CREEDA_AI_NAME}</span>
-            {areaLabel && <span className="opacity-60">— {areaLabel}</span>}
-          </div>
-        </div>
         <p className="text-sm text-gray-60">{description}</p>
         <textarea
           ref={textareaRef}

@@ -14,6 +14,7 @@ import {
   fetchOne,
   create,
   update,
+  remove,
   where,
   orderBy,
   limit,
@@ -142,6 +143,37 @@ export async function getConversationById(
 ): Promise<(AIConversation & { id: string }) | null> {
   const doc = await fetchOne<AIConversation>(COLLECTION, conversationId);
   return doc ?? null;
+}
+
+/**
+ * Rename a conversation. Titles are bounded so the history list stays readable.
+ */
+export async function renameConversation(
+  conversationId: string,
+  title: string,
+): Promise<void> {
+  const clean = title.trim().slice(0, 80);
+  if (!clean) return;
+  await update(COLLECTION, conversationId, { title: clean });
+}
+
+/**
+ * Delete a conversation. Deleting the active one starts a fresh active
+ * conversation so the next message has somewhere to go.
+ */
+export async function deleteConversation(
+  userId: string,
+  conversationId: string,
+): Promise<void> {
+  const convo = await getConversationById(conversationId);
+  if (!convo || convo.userId !== userId) {
+    throw new Error(`Conversation ${conversationId} not found`);
+  }
+
+  await remove(COLLECTION, conversationId);
+  if (convo.active) {
+    await startNewConversation(userId);
+  }
 }
 
 /**

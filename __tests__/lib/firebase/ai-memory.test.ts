@@ -5,12 +5,14 @@ const mockFetchAll = vi.fn();
 const mockFetchOne = vi.fn();
 const mockCreate = vi.fn();
 const mockUpdate = vi.fn();
+const mockRemove = vi.fn();
 
 vi.mock("@/lib/firebase/firestore", () => ({
   fetchAll: (...args: unknown[]) => mockFetchAll(...args),
   fetchOne: (...args: unknown[]) => mockFetchOne(...args),
   create: (...args: unknown[]) => mockCreate(...args),
   update: (...args: unknown[]) => mockUpdate(...args),
+  remove: (...args: unknown[]) => mockRemove(...args),
   where: (field: string, op: string, value: unknown) => ({ field, op, value }),
   orderBy: (field: string, dir: string) => ({ field, dir }),
   limit: (n: number) => ({ limit: n }),
@@ -31,6 +33,8 @@ import {
   compressIfNeeded,
   getConversationById,
   switchToConversation,
+  renameConversation,
+  deleteConversation,
 } from "@/lib/firebase/ai-memory";
 import type { AIMessage } from "@/lib/types/ai";
 
@@ -297,5 +301,76 @@ describe("compressIfNeeded", () => {
 
     expect(result.messages).toHaveLength(10);
     expect(result.memorySummary).toContain("Conversation summary");
+  });
+});
+
+// ─── renameConversation ──────────────────────────────
+
+describe("renameConversation", () => {
+  it("trims the title and caps it at 80 characters", async () => {
+    mockUpdate.mockResolvedValue(undefined);
+
+    await renameConversation("conv-1", `  ${"A".repeat(100)}  `);
+
+    expect(mockUpdate).toHaveBeenCalledWith("ai-conversations", "conv-1", {
+      title: "A".repeat(80),
+    });
+  });
+
+  it("ignores blank titles", async () => {
+    await renameConversation("conv-1", "   ");
+
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+});
+
+// ─── deleteConversation ──────────────────────────────
+
+describe("deleteConversation", () => {
+  it("deletes a conversation owned by the user", async () => {
+    mockFetchOne.mockResolvedValue({
+      id: "conv-1",
+      userId: "u1",
+      active: false,
+    });
+
+    await deleteConversation("u1", "conv-1");
+
+    expect(mockRemove).toHaveBeenCalledWith("ai-conversations", "conv-1");
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("starts a new active conversation when the deleted one was active", async () => {
+    mockFetchOne.mockResolvedValue({
+      id: "conv-1",
+      userId: "u1",
+      active: true,
+    });
+    mockFetchAll.mockResolvedValue([]);
+    mockCreate.mockResolvedValue("conv-new");
+
+    await deleteConversation("u1", "conv-1");
+
+    expect(mockRemove).toHaveBeenCalledWith("ai-conversations", "conv-1");
+    expect(mockCreate).toHaveBeenCalledWith("ai-conversations", {
+      userId: "u1",
+      title: "New conversation",
+      messages: [],
+      active: true,
+      compressionCount: 0,
+    });
+  });
+
+  it("refuses to delete another user's conversation", async () => {
+    mockFetchOne.mockResolvedValue({
+      id: "conv-1",
+      userId: "someone-else",
+      active: false,
+    });
+
+    await expect(deleteConversation("u1", "conv-1")).rejects.toThrow(
+      "not found",
+    );
+    expect(mockRemove).not.toHaveBeenCalled();
   });
 });

@@ -2,12 +2,22 @@ import type { FirestoreDoc } from "./crm";
 
 // ─── Conversation Memory ─────────────────────────────
 
+/** Citation shown under an assistant message. */
+export interface KnowledgeCitation {
+  title: string;
+  url: string;
+  /** 1-based number matching an inline [n] reference, when known */
+  index?: number;
+}
+
 export interface AIMessage {
   role: "user" | "assistant";
   content: string;
   timestamp: string; // ISO date
   /** The admin page where this message was sent */
   page?: string;
+  /** Pages/posts the assistant grounded its answer in */
+  sources?: KnowledgeCitation[];
 }
 
 /**
@@ -52,4 +62,8 @@ export interface CreeaAICoreOptions {
   includeCitationRules?: boolean;
   /** Custom instructions appended to prompt */
   customInstructions?: string;
+  /** Called with each streamed text chunk so the UI can render live */
+  onText?: (chunk: string) => void;
+  /** Called when the assistant starts a tool call */
+  onTool?: (toolName: string) => void;
 }

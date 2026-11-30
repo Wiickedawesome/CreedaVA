@@ -7,20 +7,21 @@
  *
  * Request body shape:
  * {
- *   type: "generate" | "stream" | "grounded" | "chat"
+ *   type: "generate" | "stream" | "grounded" | "chat" | "chat-stream"
  *   // For "generate" / "stream" / "grounded":
  *   userContent?: string          // plain-string prompt (legacy)
  *   systemInstruction?: string    // split-prompt system instruction
- *   // For "chat" (tool-calling loop):
+ *   // For "chat" and "chat-stream" (tool-calling loop):
  *   systemInstruction: string
  *   contents: Content[]           // full conversation history
  * }
  *
  * Response:
- *   "generate"  → { text: string }
- *   "stream"    → text/plain stream
- *   "grounded"  → { text: string; sources: { title: string; url: string }[] }
- *   "chat"      → { parts: Part[]; text: string }
+ *   "generate"    → { text: string }
+ *   "stream"      → text/plain stream
+ *   "grounded"    → { text: string; sources: { title: string; url: string }[] }
+ *   "chat"        → { parts: Part[]; text: string }
+ *   "chat-stream" → NDJSON: { type: "text" } | { type: "done" } | { type: "error" }
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -97,7 +98,7 @@ export async function POST(req: NextRequest) {
 
   // 3. Parse body
   let body: {
-    type: "generate" | "stream" | "grounded" | "chat";
+    type: "generate" | "stream" | "grounded" | "chat" | "chat-stream";
     userContent?: string;
     systemInstruction?: string;
     contents?: Content[];
@@ -287,6 +288,91 @@ export async function POST(req: NextRequest) {
         { parts, text },
         { headers: { "X-RateLimit-Remaining": String(remaining) } },
       );
+    }
+
+    // ── "chat-stream": tool-calling round streamed as NDJSON ──
+    if (type === "chat-stream") {
+      if (!systemInstruction || !Array.isArray(contents)) {
+        return NextResponse.json(
+          { error: "chat-stream type requires systemInstruction and contents" },
+          { status: 400 },
+        );
+      }
+
+      const toolConfig = {
+        model: PRIMARY_MODEL,
+        tools: [ALL_TOOLS],
+        toolConfig: {
+          functionCallingConfig: { mode: FunctionCallingMode.AUTO },
+        },
+      };
+
+      let streamResult;
+      try {
+        const model = genAI.getGenerativeModel(toolConfig, geminiRequestOptions);
+        streamResult = await model.generateContentStream({
+          systemInstruction,
+          contents: contents as Content[],
+        });
+      } catch (primaryErr) {
+        console.warn(
+          `[/api/ai] chat-stream primary failed, retrying with ${FALLBACK_MODEL}:`,
+          primaryErr,
+        );
+        const fallbackModel = genAI.getGenerativeModel(
+          { ...toolConfig, model: FALLBACK_MODEL },
+          geminiRequestOptions,
+        );
+        streamResult = await fallbackModel.generateContentStream({
+          systemInstruction,
+          contents: contents as Content[],
+        });
+      }
+
+      const encoder = new TextEncoder();
+      const readable = new ReadableStream({
+        async start(controller) {
+          const send = (payload: unknown) => {
+            controller.enqueue(encoder.encode(`${JSON.stringify(payload)}\n`));
+          };
+          const functionParts: Part[] = [];
+          let text = "";
+
+          try {
+            for await (const chunk of streamResult.stream) {
+              const chunkParts = chunk.candidates?.[0]?.content?.parts ?? [];
+              for (const part of chunkParts) {
+                if (typeof part.text === "string" && part.text) {
+                  text += part.text;
+                  send({ type: "text", text: part.text });
+                } else {
+                  functionParts.push(part);
+                }
+              }
+            }
+            send({ type: "done", parts: functionParts, text });
+          } catch (streamErr) {
+            console.error("[/api/ai] chat-stream failed mid-stream:", streamErr);
+            send({
+              type: "error",
+              error:
+                streamErr instanceof Error
+                  ? streamErr.message
+                  : "AI stream failed",
+            });
+          } finally {
+            controller.close();
+          }
+        },
+      });
+
+      return new Response(readable, {
+        headers: {
+          "Content-Type": "application/x-ndjson; charset=utf-8",
+          "Cache-Control": "no-store",
+          "X-RateLimit-Remaining": String(remaining),
+        },
+      });
     }
 
     return NextResponse.json({ error: "Unknown type" }, { status: 400 });

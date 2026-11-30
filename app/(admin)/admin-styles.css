@@ -225,12 +225,6 @@
   border: 1.5px solid rgba(0, 0, 0, 0.12);
   border: 1.5px solid color-mix(in srgb, var(--sc) 20%, transparent);
 }
-.assistant-badge {
-  background: rgba(0, 0, 0, 0.06);
-  background: color-mix(in srgb, var(--sc) 10%, transparent);
-  color: var(--sc);
-}
-.assistant-name { color: var(--sc); }
 .assistant-bg { background-color: var(--sc) !important; }
 /* AI Prompt trigger button */
 .ai-prompt-btn {
