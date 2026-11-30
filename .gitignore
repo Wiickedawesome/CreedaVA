@@ -67,3 +67,6 @@ next-env.d.ts
 # ─── OS generated ────────────────────────────────
 Thumbs.db
 Desktop.ini
+
+# Lighthouse CI reports
+.lighthouseci/

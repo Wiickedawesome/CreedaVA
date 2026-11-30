@@ -9,6 +9,8 @@
     "start": "next start",
     "lint": "eslint",
     "smoke:prod": "node scripts/smoke-check.mjs",
+    "check:ai-discovery": "node scripts/check-ai-discovery.mjs",
+    "check:site-quality": "node scripts/check-site-quality.mjs",
     "sync:thumbnails": "node scripts/sync-blog-thumbnails.mjs",
     "sync:thumbnails:check": "node scripts/sync-blog-thumbnails.mjs --check",
     "audit:design": "node scripts/audit-design-system.mjs",
@@ -19,7 +21,7 @@
     "smoke:emulator:security": "node scripts/run-emulator-smoke.mjs scripts/emulator-security-smoke.mjs",
     "smoke:emulator:forum-rules": "node scripts/run-emulator-smoke.mjs scripts/forum-rules-check.mjs",
     "repair:page-seo": "node scripts/repair-page-seo.mjs",
-    "check:preflight": "npm run sync:thumbnails:check && npm run lint && npm run audit:design && npm test && npm run build && npm --prefix functions run build && npm run smoke:emulator:functions-load && npm run smoke:emulator:security && npm run smoke:emulator:forum-rules && npm run smoke:emulator:storage-rules && npm run smoke:emulator:e2e",
+    "check:preflight": "npm run sync:thumbnails:check && npm run lint && npm run audit:design && npm test && npm run build && npm run check:site-quality && npm --prefix functions run build && npm run smoke:emulator:functions-load && npm run smoke:emulator:security && npm run smoke:emulator:forum-rules && npm run smoke:emulator:storage-rules && npm run smoke:emulator:e2e",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
@@ -46,6 +48,7 @@
     "topojson-client": "^3.1.0"
   },
   "devDependencies": {
+    "@lhci/cli": "^0.16.1",
     "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4.2.0",
     "@testing-library/jest-dom": "^8.0.0",
@@ -61,6 +64,7 @@
     "eslint": "^10.15.0",
     "eslint-config-next": "^16.4.6",
     "jsdom": "^31.0.1",
+    "linkinator": "^8.1.0",
     "tailwindcss": "^4.2.0",
     "typescript": "^6.0.3",
     "vitest": "^5.1.1"

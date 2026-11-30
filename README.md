@@ -87,6 +87,8 @@ npm run dev          # → http://localhost:3000
 | `npm run lint` | ESLint |
 | `npm test` | Vitest test suite |
 | `npm run test:coverage` | Tests with coverage report |
+| `npm run check:ai-discovery` | GEO checks: llms.txt, AI crawler rules, sitemap, schema |
+| `npm run check:site-quality` | Broken links + AI discovery + Lighthouse (needs a build) |
 
 ## Project Structure
 

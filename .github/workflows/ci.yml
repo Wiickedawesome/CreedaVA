@@ -47,6 +47,11 @@ jobs:
           # Surface real build/type errors in CI even when secrets are missing.
           NEXT_TELEMETRY_DISABLED: "1"
 
+      - name: SEO, links, and Lighthouse checks
+        run: npm run check:site-quality
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+
   functions:
     name: Functions (build / tsc)
     runs-on: ubuntu-latest

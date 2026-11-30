@@ -32,6 +32,17 @@ async function run() {
     assert(response.ok, `Expected 2xx for ${url}, got ${response.status}`);
     const text = await response.text();
     assert(text.includes("Sitemap:"), `Expected robots.txt to include Sitemap entry`);
+    for (const agent of ["GPTBot", "ClaudeBot", "PerplexityBot"]) {
+      assert(text.includes(agent), `Expected robots.txt to mention ${agent}`);
+    }
+  });
+
+  await checkEndpoint("/llms.txt", async (response, url) => {
+    assert(response.ok, `Expected 2xx for ${url}, got ${response.status}`);
+    const text = await response.text();
+    assert(text.includes("# CreedaVA"), "Expected llms.txt to describe CreedaVA");
+    assert(text.includes("## Services"), "Expected llms.txt to list services");
+    assert(text.includes("https://creedava.com/services"), "Expected llms.txt to link /services");
   });
 
   await checkEndpoint("/sitemap.xml", async (response, url) => {

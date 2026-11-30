@@ -36,6 +36,12 @@ npm run smoke:emulator:forum-rules
 # Storage rules — forum uploads, admin surfaces, public reads
 npm run smoke:emulator:storage-rules
 
+# GEO/AI discovery checks against a running site
+npm run check:ai-discovery
+
+# Broken links + AI discovery + Lighthouse (requires npm run build first)
+npm run check:site-quality
+
 # Full local release gate
 npm run check:preflight
 ```
@@ -157,6 +163,18 @@ import { getTranslatedTitle } from "@/lib/firebase/translate";
 
 ---
 
+## Site Quality Checks
+
+`npm run check:site-quality` builds on the production output and checks three things:
+
+- **Broken links** — `linkinator` crawls every internal link from `/`, skipping admin, auth, API, share, and satisfaction routes. External URLs are skipped so the result is deterministic.
+- **AI discovery / GEO** — `/llms.txt` exists and lists the services and canonical pages, `/robots.txt` explicitly allows the major AI crawlers, `/sitemap.xml` is valid, and the homepage carries a canonical URL plus Organization JSON-LD.
+- **Lighthouse** — desktop runs on `/`, `/services`, and `/pricing`. SEO below 0.95 and performance below 0.70 fail; accessibility and best-practices below their thresholds warn. Reports land in `.lighthouseci/`.
+
+CI runs this after `npm run build` in the `app` job, so a regression fails the push or PR. `npm run check:ai-discovery` runs the GEO subset alone and accepts `SITE_URL` for checking production.
+
+> Local note: if Lighthouse hangs with a snap-packaged Chromium, set `CHROME_PATH` to a non-snap Chrome/Chromium binary before running the check.
+
 ## CI Integration
 
 Tests run via `npm test` which exits with code 0 on success, 1 on failure. Add to your CI pipeline:
@@ -165,6 +183,8 @@ Tests run via `npm test` which exits with code 0 on success, 1 on failure. Add t
 - name: Run tests
   run: npm test
 ```
+
+The full CI also runs `npm run check:site-quality` after the build; see `.github/workflows/ci.yml`.
 
 For coverage thresholds, configure in `vitest.config.ts`:
 
