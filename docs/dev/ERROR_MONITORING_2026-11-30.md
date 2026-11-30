@@ -103,17 +103,60 @@ All four behaviours are locked by tests.
 | ES disclosure live | `/_next/static/chunks/0hvud--21n8mj.js` (200) contains "También recopilamos informes técnicos de errores" |
 | Gates | `tsc` clean · `eslint` clean · **635 tests / 56 files** · `npm run build` OK |
 
-### Not verified
+### Backend ingestion — confirmed
 
-The Crashlytics **console** had not yet displayed the test issue when checked
-(`console.firebase.google.com/.../crashlytics`, still showing the "Set up" CTA).
-Ingestion latency on Google's side is minutes, not seconds. The client-side
-proof above is stronger anyway: a 200 from the telemetry endpoint means the
-payload was accepted, whereas the console is a rendered view of the same data.
+The Crashlytics **dashboard** still showed its setup zero-state ("Set up" CTA,
+step 5 "Waiting for an error…") ~20 minutes after the first test throw. That
+looked like a broken pipeline. It is not — the data was already stored.
 
-Confirm the issue appears in the dashboard before trusting alerting. If it has
-not appeared after ~15 minutes, see Google's
-[troubleshooting guide](https://firebase.google.com/docs/crashlytics/web/test-implementation#troubleshooting-setup).
+Read directly from Cloud Logging, log
+`firebasetelemetry.googleapis.com%2Fevents`:
+
+| Timestamp (UTC) | Severity | Payload |
+|---|---|---|
+| `2026-11-30T02:07:02` | ERROR | `exception.message: Crashlytics Web SDK Test Unhandled Error` |
+| `2026-11-30T02:10:40` | ERROR | same, with `exception.type: Error` |
+| `2026-11-30T02:25:56` | ERROR | same, with full `exception.stacktrace` |
+
+All three test throws are present, with the exception message, type and stack
+trace. **The pipeline works end to end; only the console's rendered view lags.**
+
+The captured request body confirms the SDK is reporting under the correct
+identity:
+
+```json
+{"resource":{"attributes":[
+  {"key":"service.name","value":{"stringValue":"firebase_telemetry_service"}},
+  {"key":"gcp.project_id","value":{"stringValue":"creeda-va"}},
+  {"key":"gcp.firebase.app_id","value":{"stringValue":"1:53722795216:web:18065a250c22647774a2d5"}}
+]},
+"scopeLogs":[{"scope":{"name":"error-logger"},"logRecords":[{
+  "severityNumber":17,
+  "body":{"stringValue":"Crashlytics Web SDK Test Unhandled Error — creedava.com"},
+  "attributes":[
+    {"key":"exception.type",...},{"key":"exception.stacktrace",...},
+    {"key":"app.build_id","value":{"stringValue":"1.0.1"}},
+    {"key":"session.id",...},{"key":"app.installation.id",...}]}]}]}
+```
+
+`app.build_id` is `1.0.1`, i.e. the `package.json` version is reaching the
+payload, which is what makes per-release triage possible.
+
+**Query it yourself:**
+
+```bash
+gcloud logging read \
+  'logName="projects/creeda-va/logs/firebasetelemetry.googleapis.com%2Fevents"' \
+  --project creeda-va --limit 5 --format json
+```
+
+### Still to do in the UI
+
+If the dashboard keeps showing "Set up", walk the wizard to its last step in the
+console — the setup flow only marks itself complete once it observes an error
+from that session's own dashboard view. The underlying collection does not
+depend on it: the log entries above prove capture is live regardless of what the
+onboarding card says.
 
 ### One false lead, resolved
 
