@@ -307,6 +307,61 @@ internal links pointing at them before they move. The next leverage is **interna
 from `/services` and the two blog posts to this page**, which do not exist yet — the
 sector card on `/services` still anchors nowhere.
 
+## Internal links wired — same day
+
+The gap above is closed. `SECTOR_PAGES` in `lib/constants/services.ts` maps an
+`IndustryId` to its own route:
+
+```ts
+export const SECTOR_PAGES: Partial<Record<IndustryId, string>> = {
+  "real-estate": "/services/real-estate",
+};
+```
+
+`IndustryCard` (`components/marketing/industries-section.tsx`) reads it twice: the card
+heading becomes a `<Link>` when an entry exists, and a **"Sector guide"** row is prepended
+to the card's link list. Sectors without a page render exactly as before — plain heading,
+no extra row.
+
+Deliberately a **partial map**, not a second copy of the sector list: adding
+`agencies: "/services/agencies"` plus the route is the entire change for the next sector.
+
+### Verified on the rendered page
+
+| Check | Result |
+|---|---|
+| `href="/services/real-estate"` on `/services` (EN) | **2** — heading + "Sector guide" |
+| Heading anchor text | `Real estate` |
+| Any *other* `/services/<sector>` link | none — correct, only one page exists |
+| Spanish (`creedava-lang=es`) | label `Guía del sector` ×2, heading `Bienes raíces` |
+| `sitemap.xml` | contains `https://creedava.com/services/real-estate` |
+| `tsc` / `eslint` | clean |
+| `npm test` | **620/620**, 54 files (was 615) |
+| `npm run build` | compiled, both routes registered |
+
+### Tests added, and proven not vacuous
+
+Three assertions in `__tests__/lib/constants/services.test.ts`:
+
+1. Every `SECTOR_PAGES` path appears in `sitemap.xml` (Admin SDK mocked to unavailable so
+   `sitemap()` takes its static branch instead of hanging on a real Firestore read).
+2. Every `SECTOR_PAGES` key is a real `IndustryId` — a renamed sector cannot leave a dead
+   key behind.
+3. `es.realEstate` and `en.realEstate` have identical key shapes, and both locales define
+   `sectorGuideLabel`.
+
+Test 1 was **verified to fail** by temporarily deleting the sitemap entry (1 failed, 13
+passed), then restored (14 passed). A test that cannot fail proves nothing.
+
+### Measurement note
+
+Running `next start` locally logs
+`[sitemap] dynamic content query failed: invalid_rapt`, then serves the static pages. That
+is the documented fallback in `app/sitemap.ts` behaving correctly: the local ADC session
+needs re-authentication, and the sitemap must never 500 because Firestore was unreachable.
+Production reads with the runtime service account and includes blog, landing and forum
+posts — which is why the live sitemap had 14 URLs while the local one had 12.
+
 ## Measurement notes
 
 - The Search Console API returns **403 `ACCESS_TOKEN_SCOPE_INSUFFICIENT`** for a

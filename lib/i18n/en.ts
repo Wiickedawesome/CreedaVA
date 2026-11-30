@@ -459,6 +459,9 @@ const en = {
     groupIndustryTitle: "Services by industry",
     groupIndustryDesc:
       "Sector-specific support, with the vocabulary and the filing habits already in place.",
+    // Row label on a sector card that has its own page (see SECTOR_PAGES).
+    // Leads the card's link list, so it must read as a destination, not a footnote.
+    sectorGuideLabel: "Sector guide",
     groupFunctionTitle: "Services by function",
     groupFunctionDesc: "The day-to-day work, whichever business you happen to run.",
     categories: [

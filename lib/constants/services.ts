@@ -77,3 +77,22 @@ export type IndustryId = (typeof INDUSTRIES)[number]["id"];
 
 /** Anchor union, derived from the canonical list rather than duplicated. */
 export type ServiceAnchor = (typeof SERVICE_ANCHORS)[number];
+
+/**
+ * Sectors that have their own indexable page, keyed by `IndustryId`.
+ *
+ * The industry cards on /services linked only to `#anchor` targets — sections of
+ * that same page. That is correct for "show me this service", but it left the
+ * sector blurbs with no address of their own, so a search for "real estate
+ * virtual assistant" had nothing to land on.
+ *
+ * Deliberately a partial map: a sector appears here only once its page exists.
+ * Adding `agencies: "/services/agencies"` here and creating the route is the
+ * whole change for the next sector — nothing else needs to know.
+ *
+ * Keep in sync with the routes under `app/(marketing)/services/*`; the test
+ * suite asserts every path here is included in `app/sitemap.ts`.
+ */
+export const SECTOR_PAGES: Partial<Record<IndustryId, string>> = {
+  "real-estate": "/services/real-estate",
+};

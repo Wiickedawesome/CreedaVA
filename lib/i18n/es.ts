@@ -455,6 +455,9 @@ const es: Dictionary = {
     groupIndustryTitle: "Servicios por industria",
     groupIndustryDesc:
       "Apoyo espec\u00edfico del sector, con el vocabulario y las costumbres de archivo ya incorporados.",
+    // Etiqueta de la fila en las tarjetas de sector que tienen su propia página
+    // (ver SECTOR_PAGES). Va primero en la lista de enlaces de la tarjeta.
+    sectorGuideLabel: "Gu\u00eda del sector",
     groupFunctionTitle: "Servicios por funci\u00f3n",
     groupFunctionDesc: "El trabajo del d\u00eda a d\u00eda, sea cual sea tu negocio.",
     categories: [
