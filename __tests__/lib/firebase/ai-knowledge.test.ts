@@ -139,6 +139,7 @@ describe("retrieveKnowledge", () => {
             findingsWritten: 4,
             briefsWritten: 2,
             blogDrafts: { draftsWritten: 1, skipped: 0 },
+            lessons: { written: 1, improved: 1, declined: 0, flat: 0 },
           },
         },
       ],
@@ -193,6 +194,7 @@ describe("retrieveKnowledge", () => {
 
     const digest = await retrieveKnowledge("weekly SEO digest");
     expect(digest[0].url).toBe("/admin/seo?section=agent&tab=digest");
+    expect(digest[0].text).toContain("lessons written 1");
 
     const runs = await retrieveKnowledge("SEO agent last run");
     expect(runs[0].url).toBe("/admin/seo?section=agent");

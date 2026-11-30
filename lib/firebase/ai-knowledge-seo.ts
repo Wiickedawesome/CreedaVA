@@ -72,6 +72,7 @@ const SUMMARY_KEYS = [
   "findingsWritten",
   "briefsWritten",
   "outreachWritten",
+  "lessons",
 ] as const;
 
 /** Flatten the weekly digest's nested counters into one readable line. */
