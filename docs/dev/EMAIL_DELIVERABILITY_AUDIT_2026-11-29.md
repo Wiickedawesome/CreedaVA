@@ -81,7 +81,7 @@ of affected mail, and it lands in spam rather than being dropped.
 **Watch:** `admin@creedava.com` will now receive aggregate reports. If that mailbox is not actually
 read, this ramp is flying blind — check it before advancing to step 2.
 
-### F2 — Report sender may not survive Gmail's From rewrite
+### F2 — Report sender is rewritten to `john@` — **✅ CONFIRMED 2026-11-29**
 
 `REPORT_SENDER` is `feedback@creedava.com`. The scheduled report paths pass the From header
 straight to the SMTP transport, **bypassing** the `resolveSenderAddress` allow-list:
@@ -89,28 +89,40 @@ straight to the SMTP transport, **bypassing** the `resolveSenderAddress` allow-l
 - `functions/src/report-delivery.ts:70`
 - `functions/src/scheduled-reports.ts:116`, `:208`, `:327`
 
-Gmail SMTP only accepts a `From:` that is configured as **"Send mail as"** on the authenticated
-account. Otherwise it silently rewrites the header to the authenticated user (`john@creedava.com`).
-
-The live `integrations/email` alias list is:
+**Root cause, confirmed:** every business address is a **Google Group**, not an alias. A group is
+a *receiving* object — it gives you an inbox that several people share. It does **not** create a
+sending identity. Gmail's "Send mail as" list for `john@creedava.com` contains exactly one entry:
 
 ```
-contact@, sales@, info@, privacy@, legal@
+John Chuc <john@creedava.com>
 ```
 
-`feedback@` is **not** in it. It *is* in `BUSINESS_ADDRESSES`, so the manual send path
-(`sendEmail`) allows it — but that allow-list is app-level, not Gmail-level.
+No aliases, no groups. So there is nothing else Gmail will put in the `From:` header.
 
-**Impact:** weekly SEO reports may be arriving from `john@creedava.com` rather than
-`feedback@creedava.com`. Not a delivery failure, but it breaks sender consistency and mildly
-hurts spam scoring when From and envelope sender disagree with expectations.
+**Confirmed by three independent signals:**
 
-**Verification (30 seconds, owner):** Gmail → Settings → Accounts → "Send mail as". Confirm
-`feedback@creedava.com` is listed and verified. If absent, add it (Google will verify by email).
-Alternatively check the `From:` on the most recent received weekly report.
+1. Live Gmail settings read — one entry only.
+2. Cloud Functions logs, 30 days — **zero** SMTP errors. Gmail did not reject the mail; it
+   accepted it and rewrote the header.
+3. The repo's own comment at `functions/src/email.ts:79-81` documents this exact behaviour:
+   *"Silently sending as the sign-in account instead is what made every 'send as X' choice appear
+   to work while the mail actually came from `john@`."*
 
-**Verdict:** suspected, not confirmed. Requires a Gmail settings check that DNS and the
-Firestore API cannot see.
+**Impact:** reports arrive from `john@creedava.com`, not `feedback@creedava.com`. Delivery works;
+the branded sender does not. No spam-placement evidence either way.
+
+**Fix (owner, manual — the Gmail dialog cannot be driven by automation):**
+Gmail → Settings → **Accounts** → "Send mail as" → **Add another email address** → name +
+`feedback@creedava.com` → Next Step → SMTP host `smtp.gmail.com`, port `587`, username
+`john@creedava.com`, App Password → Add Account → open the confirmation that lands in the group
+and click the link.
+
+Only addresses the app actually sends as need this: **`feedback@`** (reports) and
+**`contact@`** (`DEFAULT_SENDER_ADDRESS`). The other six are receive-only.
+
+**Do not** delete the groups to convert them into aliases. Aliases auto-appear in "Send mail as",
+but an alias delivers to exactly one mailbox — these groups deliver to 2 members each, and deleting
+a group to add an alias takes that shared inbox down.
 
 ### F3 — `firebase1` / `firebase2` DKIM records were dead — **✅ FIXED 2026-11-29**
 
