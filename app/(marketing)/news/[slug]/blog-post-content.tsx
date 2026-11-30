@@ -457,16 +457,40 @@ export function BlogPostContent({
           </div>
 
           {post.featuredImage ? (
-            <figure className="relative aspect-4/3 overflow-hidden rounded-(--mk-radius-lg) bg-mk-accent-soft">
-              <Image
-                src={post.featuredImage}
-                alt=""
-                fill
-                priority
-                className="object-cover"
-                sizes="(max-width: 1024px) 100vw, 40rem"
-              />
-            </figure>
+            <div>
+              <figure className="relative aspect-4/3 overflow-hidden rounded-(--mk-radius-lg) bg-mk-accent-soft">
+                <Image
+                  src={post.featuredImage}
+                  alt=""
+                  fill
+                  priority
+                  className="object-cover"
+                  sizes="(max-width: 1024px) 100vw, 40rem"
+                />
+              </figure>
+              {post.featuredImageCredit ? (
+                <p className="mt-2 text-[0.7rem] text-mk-ink-mute">
+                  Photo by{" "}
+                  <a
+                    href={post.featuredImageCredit.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-2 hover:text-mk-brand"
+                  >
+                    {post.featuredImageCredit.name}
+                  </a>{" "}
+                  on{" "}
+                  <a
+                    href="https://unsplash.com/?utm_source=creedava&utm_medium=referral"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-2 hover:text-mk-brand"
+                  >
+                    Unsplash
+                  </a>
+                </p>
+              ) : null}
+            </div>
           ) : null}
         </div>
       </Section>

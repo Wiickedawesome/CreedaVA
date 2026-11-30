@@ -79,11 +79,20 @@ without a thumbnail:
    URL with `isApprovedThumbnail()` and falls back to `pickFeaturedImage()`.
    The agent therefore always ships a thumbnail and can never inject an arbitrary
    remote image.
-2. **Blog AI button in `/admin/blog`.** Same contract: the prompt requires
-   `featuredImage` from `thumbnailPromptList()`, and `onResult` falls back to
-   `pickFeaturedImage()` if the model omits or invents a URL.
-3. **Manual `+ New Post` / edit.** `handleSave` applies `pickFeaturedImage()` when
-   the form has no image, so the seldom-used manual path cannot save a bare post.
+2. **Blog AI button in `/admin/blog`.** The prompt no longer asks for a
+   `featuredImage`; the editor fetches a unique cover from the Unsplash API
+   (`/api/admin/unsplash`) after generation and falls back to
+   `pickFeaturedImage()` if the API is unavailable.
+3. **Manual `+ New Post` / edit.** `handleSave` asks the Unsplash API for a cover
+   the blog has not used yet, replacing curated fallbacks, and uses
+   `pickFeaturedImage()` only when that request fails.
+
+**Update 2026-11-29 — unique covers.** The twelve curated photos are now a
+fallback, not the primary source. The admin paths call the Unsplash API with
+`UNSPLASH_ACCESS_KEY`, exclude photo ids already used by another post, and store
+the photographer credit (`featuredImageCredit`) that the API guidelines require.
+The SEO agent still assigns a curated fallback when it writes a draft; opening
+and saving that draft in `/admin/blog` replaces it with a unique cover.
 
 All existing posts carry a thumbnail. A one-off **"Add missing thumbnails"** button
 used to sit in `/admin/blog` to backfill posts written before thumbnail support

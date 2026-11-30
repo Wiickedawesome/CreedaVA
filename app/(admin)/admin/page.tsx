@@ -7,16 +7,10 @@ import {
   StatCard,
   DashboardSection,
   AIPromptButton,
-  Modal,
-  StatusBadge,
-  useToast,
 } from "@/components/admin";
-import { Button } from "@/components/ui";
 import { TrafficChart } from "@/components/admin/traffic-chart";
 import { fetchAnalyticsEvents } from "@/lib/firebase/analytics";
 import { cloudFetchBusinessReviews } from "@/lib/firebase/cloud-functions";
-import { lazyGenerateAndSaveReport, lazyForecastRevenue } from "@/lib/firebase/ai-lazy";
-import type { RevenueForecast } from "@/lib/firebase/ai-engine";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { Lead, Customer, Booking } from "@/lib/types/crm";
@@ -121,40 +115,6 @@ export default function AdminDashboardPage() {
   });
 
   const loading = ll || cl || bl;
-
-  // ─── Daily Status ──────────────────────────────────
-  const [dailyRunning, setDailyRunning] = useState(false);
-  const [forecastReport, setForecastReport] = useState<RevenueForecast | null>(null);
-  const [forecastOpen, setForecastOpen] = useState(false);
-  const [forecastLoading, setForecastLoading] = useState(false);
-  const { toast } = useToast();
-
-  async function handleRunDailyStatus() {
-    setDailyRunning(true);
-    try {
-      await lazyGenerateAndSaveReport("daily", "/admin");
-      toast("Daily Status Brief generated — view it in Analytics → Reports", "success");
-    } catch (err) {
-      console.error("Daily status generation failed:", err);
-      toast("Daily status failed — try again", "error");
-    } finally {
-      setDailyRunning(false);
-    }
-  }
-
-  async function handleForecastRevenue() {
-    setForecastLoading(true);
-    try {
-      const forecast = await lazyForecastRevenue();
-      setForecastReport(forecast);
-      setForecastOpen(true);
-    } catch (err) {
-      console.error("[Dashboard] Revenue forecast failed:", err);
-      toast("Revenue forecast failed — try again", "error");
-    } finally {
-      setForecastLoading(false);
-    }
-  }
 
   // ─── Google sync status ────────────────────────────
   const [syncLog, setSyncLog] = useState<{ type: string; completedAt: string; results: { service: string; status: string; detail?: string }[] } | null>(null);
@@ -273,48 +233,11 @@ export default function AdminDashboardPage() {
         description="Business performance overview and analytics"
         actions={
           <div className="flex items-center gap-3">
-            <button
-              onClick={handleRunDailyStatus}
-              disabled={dailyRunning}
-              className="inline-flex items-center gap-2 rounded-lg border border-primary px-4 py-2 text-sm font-semibold text-primary hover:bg-primary hover:text-primary-foreground transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {dailyRunning ? (
-                <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-              ) : (
-                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" />
-                </svg>
-              )}
-              {dailyRunning ? "Running..." : "Daily Status"}
-            </button>
-            <Button
-              variant="outline"
-              onClick={handleForecastRevenue}
-              isLoading={forecastLoading}
-            >
-              {!forecastLoading && (
-                <svg className="w-4 h-4 mr-1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
-                  <polyline points="16 7 22 7 22 13"/>
-                </svg>
-              )}
-              {forecastLoading ? "Forecasting..." : "Revenue Forecast"}
-            </Button>
             <AIPromptButton
-            section="Creeda AI"
-            description="Ask anything about the whole business — leads, customers, bookings, campaigns, content, SEO, and the forum. Creeda AI has full data access and remembers past conversations."
-            placeholder="e.g. What should we focus on this week to grow revenue?"
-            presets={[
-              { label: "Growth Strategy", prompt: "Analyze our metrics and suggest a 5-step growth strategy focusing on lead conversion, customer retention, and revenue growth." },
-              { label: "Weekly Priorities", prompt: "Based on current data, list the top 5 priorities for this week with specific actions and expected impact." },
-              { label: "SEO Quick Win", prompt: "Suggest one high-impact SEO action we can do today with step-by-step instructions." },
-              { label: "Revenue Leaks", prompt: "Identify potential revenue leaks in our pipeline. Check for stale leads, underpriced customers, and missed upsell opportunities. Suggest fixes." },
-              { label: "Client Health Check", prompt: "Assess overall client health. Flag at-risk customers, highlight happiest clients, and suggest proactive outreach for each segment." },
-              { label: "Competitor Moves", prompt: "Based on our current positioning, suggest 3 competitive advantages we should emphasize in our marketing and sales conversations." },
-              { label: "Bottleneck Finder", prompt: "Identify the single biggest bottleneck slowing our growth right now. Explain why it matters, its impact, and give 3 actions to fix it." },
-              { label: "30-Day Plan", prompt: "Create a 30-day action plan to improve key business metrics. Break into weekly milestones with owners and measurable outcomes." },
-            ]}
-          />
+              section="Creeda AI"
+              description="Ask anything about the whole business — leads, customers, bookings, campaigns, content, SEO, and the forum. Creeda AI has full data access and remembers past conversations."
+              placeholder="e.g. What should we focus on this week to grow revenue?"
+            />
           </div>
         }
       />
@@ -574,79 +497,6 @@ export default function AdminDashboardPage() {
               </div>
             </DashboardSection>
           </div>
-      <Modal open={forecastOpen} onClose={() => setForecastOpen(false)} title="Revenue Forecast — ARIA" size="lg">
-        {forecastReport && (
-          <div className="space-y-5">
-            <div className="grid grid-cols-3 gap-4">
-              <div className="rounded-lg border border-border p-4 text-center">
-                <p className="text-xs text-gray-50 mb-1">Current MRR</p>
-                <p className="text-2xl font-bold text-gray-90">${forecastReport.currentMRR.toLocaleString()}</p>
-              </div>
-              <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 text-center">
-                <p className="text-xs text-gray-50 mb-1">3-Month Forecast</p>
-                <p className="text-2xl font-bold text-primary">${forecastReport.projected3MonthMRR.toLocaleString()}</p>
-              </div>
-              <div className="rounded-lg border border-border p-4 text-center">
-                <p className="text-xs text-gray-50 mb-1">12-Month Forecast</p>
-                <p className="text-2xl font-bold text-gray-90">${forecastReport.projected12MonthMRR.toLocaleString()}</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-3 gap-3 text-sm">
-              <div className="rounded-lg border border-border p-3">
-                <p className="text-xs text-gray-50">Monthly Growth Rate</p>
-                <p className="font-semibold text-success-text">+{forecastReport.growthRatePercent}%/mo</p>
-              </div>
-              <div className="rounded-lg border border-border p-3">
-                <p className="text-xs text-gray-50">Expansion Revenue</p>
-                <p className="font-semibold text-primary">${forecastReport.expansionRevenuePotential.toLocaleString()}</p>
-              </div>
-              <div className="rounded-lg border border-border p-3">
-                <p className="text-xs text-gray-50">Confidence Score</p>
-                <p className="font-semibold">{forecastReport.confidenceScore}/100</p>
-              </div>
-            </div>
-            {forecastReport.growthLevers && forecastReport.growthLevers.length > 0 && (
-              <div>
-                <h4 className="text-sm font-semibold text-gray-80 mb-2">Growth Levers</h4>
-                <div className="space-y-2">
-                  {forecastReport.growthLevers.map((l, i) => (
-                    <div key={i} className="flex justify-between items-center rounded-lg border border-border p-3 text-sm">
-                      <span className="text-gray-70">{l.lever}</span>
-                      <div className="text-right">
-                        <span className="text-success-text font-semibold">+${l.estimatedImpactDollars.toLocaleString()}/mo</span>
-                        <p className="text-xs text-gray-50">{l.timeToImpact}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            {forecastReport.risks && forecastReport.risks.length > 0 && (
-              <div>
-                <h4 className="text-sm font-semibold text-gray-80 mb-2">Risks</h4>
-                <ul className="space-y-1">
-                  {forecastReport.risks.map((r, i) => (
-                    <li key={i} className="text-xs text-gray-60 flex gap-2">
-                      <StatusBadge status={r.probability} variant={r.probability === "high" ? "error" : r.probability === "medium" ? "warning" : "success"} />
-                      <span>{r.risk} — {r.impact}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {forecastReport.keyAssumptions && forecastReport.keyAssumptions.length > 0 && (
-              <div>
-                <h4 className="text-sm font-semibold text-gray-80 mb-2">Key Assumptions</h4>
-                <ul className="space-y-1">
-                  {forecastReport.keyAssumptions.map((a, i) => (
-                    <li key={i} className="text-xs text-gray-60 flex gap-2"><span className="text-gray-50 shrink-0">&bull;</span>{a}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        )}
-      </Modal>
     </div>
   );
 }

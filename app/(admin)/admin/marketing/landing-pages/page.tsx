@@ -319,30 +319,6 @@ export default function LandingPagesPage() {
             section="Landing Page AI"
             description="Generate a complete landing page with headline, content, and call-to-action — or analyze existing pages for conversion improvements."
             placeholder="Page topic (e.g. Virtual assistant for startups) and CTA text"
-            presetGroups={[
-              {
-                groupLabel: "✦ Create",
-                items: [
-                  { label: "Lead Capture", prompt: "Create a landing page to capture leads for virtual assistant services with a free consultation offer" },
-                  { label: "Service Promo", prompt: "Create a landing page promoting CreedaVA's executive assistant services with 'Get Started' CTA" },
-                  { label: "Event Signup", prompt: "Create a landing page for a free webinar about how VAs can transform your business" },
-                  { label: "Case Study LP", prompt: "Create a landing page showcasing a client success story with key metrics, testimonial, and a CTA to book a consultation" },
-                  { label: "Packages Page", prompt: "Create a landing page comparing our three virtual assistant packages (Starter, Professional, Enterprise) with features and a CTA for each tier" },
-                  { label: "Free Trial", prompt: "Create a landing page offering a free 1-week virtual assistant trial. Highlight zero-risk, no commitment, and immediate value" },
-                  { label: "Industry Focus", prompt: "Create a landing page targeting real estate agents who need virtual assistant support. Address their specific pain points and workflows" },
-                  { label: "Seasonal Offer", prompt: "Create a limited-time promotional landing page with urgency elements, a special discount, and countdown-style messaging for VA services" },
-                ],
-              },
-              {
-                groupLabel: "◎ Analyze",
-                items: [
-                  { label: "Conversion Audit", prompt: "Analyze all landing pages — which ones have the lowest conversion rates and what specific changes would improve them?" },
-                  { label: "A/B Ideas", prompt: "Suggest 3 A/B test variants for our highest-traffic landing page: alternative headlines, CTA text, and social proof placement" },
-                  { label: "Campaign Match", prompt: "Review our landing pages against active campaigns — identify any message mismatch between ad copy and landing page headlines" },
-                  { label: "CRO Scorecard", prompt: "Score each landing page 0-100 using our CRO rubric (persuasion sequence, trust elements, form optimization, page speed, mobile)" },
-                ],
-              },
-            ]}
             previewable
             previewLabel="Preview Page"
             onResult={(raw) => {

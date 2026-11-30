@@ -38,7 +38,9 @@ export interface BlogPost extends FirestoreDoc {
   status: "draft" | "scheduled" | "published";
   publishedAt?: string;       // ISO date
   author?: string;
-  featuredImage?: string;     // URL from Firebase Storage
+  featuredImage?: string;     // URL from Firebase Storage or Unsplash
+  /** Photographer credit, required when the cover came from the Unsplash API. */
+  featuredImageCredit?: { name: string; url: string } | null;
   images?: string[];          // additional image URLs
   attachments?: { name: string; url: string; type: string }[];
   lang?: string;              // original language code

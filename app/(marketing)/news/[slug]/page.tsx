@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { adminDb, canUseAdminDb } from "@/lib/firebase-admin";
+import { toBlogPost } from "@/lib/firebase/blog-posts";
 import { pageAlternates } from "@/lib/firebase/seo";
 import { blogPostingJsonLd } from "@/lib/utils/structured-data";
 import { BlogPostContent } from "./blog-post-content";
@@ -38,36 +39,10 @@ async function getPost(slug: string): Promise<(BlogPost & { id: string }) | null
       .limit(1)
       .get();
     if (snap.empty) return null;
-    return toPost(snap.docs[0]);
+    return toBlogPost(snap.docs[0]);
   } catch {
     return null;
   }
-}
-
-/** Firestore timestamps are not serialisable across the server/client boundary. */
-function toIsoTimestamp(value: unknown): unknown {
-  if (!value || typeof value !== "object" || !("toDate" in value)) return value;
-  const { toDate } = value as { toDate?: unknown };
-  if (typeof toDate !== "function") return value;
-  try {
-    return (toDate as () => Date).call(value).toISOString();
-  } catch {
-    return value;
-  }
-}
-
-function toPost(doc: {
-  id: string;
-  data: () => Record<string, unknown>;
-}): BlogPost & { id: string } {
-  const data = doc.data();
-  return {
-    ...data,
-    id: doc.id,
-    createdAt: toIsoTimestamp(data.createdAt),
-    updatedAt: toIsoTimestamp(data.updatedAt),
-    publishedAt: toIsoTimestamp(data.publishedAt),
-  } as BlogPost & { id: string };
 }
 
 const RELATED_LIMIT = 3;
@@ -92,7 +67,7 @@ async function getRelatedPosts(post: BlogPost & { id: string }): Promise<(BlogPo
       .get();
 
     return snap.docs
-      .map(toPost)
+      .map(toBlogPost)
       .filter((candidate) => candidate.id !== post.id && Boolean(candidate.slug))
       .map((candidate) => ({
         candidate,

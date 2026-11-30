@@ -358,16 +358,6 @@ export default function ForumPage() {
               section="Forum AI"
               description="Generate a discussion-starter thread with AI. The post will spark community engagement around virtual assistant topics."
               placeholder="e.g. Best practices for delegating tasks to a virtual assistant"
-              presets={[
-                { label: "VA Tips", prompt: "Best practices for delegating tasks effectively to a virtual assistant" },
-                { label: "Remote Work", prompt: "How remote work is changing the future of business operations" },
-                { label: "Productivity", prompt: "Top productivity hacks for entrepreneurs working with virtual teams" },
-                { label: "Hiring Guide", prompt: "What to look for when hiring a virtual assistant for the first time" },
-                { label: "Time Management", prompt: "Time management strategies for business owners who work with VAs" },
-                { label: "Tool Review", prompt: "Best collaboration tools for managing virtual assistant workflows in 2026" },
-                { label: "Industry Q&A", prompt: "Common questions and misconceptions about the virtual assistant industry" },
-                { label: "Success Stories", prompt: "How small businesses transformed their operations with virtual assistant support" },
-              ]}
               onResult={(raw) => {
                 try {
                   const result = parseAiJson<{ title: string; content: string; tags: string[] }>(raw);

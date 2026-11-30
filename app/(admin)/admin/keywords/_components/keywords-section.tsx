@@ -2,7 +2,7 @@
 
 import { buildTrainedPrompt } from "@/lib/utils/ai-system-prompt";
 import type { TrainedPrompt } from "@/lib/utils/ai-system-prompt";
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useCollection } from "@/hooks/useCollection";
 import {
@@ -22,7 +22,6 @@ import { cloudFetchSearchConsoleData } from "@/lib/firebase/cloud-functions";
 import { createWithId } from "@/lib/firebase/firestore";
 import type { DocumentData } from "firebase/firestore";
 import type { SEOKeyword } from "@/lib/types/content";
-import type { KeywordGap } from "@/lib/types/seo-agent";
 import { parseAiJson } from "@/lib/utils/ai-json";
 import {
   rankDayKey,
@@ -46,18 +45,6 @@ const difficultyVariant: Record<string, "default" | "success" | "warning" | "err
   medium: "warning",
   high: "error",
 };
-
-/** Fallback prompts for a site with no gap data yet. */
-const DEFAULT_PRESETS = [
-  { label: "VA Services", prompt: "virtual assistant services for small businesses" },
-  { label: "Remote Work", prompt: "remote work productivity and tools" },
-  { label: "Outsourcing", prompt: "business process outsourcing benefits" },
-  { label: "Executive Support", prompt: "executive assistant services for CEOs and founders" },
-  { label: "Cost Savings", prompt: "cost of hiring virtual assistant vs full-time employee" },
-  { label: "Admin Tasks", prompt: "administrative tasks to delegate to virtual assistants" },
-  { label: "Industry Specific", prompt: "virtual assistant for real estate agents and brokers" },
-  { label: "Scaling Business", prompt: "scaling small business with virtual assistants and automation" },
-];
 
 /** Instructions that keep suggestions anchored to observed demand. */
 function buildKeywordPrompt(topic: string, dataContext: string): TrainedPrompt {
@@ -83,12 +70,6 @@ No markdown fences.`,
 export default function KeywordsSection() {
   const { data: keywords, loading, error, refetch, add, edit, del } = useCollection<SEOKeyword>("keywords", {
     orderByField: "createdAt",
-  });
-  // The agent's gap findings. They become the AI's starting points so suggestions
-  // extend real demand instead of drifting into unrelated industries.
-  const { data: gaps } = useCollection<KeywordGap>("keyword-gaps", {
-    orderByField: "priority",
-    orderDirection: "desc",
   });
   // Measurements live on the Rankings tab. This page used to subscribe to
   // `rank-history` as well and render Clicks / Impr. / CTR / Pos. inline — the
@@ -219,19 +200,6 @@ export default function KeywordsSection() {
       toast("Failed to add keyword", "error");
     }
   }
-
-  // Presets come from the agent's highest-priority gaps once it has data, so the
-  // quick-start chips point at real opportunities instead of a fixed list.
-  const aiPresets = useMemo(() => {
-    const fromGaps = gaps
-      .filter((g) => g.keyword && !keywords.some((k) => k.keyword.toLowerCase() === g.keyword.toLowerCase()))
-      .slice(0, 8)
-      .map((g) => ({
-        label: g.keyword.length > 22 ? `${g.keyword.slice(0, 21)}…` : g.keyword,
-        prompt: g.keyword,
-      }));
-    return fromGaps.length > 0 ? fromGaps : DEFAULT_PRESETS;
-  }, [gaps, keywords]);
 
   const filtered = keywords.filter((k) => {
     if (!search) return true;
@@ -418,7 +386,6 @@ export default function KeywordsSection() {
             section="Keyword AI"
             description="Suggests keywords grounded in what the agent already measured — your gaps, tracked keywords and page audits."
             placeholder="e.g. virtual assistant services, remote work, business outsourcing"
-            presets={aiPresets}
             onResult={(raw) => {
               try {
                 setSuggestions(

@@ -591,16 +591,6 @@ export default function EmailsPage() {
               section="Email AI"
               description="Compose professional emails with AI."
               placeholder="e.g. Follow-up email after a product demo..."
-              presets={[
-                { label: "Follow-up", prompt: "Write a follow-up email after an initial consultation about virtual assistant services. Professional tone." },
-                { label: "Cold Outreach", prompt: "Write a cold outreach email to a startup founder introducing CreedaVA virtual assistant services." },
-                { label: "Thank You", prompt: "Write a thank you email to a new client who just signed up." },
-                { label: "Re-engagement", prompt: "Write a re-engagement email to a prospect who went silent. Offer a new incentive." },
-                { label: "Onboarding", prompt: "Write a warm onboarding welcome email for new clients with next steps." },
-                { label: "Service Update", prompt: "Write an email announcing a new service offering. Highlight benefits and include a CTA." },
-                { label: "Testimonial Request", prompt: "Write a polite email asking a happy client for a testimonial or review." },
-                { label: "Meeting Recap", prompt: "Write a meeting recap email with key discussion points, action items, and next steps." },
-              ]}
               onResult={(raw) => {
                 try {
                   const result = parseAiJson<{ subject?: string; body?: string; previewText?: string }>(raw);

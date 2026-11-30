@@ -8,7 +8,6 @@ import { lazyGenerateText, lazySendMessage, lazyGetCurrentMessages, lazyLogActio
 import { buildTrainedPrompt, getPageContext } from "@/lib/utils/ai-system-prompt";
 import { buildSectionPreview } from "@/lib/utils/ai-preview";
 import { CREEDA_AI_NAME, describeAdminArea } from "@/lib/constants/ai-brand";
-import { fetchOne } from "@/lib/firebase/firestore";
 import { useAuth } from "@/lib/firebase/auth-context";
 import { Markdown } from "@/components/admin/markdown";
 import type { AIMessage, AIConversation } from "@/lib/types/ai";
@@ -28,17 +27,6 @@ export interface AIPromptConfig {
   maxChars?: number;
   /** Contextual data passed to AI (serialized string) */
   dataContext?: string;
-  /**
-   * Quick-action presets shown as chips above the textarea.
-   * Clicking one pre-fills the textarea.
-   */
-  presets?: { label: string; prompt: string }[];
-  /**
-   * Grouped presets — renders two labeled rows of chips instead of a flat
-   * rotating list. Use when two areas need to inform one prompt.
-   * When present, overrides the rotation behavior for the grouped items.
-   */
-  presetGroups?: { groupLabel: string; items: { label: string; prompt: string }[] }[];
   /**
    * Build the full prompt from user input + data context.
    * If not provided, uses a default that includes the section context.
@@ -168,8 +156,6 @@ function AIPromptDialog({
   placeholder,
   maxChars = 5000,
   dataContext = "",
-  presets = [],
-  presetGroups = [],
   buildPrompt,
   onResult,
   previewable = false,
@@ -191,7 +177,6 @@ function AIPromptDialog({
   const [generating, setGenerating] = useState(false);
   const [autoContextLoaded, setAutoContextLoaded] = useState(false);
   const [enrichedDataContext, setEnrichedDataContext] = useState(dataContext);
-  const [dynamicPresets, setDynamicPresets] = useState<{ label: string; prompt: string }[]>([]);
 
   // Action mode state (one-shot result)
   const [result, setResult] = useState("");
@@ -215,27 +200,6 @@ function AIPromptDialog({
   const [pendingActions, setPendingActions] = useState<PendingAction[]>([]);
   const [activeToolName, setActiveToolName] = useState<string | null>(null);
   const [confirmingActionId, setConfirmingActionId] = useState<string | null>(null);
-
-  // Merge dynamic (AI-generated) presets ahead of static presets
-  const allPresets = [...dynamicPresets, ...presets];
-
-  // Rotating presets: show 5 at a time, cycle every 60 seconds
-  const VISIBLE_PRESETS = 5;
-  const [presetOffset, setPresetOffset] = useState(0);
-  const visiblePresets =
-    allPresets.length <= VISIBLE_PRESETS
-      ? allPresets
-      : Array.from({ length: VISIBLE_PRESETS }, (_, i) =>
-          allPresets[(presetOffset + i) % allPresets.length],
-        );
-
-  useEffect(() => {
-    if (allPresets.length <= VISIBLE_PRESETS || generating || showResult) return;
-    const timer = setInterval(() => {
-      setPresetOffset((prev) => (prev + 1) % allPresets.length);
-    }, 60_000);
-    return () => clearInterval(timer);
-  }, [allPresets.length, generating, showResult]);
 
   // Auto-focus textarea on open
   useEffect(() => {
@@ -264,26 +228,6 @@ function AIPromptDialog({
 
     return () => { cancelled = true; };
   }, [open, autoContextLoaded, dataContext, pathname]);
-
-  // Load AI-generated dynamic presets from Firestore
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const doc = await fetchOne<{
-          presets: { label: string; prompt: string }[];
-          generatedAt: string;
-        }>("settings", "ai-presets");
-        if (!cancelled && doc?.presets?.length) {
-          setDynamicPresets(doc.presets);
-        }
-      } catch (err) {
-        console.warn("[AI Prompt] Dynamic presets loading failed:", err);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [open]);
 
   // Chat mode: Load conversation history from unified core
   useEffect(() => {
@@ -365,11 +309,6 @@ function AIPromptDialog({
       setActiveToolName(null);
     });
   }, [open, isActionMode, chatLoaded, chatMessages.length, proactiveQuery, user?.uid, pathname, section]);
-
-  function handlePreset(presetPrompt: string) {
-    setPrompt(presetPrompt);
-    textareaRef.current?.focus();
-  }
 
   async function handleGenerate() {
     if (!prompt.trim()) return;
@@ -636,55 +575,14 @@ function AIPromptDialog({
         title={section}
         size="lg"
         footer={
-          <>
-            <div className="flex items-center gap-3 flex-1 min-w-0">
-              {presetGroups.length > 0 ? (
-                <div className="flex flex-col gap-1 flex-1 min-w-0">
-                  {presetGroups.map((group) => (
-                    <div key={group.groupLabel} className="flex items-center gap-1.5 min-w-0">
-                      <span className="text-[10px] text-gray-50 shrink-0 font-medium w-14 truncate">{group.groupLabel}</span>
-                      {group.items.slice(0, 4).map((p) => (
-                        <button
-                          key={p.label}
-                          onClick={() => handlePreset(p.prompt)}
-                          className="flex-1 min-w-0 rounded-full border border-border bg-card px-2 py-1 text-xs text-gray-60 hover:border-primary/30 hover:text-primary hover:bg-primary/5 transition-all duration-200 truncate cursor-pointer"
-                        >
-                          {p.label}
-                        </button>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              ) : allPresets.length > 0 && (
-                <div className="flex items-center gap-1.5 flex-1 min-w-0">
-                  {visiblePresets.map((p) => {
-                    const isDynamic = dynamicPresets.some((dp) => dp.label === p.label);
-                    return (
-                      <button
-                        key={p.label}
-                        onClick={() => handlePreset(p.prompt)}
-                        className={`flex-1 min-w-0 rounded-full border px-2 py-1 text-xs transition-all duration-300 truncate cursor-pointer ${
-                          isDynamic
-                            ? "border-primary/30 bg-primary/5 text-primary hover:bg-primary/10 hover:border-primary/40 font-medium"
-                            : "border-border bg-card text-gray-60 hover:border-primary/30 hover:text-primary hover:bg-primary/5"
-                        }`}
-                      >
-                        {isDynamic ? "✦ " : ""}{p.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-            <Button
-              size="sm"
-              onClick={handleGenerate}
-              isLoading={generating}
-              disabled={!prompt.trim()}
-            >
-              Send
-            </Button>
-          </>
+          <Button
+            size="sm"
+            onClick={handleGenerate}
+            isLoading={generating}
+            disabled={!prompt.trim()}
+          >
+            Send
+          </Button>
         }
       >
         <div className="flex flex-col h-[60vh] relative" style={{ '--sc': "var(--primary)" } as React.CSSProperties}>
@@ -983,46 +881,7 @@ function AIPromptDialog({
       size="lg"
       footer={
         <>
-          <div className="flex items-center gap-3 flex-1 min-w-0">
-            {presetGroups.length > 0 ? (
-              <div className="flex flex-col gap-1 flex-1 min-w-0">
-                {presetGroups.map((group) => (
-                  <div key={group.groupLabel} className="flex items-center gap-1.5 min-w-0">
-                    <span className="text-[10px] text-gray-50 shrink-0 font-medium w-14 truncate">{group.groupLabel}</span>
-                    {group.items.slice(0, 4).map((p) => (
-                      <button
-                        key={p.label}
-                        onClick={() => handlePreset(p.prompt)}
-                        className="flex-1 min-w-0 rounded-full border border-border bg-gray-10/60 px-2 py-1 text-xs text-gray-70 hover:border-primary/30 hover:text-primary hover:bg-primary/5 transition-all duration-200 truncate cursor-pointer"
-                      >
-                        {p.label}
-                      </button>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            ) : allPresets.length > 0 && (
-              <div className="flex items-center gap-1.5 flex-1 min-w-0">
-                {visiblePresets.map((p) => {
-                  const isDynamic = dynamicPresets.some((dp) => dp.label === p.label);
-                  return (
-                    <button
-                      key={p.label}
-                      onClick={() => handlePreset(p.prompt)}
-                      className={`flex-1 min-w-0 rounded-full border px-2 py-1 text-xs transition-all duration-300 truncate cursor-pointer ${
-                        isDynamic
-                          ? "border-primary/30 bg-primary/5 text-primary hover:bg-primary/10 hover:border-primary/40 font-medium"
-                          : "border-border bg-gray-10/60 text-gray-70 hover:border-primary/30 hover:text-primary hover:bg-primary/5"
-                      }`}
-                    >
-                      {isDynamic ? "✦ " : ""}{p.label}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-          <span className="text-xs text-gray-50 tabular-nums">
+          <span className="text-xs text-gray-50 tabular-nums mr-auto">
             {prompt.length}/{maxChars}
           </span>
           <Button

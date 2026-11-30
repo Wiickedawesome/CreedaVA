@@ -1,10 +1,11 @@
 /**
- * Curated Unsplash photos used for blog thumbnails (`featuredImage`).
+ * Curated Unsplash photos used as the blog-thumbnail fallback.
  *
- * We pin explicit photo IDs instead of calling an image-search API: no key,
- * no rate limit, no unpredictable results. `pickFeaturedImage()` scores each
- * photo's keywords against the post's title/tags/text so the fallback is
- * deterministic and reviewable.
+ * The admin editor asks the Unsplash API for a unique cover first (see
+ * `lib/server/unsplash.ts`); this list is what `pickFeaturedImage()` scores
+ * against when the key is missing or the API is unreachable. Because the list
+ * is small, two posts on the same topic can land on the same photo — which is
+ * why it is a fallback rather than the primary source.
  *
  * All URLs must point at `images.unsplash.com`, which is allow-listed in
  * `next.config.mjs` under `images.remotePatterns`.
@@ -119,6 +120,16 @@ export function pickFeaturedImage(text: string): string {
   }
 
   return thumbnailUrl(best.id);
+}
+
+/**
+ * True when `url` is one of these curated thumbnails.
+ *
+ * Used to tell an author-chosen cover apart from a generated fallback: the
+ * editor replaces curated covers with a unique Unsplash photo on save.
+ */
+export function isCuratedThumbnail(url: string): boolean {
+  return THUMBNAIL_PHOTOS.some((photo) => url.includes(photo.id));
 }
 
 /** Human-readable list injected into AI prompts so the model picks a valid id. */

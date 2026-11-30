@@ -14,15 +14,21 @@ import {
 import type { Column } from "@/components/admin";
 import { Button, Input } from "@/components/ui";
 import { AIPromptButton, RichTextEditor } from "@/components/admin";
-import { uploadImage, uploadFile } from "@/lib/firebase/storage";
-import { cloudListDriveFiles } from "@/lib/firebase/cloud-functions";
+import { uploadFile } from "@/lib/firebase/storage";
 import type { BlogPost, BlogPostFormData, BlogReference } from "@/lib/types/content";
 import Image from "next/image";
 import { translateBlogInBackground } from "@/lib/firebase/translate";
 import { parseAiJson } from "@/lib/utils/ai-json";
 import { slugify } from "@/lib/utils/slug";
 import { measureArticleVisuals, visualGaps } from "@/lib/utils/article-visuals";
-import { pickFeaturedImage, thumbnailPromptList } from "@/lib/constants/blog-images";
+import { isCuratedThumbnail, pickFeaturedImage } from "@/lib/constants/blog-images";
+
+/** Cover returned by /api/admin/unsplash. */
+interface CoverPhoto {
+  url: string;
+  photoId: string;
+  credit: { name: string; url: string };
+}
 
 const emptyPost: BlogPostFormData = {
   title: "",
@@ -43,22 +49,18 @@ export default function BlogPage() {
     orderByField: "createdAt",
   });
   const { toast } = useToast();
-  const imageInputRef = useRef<HTMLInputElement>(null);
   const attachInputRef = useRef<HTMLInputElement>(null);
 
   const [tab, setTab] = useState("all");
   const [modalOpen, setModalOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [selected, setSelected] = useState<BlogPost | null>(null);
   const [form, setForm] = useState<BlogPostFormData>(emptyPost);
   const [uploading, setUploading] = useState(false);
-
-  // Drive import
-  const [driveOpen, setDriveOpen] = useState(false);
-  const [driveLoading, setDriveLoading] = useState(false);
-  const [driveFiles, setDriveFiles] = useState<{ id: string; name: string; type: string; mimeType: string; webLink: string; modifiedAt: string; thumbnail: string }[]>([]);
+  const [coverLoading, setCoverLoading] = useState(false);
 
   // AI generation (state reserved for future inline AI prompt UI)
 
@@ -97,6 +99,7 @@ export default function BlogPage() {
         metaDescription: post.metaDescription || "",
         status: post.status,
         featuredImage: post.featuredImage || "",
+        featuredImageCredit: post.featuredImageCredit ?? null,
         images: post.images || [],
         attachments: post.attachments || [],
         // Without this an edit dropped the post's sources on save: the form is
@@ -110,31 +113,110 @@ export default function BlogPage() {
     setModalOpen(true);
   }
 
-  // ── Image upload handler ──────────────────────────
-  async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-    setUploading(true);
+  // ── Cover photo ───────────────────────────────────
+  function coverQuery(source: Partial<BlogPostFormData>): string {
+    return [source.title, ...(source.tags ?? []), source.excerpt]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+  }
+
+  async function requestCoverPhoto(query: string): Promise<CoverPhoto | null> {
     try {
-      const folder = `blog/${selected?.id || "new_" + Date.now()}`;
-      const uploaded: string[] = [];
-      for (const file of Array.from(files)) {
-        const result = await uploadImage(file, folder);
-        uploaded.push(result.url);
-      }
-      const currentImages = form.images || [];
-      setForm({
-        ...form,
-        images: [...currentImages, ...uploaded],
-        featuredImage: form.featuredImage || uploaded[0] || "",
+      const res = await fetch("/api/admin/unsplash", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query,
+          used: posts.map((post) => post.featuredImage).filter(Boolean),
+        }),
       });
-      toast(`${uploaded.length} image(s) uploaded`, "success");
-    } catch (err) {
-      toast((err as Error).message || "Upload failed", "error");
-    } finally {
-      setUploading(false);
-      if (imageInputRef.current) imageInputRef.current.value = "";
+      if (!res.ok) return null;
+      const data = (await res.json()) as { cover?: CoverPhoto };
+      return data.cover ?? null;
+    } catch {
+      return null;
     }
+  }
+
+  /** Put a cover in the form and make sure it shows in the image gallery. */
+  function applyCover(cover: CoverPhoto) {
+    setForm((current) => ({
+      ...current,
+      featuredImage: cover.url,
+      featuredImageCredit: cover.credit,
+      images: [...(current.images ?? []).filter((url) => url !== cover.url), cover.url],
+    }));
+  }
+
+  /** Fill an empty or generated cover without overwriting a deliberate pick. */
+  async function applyAutomaticCover(query: string) {
+    const cover = await requestCoverPhoto(query);
+    if (!cover) return;
+    setForm((current) => {
+      if (current.featuredImage && !isCuratedThumbnail(current.featuredImage)) return current;
+      return {
+        ...current,
+        featuredImage: cover.url,
+        featuredImageCredit: cover.credit,
+        images: [...(current.images ?? []).filter((url) => url !== cover.url), cover.url],
+      };
+    });
+  }
+
+  async function handleFindCover() {
+    setCoverLoading(true);
+    try {
+      const cover = await requestCoverPhoto(
+        coverQuery(form) || "business office",
+      );
+      if (!cover) {
+        toast("Could not find a cover — try again", "error");
+        return;
+      }
+      applyCover(cover);
+      toast("Cover photo updated", "success");
+    } finally {
+      setCoverLoading(false);
+    }
+  }
+
+  /**
+   * Cover a post should ship with.
+   *
+   * A deliberate pick (an upload or a live Unsplash photo) is kept. An empty
+   * value or one of the twelve curated fallbacks is replaced with a photo the
+   * blog has not used yet — the fallback is what made new posts repeat an image.
+   */
+  async function resolveCover(
+    source: Pick<
+      BlogPostFormData,
+      "title" | "tags" | "excerpt" | "featuredImage" | "featuredImageCredit" | "images"
+    >,
+  ): Promise<{
+    featuredImage: string;
+    featuredImageCredit: CoverPhoto["credit"] | null;
+    images: string[];
+  }> {
+    const query = coverQuery(source);
+    const featuredImage = source.featuredImage ?? "";
+    const images = [...(source.images ?? [])];
+
+    if (featuredImage && !isCuratedThumbnail(featuredImage)) {
+      return { featuredImage, featuredImageCredit: source.featuredImageCredit ?? null, images };
+    }
+
+    const cover = await requestCoverPhoto(query || source.title);
+    if (!cover) {
+      return {
+        featuredImage: featuredImage || pickFeaturedImage(query),
+        featuredImageCredit: source.featuredImageCredit ?? null,
+        images,
+      };
+    }
+
+    if (!images.includes(cover.url)) images.push(cover.url);
+    return { featuredImage: cover.url, featuredImageCredit: cover.credit, images };
   }
 
   // ── Attachment upload handler ─────────────────────
@@ -144,13 +226,21 @@ export default function BlogPage() {
     setUploading(true);
     try {
       const folder = `blog/${selected?.id || "new_" + Date.now()}/attachments`;
-      const currentAttachments = form.attachments || [];
-      const newAttachments = [...currentAttachments];
+      const attachments = [...(form.attachments ?? [])];
+      const images = [...(form.images ?? [])];
       for (const file of Array.from(files)) {
         const result = await uploadFile(file, folder);
-        newAttachments.push({ name: result.name, url: result.url, type: result.type });
+        attachments.push({ name: result.name, url: result.url, type: result.type });
+        // Images belong in the gallery too: that is what renders in the post
+        // and what the cover picker chooses from.
+        if (result.type.startsWith("image/")) images.push(result.url);
       }
-      setForm({ ...form, attachments: newAttachments });
+      setForm({
+        ...form,
+        attachments,
+        images,
+        featuredImage: form.featuredImage || images[0] || "",
+      });
       toast(`${files.length} file(s) attached`, "success");
     } catch {
       toast("Upload failed", "error");
@@ -167,6 +257,7 @@ export default function BlogPage() {
       ...form,
       images: imgs,
       featuredImage: form.featuredImage === removed ? (imgs[0] || "") : form.featuredImage,
+      featuredImageCredit: form.featuredImage === removed ? null : form.featuredImageCredit,
     });
   }
 
@@ -174,39 +265,6 @@ export default function BlogPage() {
     const atts = [...(form.attachments || [])];
     atts.splice(index, 1);
     setForm({ ...form, attachments: atts });
-  }
-
-  // ── Drive import ──────────────────────────────────
-  async function handleBrowseDrive() {
-    setDriveLoading(true);
-    try {
-      const result = await cloudListDriveFiles();
-      if (result.success) {
-        setDriveFiles(result.files);
-        setDriveOpen(true);
-      }
-    } catch {
-      toast("Failed — ensure Google Drive is configured in Settings → Integrations", "error");
-    } finally {
-      setDriveLoading(false);
-    }
-  }
-
-  function handleImportDriveFile(file: { name: string; webLink: string; mimeType: string }) {
-    if (file.mimeType.startsWith("image/")) {
-      setForm({
-        ...form,
-        images: [...(form.images || []), file.webLink],
-        featuredImage: form.featuredImage || file.webLink,
-      });
-      toast(`Image "${file.name}" imported from Drive`, "success");
-    } else {
-      setForm({
-        ...form,
-        attachments: [...(form.attachments || []), { name: file.name, url: file.webLink, type: file.mimeType }],
-      });
-      toast(`File "${file.name}" attached from Drive`, "success");
-    }
   }
 
   // ── Reference list ──────────────────────────
@@ -258,23 +316,15 @@ export default function BlogPage() {
       return;
     }
 
-    // Every post must ship with a thumbnail. AI drafts and the automated
-    // content writer already set one; this covers hand-written posts so no
-    // save can leave the field empty.
-    const featuredImage =
-      form.featuredImage ||
-      pickFeaturedImage(
-        [form.title, ...(form.tags ?? []), form.excerpt].filter(Boolean).join(" "),
-      );
-    const references = cleanReferences(form.references);
-
     setSaving(true);
     try {
+      const cover = await resolveCover(form);
+      const references = cleanReferences(form.references);
       if (selected) {
-        await edit(selected.id, { ...form, slug, featuredImage, references });
+        await edit(selected.id, { ...form, ...cover, slug, references });
         toast("Post updated");
       } else {
-        await add({ ...form, slug, featuredImage, references });
+        await add({ ...form, ...cover, slug, references });
         toast("Post created");
       }
       setModalOpen(false);
@@ -288,8 +338,14 @@ export default function BlogPage() {
 
   async function handlePublish() {
     if (!selected) return;
+    setPublishing(true);
     try {
-      await edit(selected.id, { status: "published", publishedAt: new Date().toISOString() });
+      const cover = await resolveCover(selected);
+      await edit(selected.id, {
+        status: "published",
+        publishedAt: new Date().toISOString(),
+        ...cover,
+      });
       // Fire-and-forget: translate the post to Spanish in the background
       translateBlogInBackground(
         selected.id,
@@ -303,6 +359,8 @@ export default function BlogPage() {
       warnOnThinContent(selected.content ?? "", selected.references ?? []);
     } catch {
       toast("Failed to publish", "error");
+    } finally {
+      setPublishing(false);
     }
   }
 
@@ -396,37 +454,27 @@ export default function BlogPage() {
               section="Blog AI"
               description="Generate a full blog post from a topic description. The AI will create a title, slug, excerpt, content, tags, and meta description."
               placeholder="Describe your blog post topic... e.g. 'How virtual assistants can save startups 20 hours per week'"
-              presets={[
-                { label: "Business Tips", prompt: "Write a blog post about practical business tips for small business owners looking to delegate tasks to virtual assistants." },
-                { label: "Industry Trends", prompt: "Write a blog post about the latest trends in virtual assistant services and remote work for 2026." },
-                { label: "Case Study", prompt: "Write a blog post case study about how a startup scaled their operations using CreedaVA's virtual assistant services." },
-                { label: "How-To Guide", prompt: "Write a step-by-step how-to guide on hiring and onboarding your first virtual assistant. Include tips for setting expectations and communication." },
-                { label: "Cost Savings", prompt: "Write a blog post breaking down how much money businesses save by using virtual assistants vs full-time employees. Include real calculations." },
-                { label: "Common Mistakes", prompt: "Write a blog post about the top 7 mistakes businesses make when working with virtual assistants and how to avoid them." },
-                { label: "Tools & Tech", prompt: "Write a blog post reviewing the best tools and tech stack for managing virtual assistant teams effectively in 2026." },
-                { label: "Client FAQ", prompt: "Write a blog post answering the 10 most frequently asked questions about virtual assistant services from potential clients." },
-              ]}
               previewable
               previewLabel="Preview Post"
               onResult={(raw) => {
                 try {
                   const result = parseAiJson<Partial<BlogPostFormData>>(raw);
-                  setSelected(null);
-                  setForm({
+                  const generated = {
                     ...emptyPost,
                     ...result,
-                    status: "draft",
+                    status: "draft" as const,
                     tags: result.tags ?? [],
-                    featuredImage:
-                      result.featuredImage ||
-                      pickFeaturedImage(
-                        [result.title, ...(result.tags ?? []), result.excerpt]
-                          .filter(Boolean)
-                          .join(" "),
-                      ),
-                  });
+                    // The cover comes from Unsplash's live search, not the
+                    // model: a model picking from twelve photos is what made
+                    // every new post repeat the same image.
+                    featuredImage: "",
+                    featuredImageCredit: null,
+                  };
+                  setSelected(null);
+                  setForm(generated);
                   setModalOpen(true);
                   toast("AI content loaded — edit and save when ready", "success");
+                  void applyAutomaticCover(coverQuery(generated));
                 } catch {
                   toast("AI returned an unreadable response — try again", "error");
                 }
@@ -483,8 +531,9 @@ Return ONLY valid JSON with these fields:
   cannot be sourced, remove the claim rather than inventing a citation.
 - tags: array of 3-5 relevant tags
 - metaDescription: SEO meta description (150-160 chars)
-- featuredImage: thumbnail used on the listing card and social preview. Copy EXACTLY ONE full URL from the approved list below, choosing the best topical match:
-${thumbnailPromptList()}
+
+Do NOT return a featuredImage: the editor fetches a unique cover from Unsplash
+after generation, so any image URL you invent will be discarded.
 
 Return ONLY valid JSON, no markdown fences.`, "", { includeCompetitors: true, includeDesignSystem: true, includeBlogRules: true, includeCRO: true })
               }
@@ -523,14 +572,29 @@ Return ONLY valid JSON, no markdown fences.`, "", { includeCompetitors: true, in
               </Button>
             )}
             {selected?.status === "draft" && (
-              <Button variant="outline" size="sm" onClick={handlePublish} className="w-full sm:w-auto">
+              <Button variant="outline" size="sm" onClick={handlePublish} isLoading={publishing} className="w-full sm:w-auto">
                 Publish
               </Button>
             )}
-            <Button variant="outline" size="sm" onClick={handleBrowseDrive} isLoading={driveLoading} className="w-full sm:w-auto">
-              <svg className="w-4 h-4 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z" /></svg>
-              Drive
-            </Button>
+            {selected && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  window.open(
+                    selected.status === "published"
+                      ? `/news/${selected.slug}`
+                      : `/news/preview/${selected.id}`,
+                    "_blank",
+                    "noopener,noreferrer",
+                  )
+                }
+                className="w-full sm:w-auto"
+              >
+                <svg className="w-4 h-4 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" /><circle cx="12" cy="12" r="3" /></svg>
+                View
+              </Button>
+            )}
             <div className="flex-1 hidden sm:block" />
             <Button variant="outline" size="sm" onClick={() => setModalOpen(false)} className="w-full sm:w-auto">
               Cancel
@@ -626,11 +690,10 @@ Return ONLY valid JSON, no markdown fences.`, "", { includeCompetitors: true, in
             <div className="flex items-center justify-between mb-2">
               <label className="text-sm font-medium text-gray-100">Images</label>
               <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" onClick={() => imageInputRef.current?.click()} isLoading={uploading}>
-                  <svg className="w-4 h-4 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" /></svg>
-                  Upload
+                <Button variant="outline" size="sm" onClick={handleFindCover} isLoading={coverLoading}>
+                  <svg className="w-4 h-4 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z" /><circle cx="12" cy="13" r="4" /></svg>
+                  Find cover
                 </Button>
-                <input ref={imageInputRef} type="file" accept="image/*" multiple className="hidden" aria-label="Upload blog post images" onChange={handleImageUpload} />
               </div>
             </div>
             {(form.images?.length ?? 0) > 0 ? (
@@ -644,7 +707,7 @@ Return ONLY valid JSON, no markdown fences.`, "", { includeCompetitors: true, in
                     <div className="absolute top-1 right-1 flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
                       {url !== form.featuredImage && (
                         <button
-                          onClick={() => setForm({ ...form, featuredImage: url })}
+                          onClick={() => setForm({ ...form, featuredImage: url, featuredImageCredit: null })}
                           className="bg-gray-10/90 text-gray-60 rounded p-0.5 hover:text-primary"
                           title="Set as featured"
                         >
@@ -663,14 +726,17 @@ Return ONLY valid JSON, no markdown fences.`, "", { includeCompetitors: true, in
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-gray-50">No images — upload or import from Drive</p>
+              <p className="text-xs text-gray-50">No images — attach one below or find a cover</p>
             )}
           </div>
 
           {/* ── Attachments ─────────────────────────── */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-sm font-medium text-gray-100">Attachments</label>
+              <div>
+                <label className="text-sm font-medium text-gray-100">Attachments</label>
+                <p className="text-xs text-gray-50">The one uploader: files and images. Images also join the gallery above.</p>
+              </div>
               <div className="flex items-center gap-2">
                 <Button variant="outline" size="sm" onClick={() => attachInputRef.current?.click()} isLoading={uploading}>
                   <svg className="w-4 h-4 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48" /></svg>
@@ -724,40 +790,6 @@ Return ONLY valid JSON, no markdown fences.`, "", { includeCompetitors: true, in
         <p className="text-sm text-gray-70">
           Are you sure you want to delete <strong>{selected?.title}</strong>? This action cannot be undone.
         </p>
-      </Modal>
-
-      {/* Drive Import Modal */}
-      <Modal open={driveOpen} onClose={() => setDriveOpen(false)} title="Import from Google Drive" size="lg">
-        {driveLoading ? (
-          <div className="flex items-center justify-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-          </div>
-        ) : driveFiles.length === 0 ? (
-          <p className="text-sm text-gray-50 text-center py-12">No files found in Drive</p>
-        ) : (
-          <div className="space-y-1 max-h-96 overflow-y-auto">
-            {driveFiles.map((f) => (
-              <div key={f.id} className="flex items-center justify-between py-2 px-3 rounded-lg hover:bg-gray-10 transition-colors">
-                <div className="flex items-center gap-3 min-w-0">
-                  {f.mimeType?.startsWith("image/") && f.thumbnail ? (
-                    <div className="relative w-8 h-8 shrink-0">
-                      <Image src={f.thumbnail} alt={`${f.name} preview`} fill className="rounded object-cover" />
-                    </div>
-                  ) : (
-                    <svg className="w-8 h-8 text-gray-30 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><polyline points="14 2 14 8 20 8" /></svg>
-                  )}
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-gray-100 truncate">{f.name}</p>
-                    <p className="text-xs text-gray-50">{f.mimeType}</p>
-                  </div>
-                </div>
-                <Button size="sm" variant="outline" onClick={() => handleImportDriveFile(f)}>
-                  Import
-                </Button>
-              </div>
-            ))}
-          </div>
-        )}
       </Modal>
     </div>
   );

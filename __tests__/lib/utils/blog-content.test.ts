@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { demoteBodyH1, withHeadingAnchors } from "@/lib/utils/blog-content";
 import {
+  isCuratedThumbnail,
   pickFeaturedImage,
   thumbnailPromptList,
   thumbnailUrl,
@@ -137,5 +138,10 @@ describe("blog thumbnails", () => {
     for (const photo of THUMBNAIL_PHOTOS) {
       expect(list).toContain(thumbnailUrl(photo.id));
     }
+  });
+
+  it("recognises generated covers but not uploads", () => {
+    expect(isCuratedThumbnail(thumbnailUrl(THUMBNAIL_PHOTOS[0]!.id))).toBe(true);
+    expect(isCuratedThumbnail("https://firebasestorage.googleapis.com/v0/b/x/o/hero.jpg")).toBe(false);
   });
 });
