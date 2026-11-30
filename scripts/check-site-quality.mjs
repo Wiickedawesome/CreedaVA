@@ -90,11 +90,40 @@ async function waitForServer(server) {
   fail(`Server did not become ready at ${BASE_URL} within ${READY_TIMEOUT_MS / 1000}s`);
 }
 
+function isServerDead(server) {
+  return server.exitCode !== null || server.signalCode !== null;
+}
+
 async function stopServer(server) {
-  if (!server || server.exitCode !== null) return;
-  server.kill("SIGTERM");
+  if (!server || isServerDead(server)) return;
+
+  // `npm run start` spawns `next start` as a grandchild. Killing only npm
+  // leaves next-server holding the output pipes, which keeps this script
+  // alive after all checks pass. Kill the whole process group instead.
+  if (process.platform === "win32") server.kill("SIGTERM");
+  else {
+    try {
+      process.kill(-server.pid, "SIGTERM");
+    } catch {
+      server.kill("SIGTERM");
+    }
+  }
+
   await Promise.race([once(server, "exit"), delay(5_000)]);
-  if (server.exitCode === null) server.kill("SIGKILL");
+
+  if (!isServerDead(server)) {
+    if (process.platform === "win32") server.kill("SIGKILL");
+    else {
+      try {
+        process.kill(-server.pid, "SIGKILL");
+      } catch {
+        server.kill("SIGKILL");
+      }
+    }
+  }
+
+  server.stdout?.destroy();
+  server.stderr?.destroy();
 }
 
 async function checkLinks() {
@@ -144,6 +173,8 @@ async function main() {
 
   const server = spawn(npmCommand, ["run", "start"], {
     stdio: ["ignore", "pipe", "pipe"],
+    // Own process group so stopServer can take next-server down with npm.
+    detached: process.platform !== "win32",
     env: { ...process.env, PORT, NEXT_TELEMETRY_DISABLED: "1" },
   });
 
