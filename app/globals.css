@@ -22,16 +22,18 @@
   /* gray-60 was #878D96 = 3.34:1 on white, below the WCAG AA floor of 4.5:1
      despite carrying body copy at 14–18px. #6D747D clears it (4.72:1 white,
      4.56:1 on --gray-10).
-     --gray-50 is the admin's DOMINANT muted caption token (338 `text-gray-50`
+     --gray-50 is the admin's DOMINANT muted caption token (322 `text-gray-50`
      occurrences, and zero consumers outside /admin — the old "muted text on the
      dark #1B2A4A footer" rationale is obsolete, that footer is on --mk-* now).
-     Measured 2026-11-05: #A2A9B0 is 2.38:1 on white and 2.16:1 on --gray-20,
-     while its dark value #8b949e is 4.85:1 on --card. So dark mode passes and
-     LIGHT mode does not. Left as-is deliberately — darkening it is a one-line
-     fix (set it to #6D747D, 4.72:1) but it visibly restyles 338 captions across
-     the whole dashboard, so it needs the owner's call, not a drive-by change. */
+     #A2A9B0 was 2.38:1 on white and 2.16:1 on --gray-20, while its dark value
+     #8b949e passed at 4.85:1 — the one contrast defect that only appeared in
+     light mode.
+     RESOLVED 2026-11-29 (owner-approved): set to #6D747D, measured 4.72:1 on
+     white and 4.56:1 on --gray-10. It now equals --gray-60 on purpose — no
+     lighter step on this scale clears AA. On --gray-20 it reaches only 4.29:1,
+     so a caption over THAT surface still needs --gray-60 or darker. */
   --gray-60: #6D747D;
-  --gray-50: #A2A9B0;
+  --gray-50: #6D747D;
   --gray-40: #C1C7CD;
   --gray-30: #DDE1E6;
   --gray-20: #F2F4F8;

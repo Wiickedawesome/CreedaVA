@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 
 import {
+  ORGANIZATION,
+  ORGANIZATION_ID,
   websiteJsonLd,
   breadcrumbJsonLd,
   serviceJsonLd,
@@ -14,22 +16,61 @@ import {
 const SITE = "https://creedava.com";
 
 describe("Structured Data (JSON-LD)", () => {
+  // ─── ORGIZATION, the shared node ────────────────────
+
+  describe("ORGANIZATION", () => {
+    it("has a stable @id", () => {
+      expect(ORGANIZATION_ID).toBe(`${SITE}/#organization`);
+      expect(ORGANIZATION["@id"]).toBe(ORGANIZATION_ID);
+    });
+
+    it("carries the identity a crawler reads", () => {
+      expect(ORGANIZATION.name).toBe("Creeda Virtual Assistants");
+      expect(ORGANIZATION.alternateName).toContain("CreedaVA");
+      expect(ORGANIZATION.url).toBe(SITE);
+    });
+
+    it("publishes a raster logo, not the vector one", () => {
+      // /icon.svg served fine but is vector; /apple-icon is a measured 180×180
+      // PNG, which is what Google's logo guidance asks for.
+      expect(ORGANIZATION.logo).toBe(`${SITE}/apple-icon`);
+      expect(ORGANIZATION.logo.endsWith(".svg")).toBe(false);
+    });
+
+    it("is referenced by @id everywhere, never copied", () => {
+      // Catches the regression this refactor fixed: three full copies of the
+      // node per page, with nothing tying them together.
+      const references = [
+        websiteJsonLd().publisher,
+        serviceJsonLd({ name: "X", description: "Y" }).provider,
+        blogPostingJsonLd({ title: "T", slug: "t", excerpt: "X" }).author,
+        blogPostingJsonLd({ title: "T", slug: "t", excerpt: "X" }).publisher,
+        webPageJsonLd({ name: "N", description: "D", url: "/x" }).publisher,
+      ];
+      for (const reference of references) {
+        expect(reference).toEqual({ "@id": ORGANIZATION_ID });
+      }
+    });
+  });
+
   // ─── websiteJsonLd ──────────────────────────────────
 
   describe("websiteJsonLd", () => {
-    it("returns WebSite schema with search action", () => {
+    it("returns WebSite schema with no sitelinks searchbox", () => {
       const ld = websiteJsonLd();
       expect(ld["@context"]).toBe("https://schema.org");
       expect(ld["@type"]).toBe("WebSite");
       expect(ld.name).toBe("Creeda Virtual Assistants");
       expect(ld.url).toBe(SITE);
-      expect(ld.potentialAction?.["@type"]).toBe("SearchAction");
+      // It advertised a SearchAction against /forum?q=…, which no route reads,
+      // and Google retired the sitelinks searchbox in November 2024.
+      expect("potentialAction" in ld).toBe(false);
     });
 
     it("has publisher organization", () => {
       const ld = websiteJsonLd();
-      expect(ld.publisher?.["@type"]).toBe("Organization");
-      expect(ld.publisher?.name).toBe("Creeda Virtual Assistants");
+      expect(ld.publisher).toEqual({ "@id": ORGANIZATION_ID });
+      expect(ORGANIZATION.name).toBe("Creeda Virtual Assistants");
     });
   });
 
@@ -70,7 +111,7 @@ describe("Structured Data (JSON-LD)", () => {
       });
       expect(ld["@type"]).toBe("Service");
       expect(ld.name).toBe("Executive VA");
-      expect(ld.provider?.name).toBe("Creeda Virtual Assistants");
+      expect(ld.provider).toEqual({ "@id": ORGANIZATION_ID });
       expect(ld.availableLanguage).toContain("Spanish");
     });
 

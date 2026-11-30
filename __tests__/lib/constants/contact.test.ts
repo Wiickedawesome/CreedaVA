@@ -5,7 +5,12 @@ import {
 } from "@/lib/constants/contact";
 import en from "@/lib/i18n/en";
 import es from "@/lib/i18n/es";
-import { websiteJsonLd, contactPageJsonLd } from "@/lib/utils/structured-data";
+import {
+  ORGANIZATION,
+  ORGANIZATION_ID,
+  websiteJsonLd,
+  contactPageJsonLd,
+} from "@/lib/utils/structured-data";
 import { CREEDA_IDENTITY, TECHNICAL_SEO_EXPERTISE } from "@/lib/utils/ai-system-prompt";
 
 /**
@@ -29,10 +34,11 @@ describe("business phone number", () => {
     // A `tel:` href or a schema.org value with spaces or hyphens is not a
     // phone number to a phone or a crawler.
     expect(BUSINESS_PHONE_E164).toMatch(/^\+\d{11}$/);
-    // The Organization publishes through the WebSite builder's `publisher`.
-    expect(websiteJsonLd().publisher.contactPoint.telephone).toBe(
-      BUSINESS_PHONE_E164,
-    );
+    // The Organization publishes through the WebSite builder's `publisher`,
+    // which is now an `@id` reference — so the value has to live on the
+    // canonical node that reference resolves to.
+    expect(websiteJsonLd().publisher).toEqual({ "@id": ORGANIZATION_ID });
+    expect(ORGANIZATION.contactPoint.telephone).toBe(BUSINESS_PHONE_E164);
     expect(contactPageJsonLd().mainEntity.contactPoint.telephone).toBe(
       BUSINESS_PHONE_E164,
     );

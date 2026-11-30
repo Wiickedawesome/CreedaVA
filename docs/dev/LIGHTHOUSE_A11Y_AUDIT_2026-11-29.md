@@ -5,6 +5,10 @@
 **Method:** Lighthouse 12.2.1, headless Chrome, `--only-categories=performance,accessibility,best-practices,seo`. App Check state read from the Firebase App Check API. Console behaviour confirmed in a real browser.
 **Status:** Complete. **One real accessibility defect.** One Lighthouse error I initially flagged turned out to be correct behaviour — corrected below.
 
+> **A1 and A3 fixed 2026-11-29** (owner approved applying everything). A2, A4 and the App
+> Check item are not code changes and are unchanged. See each section for what was measured
+> after the fix.
+
 ---
 
 ## Scores
@@ -102,6 +106,16 @@ communicates open/closed to assistive tech. `aria-label` flipping between "Open 
 
 The second is a two-attribute edit and does not touch layout.
 
+### ✅ Applied 2026-11-29 — the second option
+
+`aria-controls` is gone; the button now carries `aria-expanded={mobileMenuOpen}`. `id="mobile-menu"`
+stays on the container as a plain anchor. No layout, markup or state change.
+
+Why the minimal option: `aria-controls` has poor and inconsistent screen-reader support in
+practice, while `aria-expanded` is the attribute assistive tech actually consumes for
+disclosure widgets. Rendering the container permanently would have kept a dangling-free
+reference but put every mobile menu link in the DOM on desktop too.
+
 ---
 
 ## A2 — LOW: blocking time is third-party, specifically App Check
@@ -127,10 +141,10 @@ Firebase client SDK is reasonable.
 
 ---
 
-## A3 — OPEN (owner decision): `--gray-50` fails WCAG AA in light mode
+## A3 — ✅ FIXED 2026-11-29: `--gray-50` failed WCAG AA in light mode
 
 Not measured by Lighthouse — the audit ran against `/`, and `--gray-50` has **zero consumers
-outside `/admin`** (338 `text-gray-50` occurrences). Measured by hand:
+outside `/admin`**. Measured by hand:
 
 | Foreground | Background | Ratio | Verdict |
 |---|---|---|---|
@@ -146,8 +160,29 @@ and deliberately parked** — `app/globals.css:25-33` records the exact numbers 
 > it visibly restyles 338 captions across the whole dashboard, so it needs the owner's call,
 > not a drive-by change."*
 
-Re-measured here and confirmed still accurate. `#6D747D` (already `--gray-60`) clears AA at
-4.72:1 on white and 4.56:1 on `--gray-10`. **Owner's decision, not a bug to fix silently.**
+Re-measured here and confirmed accurate. `#6D747D` (already `--gray-60`) clears AA at
+4.72:1 on white and 4.56:1 on `--gray-10`.
+
+### Applied 2026-11-29 — owner approved
+
+`--gray-50` is now `#6D747D`, and the comment in `app/globals.css` records the decision
+instead of parking it. Measured after the change:
+
+| Foreground | Background | Before | After |
+|---|---|---|---|
+| `--gray-50` | white | 2.38:1 ❌ | **4.72:1** ✅ |
+| `--gray-50` | `--gray-10` `#F9FBFF` | 2.29:1 ❌ | **4.56:1** ✅ |
+| `--gray-50` | `--gray-20` `#F2F4F8` | 2.16:1 ❌ | 4.29:1 ❌ |
+
+The `--gray-20` row still fails, and that is the honest limit of this fix: no step on the
+existing scale is both lighter than `--gray-60` and dark enough to clear AA there. `--gray-50`
+therefore now equals `--gray-60`. Captions over a `--gray-20` surface need `--gray-60` or
+darker. Checked usage: the `bg-gray-20` call sites pair with `text-gray-70`/`text-gray-60`,
+not `text-gray-50`, so no known surface is left below AA.
+
+Actual occurrence count measured 2026-11-29: **322** `text-gray-50` (the earlier "338" in
+this document and in the CSS comment counted occurrences of the string across a wider glob,
+including non-`text-` uses). Dark mode is untouched — it already passed.
 
 ---
 
@@ -200,12 +235,16 @@ The marketing site is in good shape. Nine of the ten accessibility audits Lighth
 
 ## Recommended order
 
-| # | Action | Approval |
-|---|---|---|
-| 1 | Add `aria-expanded`, drop the dangling `aria-controls` (A1) | Yes — component change |
-| 2 | Decide on `--gray-50` → `#6D747D` (A3) | **Owner** — restyles 338 admin captions |
-| 3 | Run Lighthouse on `/pricing`, `/services/real-estate`, `/news/[slug]` | No |
-| 4 | Nothing about App Check (A2/A4 are the cost of a working control) | — |
+| # | Action | Approval | State |
+|---|---|---|---|
+| 1 | Add `aria-expanded`, drop the dangling `aria-controls` (A1) | Yes — component change | ✅ done 2026-11-29 |
+| 2 | Decide on `--gray-50` → `#6D747D` (A3) | **Owner** — restyles ~322 admin captions | ✅ approved + done 2026-11-29 |
+| 3 | Run Lighthouse on `/pricing`, `/services/real-estate`, `/news/[slug]` | No | ⏳ not run |
+| 4 | Nothing about App Check (A2/A4 are the cost of a working control) | — | — |
+
+A1 and A3 were verified by `tsc --noEmit`, `eslint`, the full suite (628 passing) and a
+production build. Item 3 remains open: the other routes have not been measured, so the
+homepage score is the only one on record and should not be read as a site-wide result.
 
 ---
 

@@ -9,54 +9,105 @@
  */
 
 import { BUSINESS_PHONE_E164 } from "@/lib/constants/contact";
+import { DEFAULT_SENDER_ADDRESS } from "@/lib/constants/business-emails";
 
 const SITE = "https://creedava.com";
+
+/**
+ * Stable entity id for the company.
+ *
+ * Every other node points at this instead of embedding its own copy, so the
+ * Organization is declared once per page and referenced from
+ * `WebPage.publisher`, `Service.provider`, `BlogPosting.author` and
+ * `WebSite.publisher`. Before this the same full node was emitted up to three
+ * times per page with nothing tying the copies together, so entity resolution
+ * had to guess they were one company.
+ */
+export const ORGANIZATION_ID = `${SITE}/#organization`;
+
 /**
  * Full business name. Search engines identify the company by this, so the brand
  * mark and the short name are declared alongside it as `alternateName`.
  */
 const ORG_NAME = "Creeda Virtual Assistants";
 const ORG_ALTERNATE_NAMES = ["CreedaVA", "Creeda"];
+
+/**
+ * The address published as the contact mailbox.
+ *
+ * Must be a real Workspace group. This deliberately reuses the default sender
+ * rather than a literal: the two are the same mailbox, and the previous literal
+ * (`info@creedava.com`) was not a group at all — it would have published a
+ * contact address that cannot receive mail.
+ */
+const CONTACT_MAILBOX = DEFAULT_SENDER_ADDRESS;
+
 /**
  * Absolute URL of the brand mark.
  *
- * `/icon.svg` is a file-based metadata route under `app/`, which is measured to
- * serve in production. The footer and sign-in pages no longer use any URL at
- * all — they render `components/brand/brand-logo.tsx` inline — but JSON-LD needs
- * an absolute address a crawler can fetch.
+ * `/apple-icon` is a file-based metadata route under `app/` that serves a
+ * 180×180 PNG (measured 2026-11-29: HTTP 200, `image/png`, 3231 bytes). It
+ * replaced `/icon.svg`, which was valid but vector — Google's logo guidance asks
+ * for a raster of at least 112×112. The URL deliberately carries no extension;
+ * `/apple-icon.png` is a 404.
  */
-const LOGO = `${SITE}/icon.svg`;
+const LOGO = `${SITE}/apple-icon`;
 
 // ─── Shared fragments ────────────────────────────────
 
-const ORGANIZATION = {
+/**
+ * The one canonical Organization node.
+ *
+ * Emitted by the marketing layout on every public page — nothing else should
+ * publish a copy of it.
+ */
+export const ORGANIZATION = {
   "@type": "Organization",
+  "@id": ORGANIZATION_ID,
   name: ORG_NAME,
   alternateName: ORG_ALTERNATE_NAMES,
   url: SITE,
   logo: LOGO,
+  description:
+    "Professional virtual assistant services for businesses. Save time, reduce costs, and scale your operations.",
+  address: { "@type": "PostalAddress", addressCountry: "BZ" },
+  sameAs: ["https://linkedin.com/company/creedava"],
   contactPoint: {
     "@type": "ContactPoint",
     telephone: BUSINESS_PHONE_E164,
+    url: `${SITE}/contact`,
     contactType: "customer service",
     availableLanguage: ["English", "Spanish"],
   },
 };
 
-// ─── WebSite + SearchAction (homepage) ───────────────
+/**
+ * A pointer to ORGANIZATION, not a second copy.
+ *
+ * JSON-LD consumers merge nodes that share an `@id`, so this carries the
+ * relationship without repeating the payload.
+ */
+const ORGANIZATION_REF = { "@id": ORGANIZATION_ID } as const;
 
+// ─── WebSite (homepage) ──────────────────────────────
+
+/**
+ * No `potentialAction`.
+ *
+ * This used to advertise a sitelinks searchbox pointing at
+ * `/forum?q={search_term_string}`. Nothing reads a `q` parameter anywhere in the
+ * forum (measured 2026-11-29: no `searchParams` / `useSearchParams` /
+ * `URLSearchParams` consumer, and `/forum?q=test` returns the unfiltered list),
+ * and Google retired the sitelinks searchbox rich result in November 2024. A
+ * claim the site cannot honour is worse than no claim.
+ */
 export function websiteJsonLd() {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: ORG_NAME,
     url: SITE,
-    potentialAction: {
-      "@type": "SearchAction",
-      target: `${SITE}/forum?q={search_term_string}`,
-      "query-input": "required name=search_term_string",
-    },
-    publisher: ORGANIZATION,
+    publisher: ORGANIZATION_REF,
   };
 }
 
@@ -93,7 +144,7 @@ export function serviceJsonLd(opts: {
     name: opts.name,
     description: opts.description,
     url: opts.url ?? `${SITE}/services`,
-    provider: ORGANIZATION,
+    provider: ORGANIZATION_REF,
     areaServed: { "@type": "Country", name: "United States" },
     availableLanguage: ["English", "Spanish"],
   };
@@ -143,8 +194,8 @@ export function blogPostingJsonLd(opts: {
     image: opts.featuredImage || LOGO,
     datePublished: opts.publishedAt,
     dateModified: opts.updatedAt ?? opts.publishedAt,
-    author: ORGANIZATION,
-    publisher: ORGANIZATION,
+    author: ORGANIZATION_REF,
+    publisher: ORGANIZATION_REF,
     mainEntityOfPage: {
       "@type": "WebPage",
       "@id": `${SITE}/news/${opts.slug}`,
@@ -167,7 +218,7 @@ export function webPageJsonLd(opts: {
     name: opts.name,
     description: opts.description,
     url: opts.url.startsWith("http") ? opts.url : `${SITE}${opts.url}`,
-    publisher: ORGANIZATION,
+    publisher: ORGANIZATION_REF,
   };
 }
 
@@ -177,7 +228,8 @@ export function forumPostingJsonLd(opts: {
   id: string;
   title: string;
   author: string;
-  datePublished: string;
+  /** Omitted when the document has no creation timestamp — a guessed date is worse than none. */
+  datePublished?: string;
   text: string;
   replyCount: number;
 }) {
@@ -187,7 +239,7 @@ export function forumPostingJsonLd(opts: {
     headline: opts.title,
     url: `${SITE}/forum/${opts.id}`,
     author: { "@type": "Person", name: opts.author },
-    datePublished: opts.datePublished,
+    ...(opts.datePublished ? { datePublished: opts.datePublished } : {}),
     text: opts.text.slice(0, 200),
     interactionStatistic: {
       "@type": "InteractionCounter",
@@ -207,15 +259,19 @@ export function contactPageJsonLd() {
     description:
       "Get in touch with CreedaVA for bilingual virtual assistant services",
     url: `${SITE}/contact`,
+    // `@id` makes this merge with the canonical node rather than compete with
+    // it; the extra properties are the ones that matter on a contact page.
     mainEntity: {
       "@type": "Organization",
+      "@id": ORGANIZATION_ID,
       name: ORG_NAME,
       url: SITE,
       telephone: BUSINESS_PHONE_E164,
-      email: "info@creedava.com",
+      email: CONTACT_MAILBOX,
       contactPoint: {
         "@type": "ContactPoint",
         telephone: BUSINESS_PHONE_E164,
+        email: CONTACT_MAILBOX,
         contactType: "customer service",
         availableLanguage: ["English", "Spanish"],
       },

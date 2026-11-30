@@ -3,7 +3,32 @@
 **Date:** 2026-11-29
 **Scope:** Every `application/ld+json` block on 12 public routes, all 8 generators in `lib/utils/structured-data.ts`
 **Method:** Fetched each live route and parsed the actual emitted JSON; cross-referenced every generator against its call sites
-**Status:** Complete. No invalid markup. Two generators are dead code, one references a mailbox that does not exist.
+**Status:** **All findings resolved 2026-11-29** — F1–F6 applied and verified on a production build; F7 was a false finding (see the correction in its section).
+
+> **Sections below are the original audit, left as written** so the findings stay auditable.
+> Applied-state and evidence live in [Resolution](#resolution--applied-2026-11-29).
+
+---
+
+## Resolution — applied 2026-11-29
+
+All changes are in one commit. Verified against `npm run build` + `next start`, by parsing the
+emitted JSON-LD on the served pages (not by reading source).
+
+| # | Finding | Applied | Measured after |
+|---|---|---|---|
+| F1 | `forumPostingJsonLd` dead | Called from `app/(marketing)/forum/[id]/page.tsx` | Page-level test proves `DiscussionForumPosting` is emitted with the thread's own id/title/author/reply count; no `datePublished` when the document has none; nothing emitted when the thread cannot load |
+| F2 | `contactPageJsonLd` dead | Called from `app/(marketing)/contact/page.tsx` | `/contact` JSON-LD blocks: `Organization`, **`ContactPage`**, `WebPage` |
+| F3 | `info@creedava.com` is not a mailbox | Replaced with `contact@creedava.com`, sourced from `DEFAULT_SENDER_ADDRESS` | `grep -c 'info@creedava.com'` over every fetched page → **0** |
+| F4 | Organization emitted 3× with no `@id` | One canonical exported `ORGANIZATION` + `ORGANIZATION_ID`; every other generator now emits `{"@id": …}` | Organization nodes per page: `/` 3→**1**, `/services` 3→**1**, `/pricing` 3→**1**, `/news` 2→**1**. `/contact` legitimately carries a second node because its `mainEntity` shares the `@id` |
+| F5 | `logo` is SVG-only | Points at `${SITE}/apple-icon` (180×180 PNG) | Rendered `logo` is `https://creedava.com/apple-icon` on every page |
+| F6 | `potentialAction` advertises a search that does not exist | Deleted, with the reason recorded in the generator | `SearchAction` occurrences across all fetched pages: **0** |
+
+A regression guard was added to `__tests__/lib/utils/structured-data.test.ts`: every generator
+that names the company must emit `{"@id": ORGANIZATION_ID}`, so a future edit cannot quietly
+re-introduce a fourth inline copy.
+
+**Suite:** 628 passed / 55 files (was 620 / 54). `tsc --noEmit` and `eslint` clean.
 
 ---
 
@@ -134,7 +159,13 @@ earns anything even when it works.
 
 **Fix:** delete `potentialAction`. It is a claim the site cannot honour.
 
-### F7 — LOW: the main `/services` Service node has no `url`
+### F7 — ❌ FALSE FINDING: the main `/services` Service node has no `url`
+
+> **Retracted 2026-11-29.** This finding was wrong. `serviceJsonLd` already defaults
+> `url: opts.url ?? `${SITE}/services``, so `/services` — the route that omits `url` — is
+> precisely the route where the default produces the correct value. Verified by parsing the
+> live `/services` page: the Service node carries `"url": "https://creedava.com/services"`.
+> Nothing was changed. The audit read the call site and not the generator's default parameter.
 
 `/pricing` and `/services/real-estate` both call `serviceJsonLd({… url })`. `/services` calls
 it **without** `url`, so the Service entity on the primary services page has no address — it
@@ -169,15 +200,18 @@ cannot be linked to, cited, or distinguished from the two sector-level Service n
 
 ## Recommended order
 
-| # | Action | Approval |
-|---|---|---|
-| 1 | Fix `info@` → `contact@` in `contactPageJsonLd` (**before** wiring it up) | No — dead-code correctness |
-| 2 | Wire `forumPostingJsonLd` into `/forum/[id]` (F1) | Yes — page change |
-| 3 | Wire `contactPageJsonLd` into `/contact` (F2) | Yes — page change |
-| 4 | Add `@id` to Organization, replace inline copies with references (F4) | Yes — touches every page |
-| 5 | Point `logo` at the 180×180 PNG (F5) | Yes |
-| 6 | Delete `potentialAction` (F6) | Yes |
-| 7 | Add `url` to the `/services` Service node (F7) | Yes |
+All items the audit recommended were applied on 2026-11-29. The original approval notes are
+kept so the reasoning stays visible.
+
+| # | Action | Approval | State |
+|---|---|---|---|
+| 1 | Fix `info@` → `contact@` in `contactPageJsonLd` (**before** wiring it up) | No — dead-code correctness | ✅ done |
+| 2 | Wire `forumPostingJsonLd` into `/forum/[id]` (F1) | Yes — page change | ✅ done |
+| 3 | Wire `contactPageJsonLd` into `/contact` (F2) | Yes — page change | ✅ done |
+| 4 | Add `@id` to Organization, replace inline copies with references (F4) | Yes — touches every page | ✅ done |
+| 5 | Point `logo` at the 180×180 PNG (F5) | Yes | ✅ done |
+| 6 | Delete `potentialAction` (F6) | Yes | ✅ done |
+| 7 | Add `url` to the `/services` Service node (F7) | Yes | ❌ not needed — already present |
 
 ---
 

@@ -1,5 +1,6 @@
 import { getDictionary } from "@/lib/i18n/get-dictionary";
 import { AICitationReadiness } from "@/components/seo/ai-citation-readiness";
+import { contactPageJsonLd } from "@/lib/utils/structured-data";
 import { ContactContent } from "./contact-content";
 
 export const revalidate = 3600;
@@ -49,6 +50,13 @@ export default async function ContactPage() {
 
   return (
     <>
+      {/* `ContactPage` is the type that tells a crawler this is the page where
+          the business is reachable. The generator was never called, so /contact
+          was described as a generic WebPage. */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(contactPageJsonLd()) }}
+      />
       <ContactContent t={t} />
       <AICitationReadiness
         path="/contact"

@@ -4,6 +4,7 @@ import { BackToTop } from "@/components/layout/back-to-top";
 import { ForceTheme } from "@/components/layout/force-theme";
 import Script from "next/script";
 import { Suspense } from "react";
+import { ORGANIZATION } from "@/lib/utils/structured-data";
 
 import { GtagPageViews } from "@/components/layout/gtag-pageviews";
 import { GlobalAnalytics } from "@/components/layout/global-analytics";
@@ -21,35 +22,14 @@ const GA_MEASUREMENT_ID =
 // Canonical URLs and bilingual hreflang alternates are page-specific and are
 // emitted by each page's `generateMetadata` (see `pageAlternates` in lib/firebase/seo.ts).
 
-/** JSON-LD Organization structured data for Google rich results */
-const organizationJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "Organization",
-  // Full business name in `name`; the brand mark and the short name in
-  // `alternateName`, so search engines learn that all three refer to one company.
-  name: "Creeda Virtual Assistants",
-  alternateName: ["CreedaVA", "Creeda"],
-  url: "https://creedava.com",
-  // A file-based metadata route under `app/`, so it serves in production. The
-  // visible logo is inline (components/brand/brand-logo.tsx); JSON-LD still
-  // needs an absolute URL a crawler can fetch.
-  logo: "https://creedava.com/icon.svg",
-  description:
-    "Professional virtual assistant services for businesses. Save time, reduce costs, and scale your operations.",
-  address: {
-    "@type": "PostalAddress",
-    addressCountry: "BZ",
-  },
-  sameAs: [
-    "https://linkedin.com/company/creedava",
-  ],
-  contactPoint: {
-    "@type": "ContactPoint",
-    contactType: "customer service",
-    url: "https://creedava.com/contact",
-  },
-};
-
+/**
+ * JSON-LD Organization structured data for Google rich results.
+ *
+ * This is the single canonical node — it lives in `lib/utils/structured-data.ts`
+ * so its `@id` matches every reference to it. It used to be a hand-written copy
+ * here with a different payload from the one the schema helpers embedded, which
+ * meant every page published two competing descriptions of the same company.
+ */
 export default function MarketingLayout({
   children,
 }: {
@@ -80,7 +60,12 @@ gtag('config', '${GA_MEASUREMENT_ID}', { send_page_view: false });`}
       </Suspense>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            ...ORGANIZATION,
+          }),
+        }}
       />
       <div>
         {/* Admin toggles <html data-theme>; clear it so public pages never inherit dark. */}
