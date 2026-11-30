@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { reportError } from "@/lib/firebase/crashlytics";
 
 export default function AdminError({
   error,
@@ -11,6 +12,9 @@ export default function AdminError({
 }) {
   useEffect(() => {
     console.error("[Admin]", error);
+    // Tagged separately from marketing so a dashboard failure is not mistaken
+    // for a visitor-facing outage when triaging.
+    reportError(error, { scope: "admin", digest: error.digest ?? "none" });
   }, [error]);
 
   return (

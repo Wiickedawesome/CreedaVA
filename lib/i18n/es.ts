@@ -1318,6 +1318,7 @@ const es: Dictionary = {
         title: "5. Cookies y Rastreo",
         paragraphs: [
           "Nuestro sitio web puede usar cookies y tecnolog\u00edas de rastreo similares para mejorar tu experiencia, analizar el tr\u00e1fico del sitio y comprender de d\u00f3nde provienen nuestros visitantes. Puedes controlar las preferencias de cookies a trav\u00e9s de la configuraci\u00f3n de tu navegador.",
+          "Tambi\u00e9n recopilamos informes t\u00e9cnicos de errores cuando algo falla en el sitio. Incluyen la direcci\u00f3n de la p\u00e1gina, el tipo y la versi\u00f3n del navegador, y una descripci\u00f3n del fallo. Se usan \u00fanicamente para diagnosticar y corregir problemas, nunca para crear perfiles publicitarios, y no se vinculan con tus datos de contacto.",
         ],
       },
       {

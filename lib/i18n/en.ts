@@ -1335,6 +1335,7 @@ const en = {
         title: "5. Cookies and Tracking",
         paragraphs: [
           "Our website may use cookies and similar tracking technologies to enhance your experience, analyze site traffic, and understand where our visitors come from. You can control cookie preferences through your browser settings.",
+          "We also collect technical error reports when something breaks on the site. These include the page address, browser type and version, and a description of the failure. They are used only to diagnose and fix problems, are never used to build advertising profiles, and are not linked to your contact details.",
         ],
       },
       {

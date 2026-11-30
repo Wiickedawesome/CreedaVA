@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { Container } from "@/components/ui";
+import { reportError } from "@/lib/firebase/crashlytics";
 
 export default function MarketingError({
   error,
@@ -10,6 +12,13 @@ export default function MarketingError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  // The boundary catches the error, so Crashlytics' global listeners never see
+  // it — without this report the visitor gets a fallback page and nothing is
+  // recorded anywhere.
+  useEffect(() => {
+    reportError(error, { scope: "marketing", digest: error.digest ?? "none" });
+  }, [error]);
+
   return (
     <section className="bg-mk-paper py-32 text-mk-ink lg:py-48">
       <Container size="sm">

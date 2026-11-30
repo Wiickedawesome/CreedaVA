@@ -1,7 +1,29 @@
 import { fileURLToPath } from "url";
 import { dirname } from "path";
+import { readFileSync } from "fs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Release identifier reported to crash telemetry.
+ *
+ * Read from `package.json` at build time and inlined, so bumping that version
+ * is what separates two releases in the Crashlytics issue list. Without a
+ * version every deploy's errors land in one bucket and a regression cannot be
+ * tied to the build that introduced it.
+ *
+ * A missing or unparseable package.json is not worth failing a build over —
+ * telemetry loses its label, nothing else breaks.
+ */
+function readAppVersion() {
+  try {
+    return JSON.parse(readFileSync(`${__dirname}/package.json`, "utf8")).version || "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+const APP_VERSION = readAppVersion();
 
 /** @type {import('next').NextConfig} */
 const rawFunctionsBase = process.env.NEXT_PUBLIC_FIREBASE_FUNCTIONS_URL || "https://us-east4-creeda-va.cloudfunctions.net";
@@ -79,6 +101,13 @@ const CONTENT_SECURITY_POLICY = [
 const nextConfig = {
   // firebase-admin uses native modules (grpc, etc.) that must not be bundled
   serverExternalPackages: ["firebase-admin"],
+
+  // Consumed by lib/constants/version.ts, which the Crashlytics client reports
+  // as `appVersion`. An explicit NEXT_PUBLIC_APP_VERSION (e.g. a commit SHA) is
+  // set in the environment and takes precedence automatically.
+  env: {
+    NEXT_PUBLIC_APP_VERSION: process.env.NEXT_PUBLIC_APP_VERSION || APP_VERSION,
+  },
 
   turbopack: {
     root: __dirname,
