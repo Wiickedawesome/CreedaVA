@@ -139,6 +139,26 @@ confirm it end to end:
 - Dismissed alerts re-open when a *new* value matches, so a genuinely leaked key
   added to `apphosting.yaml` tomorrow will still alert.
 
+### Error telemetry is a data flow, not a scan
+
+Since 2026-11-30 the browser reports uncaught errors to Cloud Logging via
+Crashlytics for web (`ERROR_MONITORING_2026-11-30.md`). Worth knowing here
+because it moves visitor data off-device:
+
+- The payload carries the **page URL**, browser type/version, and the exception
+  message and stack trace. It does **not** carry form input, cookies or
+  localStorage.
+- It is stored in `projects/creeda-va/logs/firebasetelemetry.googleapis.com%2Fevents`
+  and is readable by anyone with Logging Viewer on the project — i.e. it inherits
+  the project's IAM, not a separate ACL.
+- Both locales disclose it under "Cookies and Tracking" in the privacy policy.
+  There is **no consent gate** — `gtag` already loads unconditionally, so this
+  adds no new consent obligation, but that is a consequence of the existing
+  decision, not a fresh justification.
+- This is a **preview** Google SDK with no deprecation policy. Every call site
+  degrades to a no-op rather than throwing, so it cannot become an availability
+  risk.
+
 ---
 
 # 2026-11-23 — Next.js advisories cleared, dependency majors reviewed
