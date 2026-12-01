@@ -115,12 +115,60 @@ New line under the plan cards, both locales:
 **Reviewed live 2026-12-01 in the owner's signed-in shared tab** (supersedes
 the earlier "cannot review" note — a fresh sign-in is impossible in the
 embedded browser, but an existing session works). Screenshots + accessibility
-snapshots taken of dashboard, leads, analytics, blog, bookings, settings.
+snapshots taken of dashboard, leads, analytics, blog, bookings, settings, and
+the SEO Agent (Agent / Recent runs).
 
 Caveat: this browser's App Check token is intermittently unavailable
 (reCAPTCHA blocked), so some Firestore reads fail here that succeed in a
 normal browser. That environmental failure is what exposed the false-zero
 dashboard bug — the bug is in the app's error handling, not the environment.
+
+## SEO Agent review (2026-12-01)
+
+Reviewed source + live run history (30 runs). The agent itself is sound — the
+lock/cursor logic was already hardened on 2026-11-25 and `LoadError`/dash
+handling was already correct there. Three real defects found:
+
+1. **`seoAgentMonRanks` (rank-history) had no `memory`/`timeoutSeconds`** while
+   all seven siblings set `memory` + `timeoutSeconds: 540`. It inherited the
+   60s default. Measured: the 2026-11-30 04:30 run was still `in-progress`
+   42 hours later — the instance was killed before writing a terminal status.
+   Fixed to 1GiB / 540s. **Deploy pending (see blocker).**
+2. **`serp-analysis` runs weekly but was absent from the rotation UI**, so the
+   page said "Eight skills" while nine fired. Added to `SKILLS` and to
+   `SeoAgentSkill` in `lib/firebase/cloud-functions.ts`; copy now says nine.
+3. **A killed run rendered as "In Progress" forever.** `displayStatus()` now
+   reports `stalled` (error variant) for an `in-progress` run older than the
+   1-hour lock window. It is a display fix only — no data is rewritten.
+
+Observed healthy: 19 runs / 17 completed in 7 days, keyword-gaps 21 findings
+on 30 queries, backlinks chunking at the 80-query cap (`partial` with a
+persisted cursor, which is the designed behaviour, not a failure).
+
+## 🔴 BLOCKER — firebase + gcloud credentials expired 2026-12-01T22:5xZ
+
+Both CLIs fail:
+- `firebase deploy` → `Authentication Error: Your credentials are no longer valid.`
+- `gcloud auth print-access-token --account john@creedava.com` →
+  `Reauthentication failed. cannot prompt during non-interactive execution.`
+
+Impact — these are **written and committed but NOT deployed**:
+| Item | State |
+|---|---|
+| `c2d6776` pushed to `origin/main` | ✅ pushed, CI queued |
+| App Hosting rollout for `c2d6776` | ⛔ blocked on firebase auth |
+| `seoAgentMonRanks` memory/timeout fix | ⛔ blocked on firebase auth |
+
+`announceSitemapOnBlogPublish` (512MiB) **was** deployed successfully at
+2026-12-01T02:23Z before the credentials expired — that one is live.
+
+Resume with:
+```
+firebase login --reauth --no-localhost     # paste the long 4/... code
+gcloud auth login                          # separate session
+firebase apphosting:rollouts:create creeda-va-host --git-commit c2d6776 --force --project creeda-va
+firebase deploy --only functions:seoAgentMonRanks --project creeda-va --non-interactive --force
+```
 
 ## Deploy checklist (when approved)
 
