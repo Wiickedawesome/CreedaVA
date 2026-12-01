@@ -12,6 +12,9 @@ const companyHrefs = [
   { href: "/news", key: "news" as const },
   { href: "/pricing", key: "pricing" as const },
   { href: "/contact", key: "contact" as const },
+  // Moved out of the navbar: customers should not see an admin door in the
+  // primary nav, but staff still need a discoverable path to /login.
+  { href: "/login", key: "signIn" as const },
 ];
 
 const supportHrefs = [

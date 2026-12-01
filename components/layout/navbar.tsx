@@ -95,7 +95,8 @@ export function Navbar() {
                 width={32}
                 height={36}
                 className="h-9 w-auto"
-                priority
+                loading="eager"
+                fetchPriority="high"
                 unoptimized
               />
               <span className="font-display text-lg font-extrabold tracking-[-0.02em] text-mk-ink">
@@ -122,15 +123,11 @@ export function Navbar() {
               ))}
             </div>
 
-            {/* Desktop CTA + Language & Theme Switcher */}
+            {/* Desktop CTA + Language & Theme Switcher.
+                Sign In lives in the footer's Company column — the public nav
+                carries only the customer funnel. */}
             <div className="hidden lg:flex items-center gap-4">
               <LanguageToggle locale={locale} onToggle={() => setLocale(locale === "en" ? "es" : "en")} />
-              <Link
-                href="/admin"
-                className="text-sm font-medium text-mk-ink-soft hover:text-mk-brand transition-colors"
-              >
-                {t.nav.signIn}
-              </Link>
               <Link
                 href="/join"
                 className="inline-flex items-center px-5 py-2.5 bg-mk-brand text-white text-sm font-semibold rounded-full shadow-[var(--mk-shadow-brand)] hover:bg-mk-brand-bright transition-colors"
@@ -190,13 +187,6 @@ export function Navbar() {
                   </Link>
                 ))}
                 <hr className="border-mk-line my-2" />
-                <Link
-                  href="/admin"
-                  className="px-3 py-2.5 text-sm font-medium text-mk-ink-soft hover:text-mk-brand rounded-(--mk-radius) transition-colors"
-                  onClick={closeMobileMenu}
-                >
-                  {t.nav.signIn}
-                </Link>
                 <Link
                   href="/join"
                   className="mt-2 inline-flex items-center justify-center px-5 py-3 bg-mk-brand text-white text-sm font-semibold rounded-full shadow-[var(--mk-shadow-brand)] hover:bg-mk-brand-bright transition-colors"

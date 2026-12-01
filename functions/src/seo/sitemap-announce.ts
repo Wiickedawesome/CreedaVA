@@ -117,8 +117,12 @@ async function submitToIndexNow(urls: string[]): Promise<"submitted" | "skipped"
  * `onDocumentWritten` covers create, update and delete in one handler, which
  * matters because unpublishing must not announce a URL that no longer exists.
  */
+// 512MiB, not 256: measured 13 OOM kills at 256–257 MiB since 2026-11-29
+// (Cloud Logging, cloud_run_revision ERROR). Same class as the November
+// fetchAnalyticsReport fix — the firebase-admin + googleapis client graph
+// alone exceeds 256MiB at cold start.
 export const announceSitemapOnBlogPublish = onDocumentWritten(
-  { document: "blog/{postId}", region: "us-east4", memory: "256MiB" },
+  { document: "blog/{postId}", region: "us-east4", memory: "512MiB" },
   async (event) => {
     const before = event.data?.before?.data() as BlogDoc | undefined;
     const after = event.data?.after?.data() as BlogDoc | undefined;

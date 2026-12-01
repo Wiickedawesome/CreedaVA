@@ -66,7 +66,7 @@ export default function AgentPage() {
     <div className="space-y-6">
       <PageHeader
         title="Agent"
-        description="Eight skills run on a weekly rotation. Agent is the overview, Recent runs is what fired, Briefs is what it drafted."
+        description="Nine skills run on a weekly rotation. Agent is the overview, Recent runs is what fired, Briefs is what it drafted."
       />
       <Suspense fallback={<SectionSkeleton label="Loading…" />}>
         <AgentDashboard />

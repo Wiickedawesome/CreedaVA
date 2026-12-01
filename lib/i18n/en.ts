@@ -825,6 +825,8 @@ const en = {
     closingCta: "Book a free consultation",
     plansEyebrow: "Plans",
     plansNote: "Hours are set by the plan you choose.",
+    plansQuoteNote:
+      "Every plan is quoted for your business before you commit. The free consultation is where you get the number — no obligation, and no surprise figures later.",
     extrasTitle: "All plans integrate with the workflow you already use.",
     extras: [
       "Gmail",
@@ -1127,6 +1129,7 @@ const en = {
       news: "News & Blog",
       pricing: "Pricing",
       contact: "Contact",
+      signIn: "Sign In",
     },
     supportLinks: {
       faq: "FAQ",

@@ -338,6 +338,10 @@ export default function AnalyticsPage() {
   const [truncated, setTruncated] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // GA4 is a separate read from the Firestore events above and fails silently by
+  // design. It still needs its own "unavailable" flag: printing 0 users on a
+  // failed call is the same false zero the Firestore cards used to show.
+  const [ga4Unavailable, setGa4Unavailable] = useState(false);
   const [period, setPeriod] = useState<"7d" | "30d" | "90d">("30d");
   const [activeTab, setActiveTab] = useState("overview");
   const [showAdminPages, setShowAdminPages] = useState(false);
@@ -411,12 +415,16 @@ export default function AnalyticsPage() {
         setGa4Countries(report.countryBreakdown || []);
         setGa4Hourly(report.hourlyBreakdown || []);
         setGa4Events(report.eventBreakdown || []);
+        setGa4Unavailable(false);
+      } else {
+        setGa4Unavailable(true);
       }
       if (realtime.success) {
         setRealtimeUsers(realtime.activeUsers);
       }
     } catch {
-      // GA4 not configured — silent fallback
+      // GA4 not configured — silent fallback, but the KPI cards must not claim 0.
+      setGa4Unavailable(true);
     } finally {
       setGa4Syncing(false);
     }
@@ -694,7 +702,6 @@ export default function AnalyticsPage() {
           {error}
         </div>
       )}
-
       {truncated && !error && (
         <div className="rounded-lg border border-warning-soft-line bg-warning-soft p-4 text-sm text-warning-text">
           Showing the {MAX_EVENTS_PER_READ.toLocaleString()} most recent events. The summary below counts
@@ -732,23 +739,47 @@ export default function AnalyticsPage() {
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
             <StatCard
               label="Users"
-              value={(ga4Data?.totalUsers ?? 0).toLocaleString()}
-              badge={ga4Data ? `${ga4Data.totalNewUsers.toLocaleString()} new` : `${daysFilter}d`}
+              value={ga4Unavailable ? "—" : (ga4Data?.totalUsers ?? 0).toLocaleString()}
+              badge={
+                ga4Unavailable
+                  ? "unavailable"
+                  : ga4Data
+                    ? `${ga4Data.totalNewUsers.toLocaleString()} new`
+                    : `${daysFilter}d`
+              }
             />
             <StatCard
               label="Page Views"
-              value={(ga4Data?.totalPageViews ?? 0).toLocaleString()}
-              badge={ga4Data ? `${ga4Data.totalSessions.toLocaleString()} sessions` : `${daysFilter}d`}
+              value={ga4Unavailable ? "—" : (ga4Data?.totalPageViews ?? 0).toLocaleString()}
+              badge={
+                ga4Unavailable
+                  ? "unavailable"
+                  : ga4Data
+                    ? `${ga4Data.totalSessions.toLocaleString()} sessions`
+                    : `${daysFilter}d`
+              }
             />
             <StatCard
               label="Bounce Rate"
-              value={ga4Data ? `${(ga4Data.avgBounceRate * 100).toFixed(1)}%` : "0%"}
-              badge={ga4Data ? `${Math.round(ga4Data.avgSessionDuration)}s avg` : "—"}
+              value={
+                ga4Unavailable
+                  ? "—"
+                  : ga4Data
+                    ? `${(ga4Data.avgBounceRate * 100).toFixed(1)}%`
+                    : "0%"
+              }
+              badge={
+                ga4Unavailable
+                  ? "unavailable"
+                  : ga4Data
+                    ? `${Math.round(ga4Data.avgSessionDuration)}s avg`
+                    : "—"
+              }
             />
             <StatCard
               label="Conversions"
-              value={(ga4Data?.totalConversions ?? 0).toLocaleString()}
-              badge={`${uniqueCountries} countries`}
+              value={ga4Unavailable ? "—" : (ga4Data?.totalConversions ?? 0).toLocaleString()}
+              badge={ga4Unavailable ? "unavailable" : `${uniqueCountries} countries`}
             />
           </div>
 
@@ -775,7 +806,7 @@ export default function AnalyticsPage() {
                 />
               ) : (
                 <p className="text-sm text-gray-50 text-center py-8">
-                  No events yet
+                  {error ? "Event data unavailable" : "No events yet"}
                 </p>
               )}
             </DashboardSection>
@@ -788,7 +819,7 @@ export default function AnalyticsPage() {
                 <HorizontalBar data={topPages} />
               ) : (
                 <p className="text-sm text-gray-50 text-center py-8">
-                  No page data yet
+                  {error ? "Page data unavailable" : "No page data yet"}
                 </p>
               )}
             </DashboardSection>
@@ -820,13 +851,15 @@ export default function AnalyticsPage() {
             />
             <StatCard
               label="Sessions"
-              value={(ga4Data?.totalSessions ?? 0).toLocaleString()}
-              badge={`${daysFilter}d (GA4)`}
+              value={ga4Unavailable ? "—" : (ga4Data?.totalSessions ?? 0).toLocaleString()}
+              badge={ga4Unavailable ? "unavailable" : `${daysFilter}d (GA4)`}
             />
             <StatCard
               label="Page Views"
-              value={(ga4Data?.totalPageViews ?? 0).toLocaleString()}
-              badge={`${ga4TopPages.length || uniquePages} pages`}
+              value={ga4Unavailable ? "—" : (ga4Data?.totalPageViews ?? 0).toLocaleString()}
+              badge={
+                ga4Unavailable ? "unavailable" : `${ga4TopPages.length || uniquePages} pages`
+              }
             />
           </div>
 

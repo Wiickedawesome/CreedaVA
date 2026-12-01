@@ -586,6 +586,7 @@ export type SeoAgentSkill =
   | "rank-history"
   | "keyword-gaps"
   | "citation-audit"
+  | "serp-analysis"
   | "backlinks-resources"
   | "backlinks-competitor"
   | "brand-mentions"

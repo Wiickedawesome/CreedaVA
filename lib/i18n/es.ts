@@ -811,6 +811,8 @@ const es: Dictionary = {
     closingCta: "Agenda una consulta gratuita",
     plansEyebrow: "Planes",
     plansNote: "Las horas las define el plan que elijas.",
+    plansQuoteNote:
+      "Cada plan se cotiza para tu negocio antes de comprometerte. La consulta gratuita es donde recibes el número — sin obligación y sin cifras sorpresa después.",
     extrasTitle: "Todos los planes se integran con el flujo de trabajo que ya usas.",
     extras: [
       "Gmail",
@@ -1113,6 +1115,7 @@ const es: Dictionary = {
       news: "Noticias y Blog",
       pricing: "Precios",
       contact: "Contacto",
+      signIn: "Iniciar Sesión",
     },
     supportLinks: {
       faq: "Preguntas Frecuentes",

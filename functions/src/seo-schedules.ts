@@ -39,8 +39,12 @@ export const seoAgentMon = onSchedule(
   },
 );
 
+// Same memory/timeout as every sibling schedule. Without them this one runs on
+// the 60s default, which a Search Console sweep cannot finish — measured
+// 2026-12-01: the 2026-11-30 04:30 run was still `in-progress` 42 hours later,
+// because the instance was killed mid-run and never wrote a terminal status.
 export const seoAgentMonRanks = onSchedule(
-  { schedule: "30 3 * * 1", timeZone: TZ, region: REGION, secrets: [GEMINI_API_KEY] },
+  { schedule: "30 3 * * 1", timeZone: TZ, region: REGION, memory: "1GiB", timeoutSeconds: 540, secrets: [GEMINI_API_KEY] },
   async () => {
     await runSeoAgent({ skill: "rank-history", source: "scheduled" });
   },

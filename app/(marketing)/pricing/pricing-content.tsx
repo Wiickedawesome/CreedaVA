@@ -157,7 +157,7 @@ function PlanCard({ pkg, cta }: { pkg: PackageItem; cta: string }): ReactNode {
       </div>
 
       <CtaLink
-        href="/contact"
+        href="/join"
         variant={featured ? "light" : "primary"}
         analytics={`package_${pkg.id}_quote`}
         className="relative mt-7 w-full"
@@ -190,6 +190,7 @@ function Plans({
       </div>
 
       <p className="mt-5 text-[0.82rem] text-mk-ink-mute">{copy.plansNote}</p>
+      <p className="mt-1.5 text-[0.82rem] text-mk-ink-mute">{copy.plansQuoteNote}</p>
 
       {/* Two columns inside one band: the sentence on the left, the tools in a
           scannable grid on the right. The previous version ran all ten tools along

@@ -7,6 +7,7 @@ import {
   StatCard,
   DashboardSection,
   AIPromptButton,
+  LoadError,
 } from "@/components/admin";
 import { TrafficChart } from "@/components/admin/traffic-chart";
 import { fetchAnalyticsEvents } from "@/lib/firebase/analytics";
@@ -103,33 +104,63 @@ function SparklineChart({
 
 export default function AdminDashboardPage() {
 
-  const { data: leads, loading: ll } = useCollection<Lead>("leads", {
+  const {
+    data: leads,
+    loading: ll,
+    error: leadsError,
+    refetch: refetchLeads,
+  } = useCollection<Lead>("leads", {
     orderByField: "createdAt",
   });
-  const { data: customers, loading: cl } = useCollection<Customer>(
-    "customers",
-    { orderByField: "createdAt" },
-  );
-  const { data: bookings, loading: bl } = useCollection<Booking>("bookings", {
-    orderByField: "createdAt",
-  });
+  const {
+    data: customers,
+    loading: cl,
+    error: customersError,
+    refetch: refetchCustomers,
+  } = useCollection<Customer>("customers", { orderByField: "createdAt" });
+  const {
+    data: bookings,
+    loading: bl,
+    error: bookingsError,
+    refetch: refetchBookings,
+  } = useCollection<Booking>("bookings", { orderByField: "createdAt" });
+
+  // A failed read leaves the array empty, which is indistinguishable from a real
+  // empty pipeline. Every figure below is derived from those arrays, so on error
+  // each one must read "unknown" rather than a confident zero — an admin who sees
+  // "0 leads" believes the data is gone.
+  const leadsUnavailable = Boolean(leadsError);
+  const customersUnavailable = Boolean(customersError);
+  const bookingsUnavailable = Boolean(bookingsError);
+  const readFailed = leadsUnavailable || customersUnavailable || bookingsUnavailable;
+
+  const retryFailedReads = () => {
+    if (leadsUnavailable) refetchLeads();
+    if (customersUnavailable) refetchCustomers();
+    if (bookingsUnavailable) refetchBookings();
+  };
 
   const loading = ll || cl || bl;
 
   // ─── Google sync status ────────────────────────────
   const [syncLog, setSyncLog] = useState<{ type: string; completedAt: string; results: { service: string; status: string; detail?: string }[] } | null>(null);
   const [reviews, setReviews] = useState<{ count: number; loading: boolean }>({ count: 0, loading: false });
+  // Both reads below are best-effort. Their failures are tracked separately so the
+  // panels can say "could not load" instead of "no data yet" — the same false
+  // negative as the collection cards.
+  const [syncUnavailable, setSyncUnavailable] = useState(false);
+  const [reviewsUnavailable, setReviewsUnavailable] = useState(false);
 
   useEffect(() => {
     getDoc(doc(db, "sync-log", "latest")).then((snap) => {
       if (snap.exists()) setSyncLog(snap.data() as typeof syncLog);
-    }).catch(() => {});
+    }).catch(() => setSyncUnavailable(true));
 
     // Load review count from cached business-reviews
     import("firebase/firestore").then(({ collection, getDocs }) => {
       getDocs(collection(db, "business-reviews")).then((snap) => {
         setReviews({ count: snap.size, loading: false });
-      }).catch(() => {});
+      }).catch(() => setReviewsUnavailable(true));
     });
   }, []);
 
@@ -139,14 +170,17 @@ export default function AdminDashboardPage() {
       const result = await cloudFetchBusinessReviews();
       if (result.success) {
         setReviews({ count: result.reviewCount, loading: false });
+        setReviewsUnavailable(false);
       }
     } catch {
       setReviews((r) => ({ ...r, loading: false }));
+      setReviewsUnavailable(true);
     }
   }
 
   // ─── Traffic data from Firestore analytics ─────────
   const [trafficData, setTrafficData] = useState<{ label: string; value: number }[]>([]);
+  const [trafficUnavailable, setTrafficUnavailable] = useState(false);
 
   useEffect(() => {
     fetchAnalyticsEvents(30)
@@ -170,7 +204,10 @@ export default function AdminDashboardPage() {
           Object.entries(dateMap).map(([label, value]) => ({ label, value })),
         );
       })
-      .catch(() => setTrafficData([]));
+      .catch(() => {
+        setTrafficData([]);
+        setTrafficUnavailable(true);
+      });
   }, []);
 
   // ─── Computed metrics ──────────────────────────────
@@ -243,28 +280,47 @@ export default function AdminDashboardPage() {
       />
 
 
+          {/* A failed read must be announced once, up here, so every panel below
+              reads "unknown" rather than "zero" without explanation. */}
+          {readFailed && (
+            <LoadError
+              message={
+                [
+                  leadsUnavailable && "leads",
+                  customersUnavailable && "customers",
+                  bookingsUnavailable && "bookings",
+                ]
+                  .filter(Boolean)
+                  .join(", ") + " could not be read."
+              }
+              onRetry={retryFailedReads}
+            />
+          )}
+
           {/* Row 1 — Stat cards */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
               label="Total Leads"
-              value={leads.length.toString()}
+              value={leadsUnavailable ? "—" : leads.length.toString()}
               badge={
-                leads.filter((l) => l.status === "new").length > 0
-                  ? `${leads.filter((l) => l.status === "new").length} new`
-                  : undefined
+                leadsUnavailable
+                  ? "unavailable"
+                  : leads.filter((l) => l.status === "new").length > 0
+                    ? `${leads.filter((l) => l.status === "new").length} new`
+                    : undefined
               }
               trend={
-                wonRate > 0
+                !leadsUnavailable && wonRate > 0
                   ? { value: wonRate, positive: true }
                   : undefined
               }
             />
             <StatCard
               label="Active Clients"
-              value={activeCustomers.length.toString()}
-              badge={`${customers.length} total`}
+              value={customersUnavailable ? "—" : activeCustomers.length.toString()}
+              badge={customersUnavailable ? "unavailable" : `${customers.length} total`}
               trend={
-                activeCustomers.length > 0
+                !customersUnavailable && activeCustomers.length > 0
                   ? {
                       value: Math.round(
                         (activeCustomers.length /
@@ -278,36 +334,49 @@ export default function AdminDashboardPage() {
             />
             <StatCard
               label="Monthly Revenue"
-              value={`$${mrr.toLocaleString()}`}
-              badge="MRR"
+              value={customersUnavailable ? "—" : `$${mrr.toLocaleString()}`}
+              badge={customersUnavailable ? "unavailable" : "MRR"}
             />
             <StatCard
               label="Pending Bookings"
-              value={pendingBookings.length.toString()}
-              badge={`${bookings.length} total`}
+              value={bookingsUnavailable ? "—" : pendingBookings.length.toString()}
+              badge={bookingsUnavailable ? "unavailable" : `${bookings.length} total`}
             />
           </div>
 
           {/* Row 2 — Three chart panels */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            {/* Conversion gauge */}
+            {/* Conversion gauge. A 0% gauge on a failed read is the most
+                misleading figure on the page, so it is replaced outright. */}
             <DashboardSection title="Conversion Rate">
-              <div className="flex items-center gap-3 mb-3">
-                <span className="flex items-center gap-1.5 text-xs text-gray-50">
-                  <span className="h-2.5 w-2.5 rounded-full bg-primary inline-block" />
-                  Achieved
-                </span>
-                <span className="flex items-center gap-1.5 text-xs text-gray-50">
-                  <span className="h-2.5 w-2.5 rounded-full bg-gray-20 inline-block" />
-                  Remaining
-                </span>
-              </div>
-              <GaugeChart value={wonRate} label="Lead-to-customer conversion" />
+              {leadsUnavailable ? (
+                <p className="text-sm text-gray-50 text-center py-8">
+                  Conversion cannot be calculated while leads are unavailable
+                </p>
+              ) : (
+                <>
+                  <div className="flex items-center gap-3 mb-3">
+                    <span className="flex items-center gap-1.5 text-xs text-gray-50">
+                      <span className="h-2.5 w-2.5 rounded-full bg-primary inline-block" />
+                      Achieved
+                    </span>
+                    <span className="flex items-center gap-1.5 text-xs text-gray-50">
+                      <span className="h-2.5 w-2.5 rounded-full bg-gray-20 inline-block" />
+                      Remaining
+                    </span>
+                  </div>
+                  <GaugeChart value={wonRate} label="Lead-to-customer conversion" />
+                </>
+              )}
             </DashboardSection>
 
             {/* Traffic over time */}
             <DashboardSection title="Traffic Over Time">
-              {trafficData.length > 1 && trafficData.some((d) => d.value > 0) ? (
+              {trafficUnavailable ? (
+                <p className="text-sm text-gray-50 text-center py-8">
+                  Traffic data could not be loaded
+                </p>
+              ) : trafficData.length > 1 && trafficData.some((d) => d.value > 0) ? (
                 <TrafficChart data={trafficData} unit="page views" />
               ) : (
                 <p className="text-sm text-gray-50 text-center py-8">
@@ -323,19 +392,23 @@ export default function AdminDashboardPage() {
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-xs text-gray-50">Lead Volume</span>
                     <span className="text-xs font-medium text-gray-80">
-                      {leads.length}
+                      {leadsUnavailable ? "—" : leads.length}
                     </span>
                   </div>
-                  <SparklineChart data={leadsSparkline} color="var(--primary)" />
+                  {!leadsUnavailable && (
+                    <SparklineChart data={leadsSparkline} color="var(--primary)" />
+                  )}
                 </div>
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-xs text-gray-50">Revenue</span>
                     <span className="text-xs font-medium text-gray-80">
-                      ${mrr.toLocaleString()}
+                      {customersUnavailable ? "—" : `$${mrr.toLocaleString()}`}
                     </span>
                   </div>
-                  <SparklineChart data={revenueSparkline} color="var(--chart-5)" />
+                  {!customersUnavailable && (
+                    <SparklineChart data={revenueSparkline} color="var(--chart-5)" />
+                  )}
                 </div>
               </div>
             </DashboardSection>
@@ -348,20 +421,28 @@ export default function AdminDashboardPage() {
                 {[
                   {
                     label: "Monthly Revenue",
-                    value: `$${mrr.toLocaleString()}`,
+                    value: customersUnavailable
+                      ? "—"
+                      : `$${mrr.toLocaleString()}`,
                   },
                   {
                     label: "Annual Projected",
-                    value: `$${(mrr * 12).toLocaleString()}`,
+                    value: customersUnavailable
+                      ? "—"
+                      : `$${(mrr * 12).toLocaleString()}`,
                   },
                   {
                     label: "Avg. Client Value",
-                    value:
-                      activeCustomers.length > 0
+                    value: customersUnavailable
+                      ? "—"
+                      : activeCustomers.length > 0
                         ? `$${Math.round(mrr / activeCustomers.length).toLocaleString()}`
                         : "$0",
                   },
-                  { label: "Total Bookings", value: bookings.length.toString() },
+                  {
+                    label: "Total Bookings",
+                    value: bookingsUnavailable ? "—" : bookings.length.toString(),
+                  },
                 ].map((item) => (
                   <div
                     key={item.label}
@@ -387,7 +468,11 @@ export default function AdminDashboardPage() {
                 </a>
               }
             >
-              {leads.length === 0 ? (
+              {leadsUnavailable ? (
+                <p className="text-sm text-gray-50 text-center py-6">
+                  Recent activity could not be loaded
+                </p>
+              ) : leads.length === 0 ? (
                 <p className="text-sm text-gray-50 text-center py-6">
                   No recent activity
                 </p>
@@ -435,6 +520,8 @@ export default function AdminDashboardPage() {
                       ))}
                     </div>
                   </>
+                ) : syncUnavailable ? (
+                  <p className="text-sm text-gray-50">Sync status could not be loaded</p>
                 ) : (
                   <p className="text-sm text-gray-50">No sync data yet — runs daily at 6 AM</p>
                 )}
@@ -442,7 +529,9 @@ export default function AdminDashboardPage() {
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-gray-70">Google Reviews</span>
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-gray-90">{reviews.count}</span>
+                      <span className="text-sm font-semibold text-gray-90">
+                        {reviewsUnavailable ? "—" : reviews.count}
+                      </span>
                       <button
                         onClick={handleSyncReviews}
                         disabled={reviews.loading}
@@ -452,6 +541,9 @@ export default function AdminDashboardPage() {
                       </button>
                     </div>
                   </div>
+                  {reviewsUnavailable && (
+                    <p className="mt-1 text-xs text-gray-50">Review count unavailable</p>
+                  )}
                 </div>
               </div>
             </DashboardSection>

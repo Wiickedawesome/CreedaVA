@@ -25,11 +25,30 @@ const SKILLS: { skill: SeoAgentSkill; label: string; weekday: string; cost: stri
   { skill: "rank-history", label: "Rank history snapshot", weekday: "Mon", cost: "0 search queries" },
   { skill: "keyword-gaps", label: "Keyword gaps", weekday: "Tue", cost: "~80 search queries" },
   { skill: "citation-audit", label: "Citation audit (AIO/GEO)", weekday: "Wed", cost: "~80 search queries" },
+  // Runs on schedule (seoAgentWedSerp) but was missing from this list, so the
+  // rotation claimed eight skills while nine were firing.
+  { skill: "serp-analysis", label: "SERP analysis", weekday: "Wed", cost: "~11 search queries" },
   { skill: "backlinks-resources", label: "Backlink prospects (resources)", weekday: "Thu", cost: "~80 search queries" },
   { skill: "backlinks-competitor", label: "Competitor mentions", weekday: "Fri", cost: "~80 search queries" },
   { skill: "brand-mentions", label: "Unlinked brand mentions", weekday: "Sat", cost: "~4 search queries" },
   { skill: "synthesizer", label: "Weekly synthesizer + email", weekday: "Sun", cost: "0 search queries (Gemini-only)" },
 ];
+
+/**
+ * A run left `in-progress` past the lock window is not running — the instance
+ * was killed before it could write a terminal status. Without this, a dead run
+ * reads as "working right now" indefinitely (measured: 42 hours on 2026-12-01).
+ */
+const STALE_RUN_MS = 60 * 60 * 1000;
+
+function displayStatus(run: AgentRun): AgentRun["status"] | "stalled" {
+  if (run.status !== "in-progress") return run.status;
+  const started =
+    typeof run.startedAt === "object" && run.startedAt?.seconds
+      ? run.startedAt.seconds * 1000
+      : new Date((run.startedAt as string) ?? 0).getTime();
+  return Date.now() - started > STALE_RUN_MS ? "stalled" : "in-progress";
+}
 
 const lessonVariant: Record<LessonOutcome, "success" | "warning" | "default"> = {
   improved: "success",
@@ -46,6 +65,7 @@ const statusVariant: Record<string, "default" | "success" | "warning" | "error" 
   error: "error",
   locked: "warning",
   killswitch: "error",
+  stalled: "error",
 };
 
 function fmtDate(v: AgentRun["startedAt"]): string {
@@ -236,7 +256,7 @@ export function SeoAgentDashboard({ view = "agent" }: { view?: "agent" | "runs" 
                     <tr key={r.id} className="border-t border-border">
                       <td className="px-3 py-2 font-mono text-xs">{r.skill}</td>
                       <td className="px-3 py-2">
-                        <StatusBadge status={r.status} variant={statusVariant[r.status] ?? "default"} />
+                        <StatusBadge status={displayStatus(r)} variant={statusVariant[displayStatus(r)] ?? "default"} />
                       </td>
                       <td className="px-3 py-2">{r.source}</td>
                       <td className="px-3 py-2">{fmtDate(r.startedAt)}</td>

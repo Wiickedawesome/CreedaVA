@@ -64,7 +64,7 @@ export function HomeHero({ t }: { t: Dictionary }): React.ReactNode {
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <CtaLink href="/contact" analytics="home_hero_contact">
+              <CtaLink href="/join" analytics="home_hero_join">
                 {home.heroCtaPrimary}
               </CtaLink>
               <CtaLink
