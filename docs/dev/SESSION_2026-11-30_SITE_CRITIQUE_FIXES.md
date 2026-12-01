@@ -4,10 +4,14 @@
 followed by an 8-item disposition list. Items 1/4/5/8 approved and applied;
 2 deferred by owner; 3 proposal-only; 6/7 investigated and **proven not bugs**.
 
-**State:** LOCAL ONLY — 6 files modified, not committed, not pushed, not
-deployed. Gates measured after edits: `tsc --noEmit` clean · eslint clean ·
-**665 tests / 59 files passed** · `npm run build` OK · `audit-design-system.mjs`
-(static) PASS.
+**State:** ✅ **SHIPPED AND LIVE.** `origin/main` = `78defc6`. App Hosting
+build `build-2026-12-01-004` (commit `78defc6231c9`), functions deployed,
+`smoke:prod` 5/5, CI + CodeQL green, 0 Dependabot alerts. Full evidence table
+under "DEPLOYED — final state" below.
+
+Gates: `tsc --noEmit` clean (app + functions) · eslint clean · **665 app /
+158 functions tests** · `npm run build` OK · `audit-design-system.mjs` (static)
+PASS · `npm audit` 0 vulnerabilities (both packages).
 
 ---
 
@@ -145,30 +149,71 @@ Observed healthy: 19 runs / 17 completed in 7 days, keyword-gaps 21 findings
 on 30 queries, backlinks chunking at the 80-query cap (`partial` with a
 persisted cursor, which is the designed behaviour, not a failure).
 
-## 🔴 BLOCKER — firebase + gcloud credentials expired 2026-12-01T22:5xZ
+## Credential outage — happened, then RESOLVED 2026-12-01T22:5xZ
 
-Both CLIs fail:
-- `firebase deploy` → `Authentication Error: Your credentials are no longer valid.`
-- `gcloud auth print-access-token --account john@creedava.com` →
-  `Reauthentication failed. cannot prompt during non-interactive execution.`
+Both CLIs briefly expired mid-session (`firebase deploy` → "credentials are no
+longer valid"; `gcloud auth print-access-token --account john@creedava.com` →
+"cannot prompt during non-interactive execution"). Everything was committed and
+pushed during the outage; the owner re-authed and the deploys completed.
 
-Impact — these are **written and committed but NOT deployed**:
-| Item | State |
+⚠️ **Diagnostic trap hit during this outage:** `gcloud auth print-access-token`
+prints a *long error string* on failure, so `${#TOKEN}` length checks give a
+false "ok". Real Google access tokens start with **`ya29.`**, not `ey` (that is
+the JWT prefix).
+
+## Dependabot — 3 advisories cleared (`78defc6`)
+
+GitHub reported 2 (the same advisory in both manifests); `npm audit` saw one
+more that Dependabot had not surfaced. All three fixed by override bumps:
+
+| Package | Was | Now | Advisory | Severity | Reached via |
+|---|---|---|---|---|---|
+| `glob` | 14.0.3 | **14.0.7** | GHSA-qxr8-q827-836c / CVE-2026-137196 — `ignore` patterns lack the `braceExpandMax` limit | moderate | `@lhci/cli`, `lighthouse → @sentry/node`, `linkinator`; functions: `google-gax → rimraf` |
+| `cross-spawn` | 7.0.6 | **7.1.2** | GHSA-ghv9-86vm-4v8m — command injection on Windows batch spawning | **critical** | `eslint` |
+| `websocket-driver` | 0.8.0 | **0.8.3** | GHSA-7487-9gcw-9w8w / GHSA-v674-7268-hvqh — memory exhaustion from buffering | high | app `firebase → @firebase/database → faye-websocket`; functions `firebase-admin → database-compat` |
+
+Fixed in **both** root and `functions/` manifests. Range compatibility checked
+before bumping (`eslint` wants `cross-spawn ^7.0.6`; `faye-websocket` wants
+`websocket-driver >=0.5.1`).
+
+**Result:** `npm audit` → **0 vulnerabilities** in both packages; GitHub
+Dependabot open alerts → **0** (API-verified after push).
+
+⚠️ Gotcha: `npm install --package-lock-only` updated the lockfiles but left the
+stale tree in `node_modules`, so `npm ls`/`node -e require(...)` kept reporting
+the OLD versions. Only `npm ci` proved the real tree.
+
+## DEPLOYED — final state 2026-12-01T23:1xZ
+
+| Item | Evidence |
 |---|---|
-| `c2d6776` pushed to `origin/main` | ✅ pushed, CI queued |
-| App Hosting rollout for `c2d6776` | ⛔ blocked on firebase auth |
-| `seoAgentMonRanks` memory/timeout fix | ⛔ blocked on firebase auth |
+| `c2d6776` (marketing + admin + agent) | pushed, CI **success** (run `46764198130`), CodeQL success |
+| `0ac1132` (docs) | pushed, CI **success** (run `46764198130` chain) |
+| `78defc6` (deps) | pushed, CI **success** (run `46765586822`, 2m13s), CodeQL success (49s) |
+| `announceSitemapOnBlogPublish` 512MiB | deployed 02:23Z, `availableMemory: 512Mi` |
+| `seoAgentMonRanks` 1GiB / 540s | deployed 23:0xZ, API-verified `1024Mi / 540 / ACTIVE` |
+| App Hosting rollout | `build-2026-12-01-004` **SUCCEEDED**, build `78defc6231c9` (READY) |
+| `npm run smoke:prod` | 5/5 OK (`/`, robots, llms.txt, sitemap, manifest), `/api/session` 401 as designed |
+| GitHub Dependabot open alerts | **0** |
 
-`announceSitemapOnBlogPublish` (512MiB) **was** deployed successfully at
-2026-12-01T02:23Z before the credentials expired — that one is live.
+**Auto-rollout DID fire** for all three pushes this time (22:51, 22:52, 23:00
+rollouts), unlike older notes — the manual `--force` rollout on top was
+harmless but redundant.
 
-Resume with:
-```
-firebase login --reauth --no-localhost     # paste the long 4/... code
-gcloud auth login                          # separate session
-firebase apphosting:rollouts:create creeda-va-host --git-commit c2d6776 --force --project creeda-va
-firebase deploy --only functions:seoAgentMonRanks --project creeda-va --non-interactive --force
-```
+### Live verification (fetched from creedava.com after the rollout)
+
+| Check | Result |
+|---|---|
+| `<link rel=preload href="/creedava-mark.svg">` | **0** (warning gone) |
+| logo `<img>` has `fetchPriority="high"` | yes |
+| `href="/admin"` inside `<header>` | 0 |
+| footer `href="/login">Sign In` | 1 |
+| hero `href="/join">Get started` | 1 |
+| `/pricing` `href="/join">Get a quote` | **3** (`/contact` variants: 0) |
+| quote note text on `/pricing` | present |
+
+⚠️ Counting trap: `grep -c` counts *lines*, and the HTML is minified onto few
+lines — use `grep -o … | wc -l` for occurrence counts.
 
 ## Deploy checklist (when approved)
 
