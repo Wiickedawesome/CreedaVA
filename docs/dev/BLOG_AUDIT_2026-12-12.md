@@ -686,3 +686,122 @@ by hand. Now written as `now.toISOString()`, with a comment recording why.
 | app tests | **700 passed / 61 files** |
 | functions tests | **255 passed / 17 files** |
 | live signature check (Firestore REST) | 8 distinct of 8, labels present, en/es parity 8/8 |
+
+---
+
+# Sixth pass — one keyword source, and real semantic retrieval
+
+## 1. There were two keyword systems. One of them invented its answers.
+
+| | source | difficulty | output |
+|---|---|---|---|
+| chat `suggest_keywords` | Gemini | `"unverified"` — a label on a guess | invented phrases |
+| agent → `keyword-gaps` | Search Console + Brave SERP | measured | real rows |
+
+Ask the same question twice and you got two different answers, one fabricated.
+`suggest_keywords` is now **deleted** (tool, handler, generator, lazy wrapper).
+The single keyword tool is `get_keyword_opportunities`.
+
+`lib/utils/keyword-intelligence.ts` ranks the measured store:
+
+- **winnability score** (0–100) drives the order, not the band. An earlier
+  version used a per-band constant, so two `winnable` terms at 70 and 67 sorted
+  by the agent's priority instead of their measured score.
+- volume second, **log-capped** so a head term cannot dominate.
+- terms sharing a SERP **merge** — two articles competing for one query rank for
+  neither. Measured: 3 merged on the live store.
+- every row carries a checkable `reason`, and says **"volume not measured"**
+  rather than showing `0`, which reads as a measurement.
+- an empty store returns an empty list with a note. It never falls back to
+  generation.
+
+## 2. `keyword-discovery` had never run, and then skipped half its candidates
+
+It was deployed 2026-12-12 with its first scheduled run on Dec 15. Measured
+before: **0** discovery rows, 22 gaps all `competitor-only`.
+
+Running it manually exposed a second defect. The cursor is an offset into a
+candidate list that shrinks by exactly the number of terms a run probed:
+
+| run | candidates after filter | offset | result |
+|---|---|---|---|
+| 1 | 48 | 0 | probed 24, stored offset 24 |
+| 2 | 24 | 24 | `completed, probed 0, remaining 0` |
+
+24 candidates were never probed and the summary said there was nothing left. An
+offset past the end now means "start over"; the filter, not the cursor, prevents
+re-probing.
+
+**After both fixes: 48 of 48 probed, 48 discovery rows, 19 winnable.** New
+top terms that were previously unreachable:
+
+| score | term |
+|---|---|
+| 90 | insurance virtual assistant without an accent |
+| 90 | bilingual virtual assistant services |
+| 82 | insurance virtual assistant for small business |
+| 77 | real estate virtual assistant without an accent |
+| 77 | insurance virtual assistant same time zone |
+| 77 | bilingual real estate virtual assistant |
+
+Note `virtual assistant same time zone` scored **38, contested** — the phrase
+exists in the set but is not winnable on its own. Saying so is the point.
+
+## 3. RAG was lexical; it is now semantic
+
+Retrieval was token overlap: synonym-blind, and a whole 2,000-word post scored on
+a single matching word. Lengthening the posts made it worse.
+
+- `lib/utils/text-chunks.ts` splits on paragraph, then sentence, then word, with
+  150-char overlap so a split never separates a fact.
+- Embeddings use **`gemini-embedding-001` at 768 dims**. `text-embedding-004` is
+  retired — measured `404 ... is not found for API version v1beta`. The current
+  models expose `embedContent` only, not `batchEmbedContents`, so the backfill
+  loops with bounded concurrency.
+- `app/api/knowledge` does **exact kNN** over the stored vectors. No ANN index is
+  required at 382 chunks, which is why this shipped now rather than after an
+  infrastructure change. Past tens of thousands of chunks this becomes
+  `findNearest` behind a vector index; the vectors are already the right shape.
+- Lexical ranking is kept as an **explicit fallback**, never the primary path.
+
+Measured retrieval quality:
+
+| query | best score | top hit |
+|---|---|---|
+| cheap offshore helper | 0.707 | a staffing post — the old scorer gave **0** |
+| do you speak spanish | 0.682 | CreedaVA — bilingual advantage |
+| how much does it cost | 0.654 | CreedaVA — pricing and plans |
+| recipe for sourdough bread | 0.510 | *(below floor — no sources returned)* |
+| how do I fix a leaking pipe | 0.551 | *(below floor)* |
+
+The 0.6 floor sits in a measured gap, not a guess.
+
+`ai-embeddings` is covered by the default-deny rule; it is written by the
+backfill through the Admin API and read only by the admin SDK in the route.
+
+## 4. The Ads blocker, measured precisely
+
+`integrations/google-ads` **exists**, `enabled: true`, and its `config` is
+**empty**. `lastTestMessage`: `"No refresh token or refresh handler callback is
+set."` That is why `keyword-discovery` reports
+`volumeSource: unavailable, volumeError: ads credentials are incomplete`.
+
+The account being paused is not the blocker — a paused account still answers
+planning and reporting calls. The integration form has never been filled. It
+needs five values from `/admin/settings`:
+
+`developerToken`, `clientId`, `clientSecret`, `refreshToken`, `customerId`.
+
+Until then every `volume` field is `null` and the ranker says so.
+
+## Verification
+
+| Gate | Result |
+|---|---|
+| `npx tsc --noEmit` | clean |
+| `npx tsc -p functions/tsconfig.json --noEmit` | clean |
+| app tests | **726 passed / 63 files** |
+| functions tests | **259 passed / 18 files** |
+| `npm run build` | clean, `/api/knowledge` registered |
+| live discovery | 48 of 48 candidates probed, 19 winnable |
+| live vectors | 382 chunks embedded |
