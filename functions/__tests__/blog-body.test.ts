@@ -2,11 +2,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import {
+  compositionClashes,
   countUnsourcedBlocks,
   linkCitations,
   normalizeReferences,
   stripRepeatedImages,
   stripUnsourcedFigures,
+  visualSignature,
 } from "../src/seo/blog-body";
 
 const STRIP = (items: string) => `<div class="mk-stats">${items}</div>\n</div>`;
@@ -264,5 +266,52 @@ describe("illustrative figures are allowed, unlabelled ones are not", () => {
     expect(
       survives(mockup("CreedaVA Operations", stat("98.4%", "SLA compliance"))),
     ).toBe(false);
+  });
+});
+
+describe("visualSignature", () => {
+  test("reads kinds in document order, not sorted", () => {
+    // The variety floor counts kinds, so `img tbl flow` and `flow img tbl` both
+    // pass it. They are not the same article, and only order can say so.
+    expect(visualSignature(`<img src="/a.jpg"><table></table><div class="mk-flow"></div>`)).toEqual([
+      "img",
+      "tbl",
+      "flow",
+    ]);
+    expect(visualSignature(`<div class="mk-flow"></div><img src="/a.jpg"><table></table>`)).toEqual([
+      "flow",
+      "img",
+      "tbl",
+    ]);
+  });
+
+  test("keeps repeats, because placement is the difference", () => {
+    expect(visualSignature(`<img src="/a.jpg"><img src="/b.jpg"><table></table>`)).toEqual([
+      "img",
+      "img",
+      "tbl",
+    ]);
+  });
+
+  test("ignores prose that merely mentions a kind", () => {
+    expect(visualSignature("<p>The mockup and the flow and the table.</p>")).toEqual([]);
+  });
+});
+
+describe("compositionClashes", () => {
+  // Measured 2026-12-12: seven of eight posts were `img+tbl+flow+mock`, and every
+  // one passed the variety gate. Counting kinds cannot detect twins.
+  const SAME = ["img", "tbl", "flow", "mock"];
+
+  test("counts posts that share the exact mix", () => {
+    expect(compositionClashes(SAME, [SAME, SAME, ["img", "tbl"]])).toBe(2);
+  });
+
+  test("treats a different order as a different mix", () => {
+    expect(compositionClashes(SAME, [["tbl", "img", "flow", "mock"]])).toBe(0);
+  });
+
+  test("reports no clash against an empty blog", () => {
+    expect(compositionClashes(SAME, [])).toBe(0);
   });
 });

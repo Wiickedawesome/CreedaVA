@@ -587,3 +587,79 @@ the first thing checked afterwards: open it and confirm `[1]` is a link.
 | `npm run sync:thumbnails:check` | in sync |
 
 
+
+---
+
+# Composition variety (2026-12-12, later)
+
+## The defect
+
+`visualVariety()` only asked a post for **four distinct kinds**. Every post cleared
+it, so the gate reported green while the blog looked automated, because it never
+asked whether the mix already existed.
+
+Measured before:
+
+| | |
+|---|---|
+| `mock` | 8 of 8 posts |
+| `bars` | **0 of 8** |
+| `stats` | 1 of 8 |
+| identical ordered signature | 7 of 8 were the same four kinds |
+
+Body images were genuinely unique (32 distinct across 32 slots) — the images were
+never the problem; the **structure** was.
+
+## The fix
+
+1. **`visualSignature(html)`** in `functions/src/seo/blog-body.ts` — kinds in
+   reading order, repeats kept. A sorted set cannot distinguish
+   `img,tbl,flow,mock` from `img,flow,tbl,mock`; a reader can.
+2. **`compositionClashes(signature, existing)`** — how many posts already own
+   that mix.
+3. **Rewrites reject a duplicate mix.** `rewriteBlogPost` reads the other posts'
+   signatures and pushes a gap when the draft reproduces one, so the retry loop
+   can see the clash and act on it. New drafts get the same guidance through
+   `compositionGuidance()`.
+4. **`scripts/vary-composition.mjs`** re-framed the existing figure in each post
+   (dry-run default, `--apply`). Only the frame changes — every value and label
+   is the one already in the post, so nothing was invented, and the
+   `mk-mockup-title` line is carried over verbatim so the illustrative gate still
+   recognises it. `translations` is written as one whole map.
+
+## Result
+
+| | before | after |
+|---|---|---|
+| `mock` | 8 | 3 |
+| `stats` | 1 | 3 |
+| `bars` | 0 | 3 |
+| distinct ordered signatures | — | **8 of 8** |
+| en/es frame parity | — | 8 of 8 |
+
+Word counts unchanged (1,511–2,158 en; 1,938–2,696 es) — this rewrote frames, not
+prose. Every figure still carries its `Illustrative example · …` label.
+
+**Honest limit:** the eight posts now have eight distinct *signatures*, but only
+seven distinct kind-**sets** — `boost-growth` and `stop-being-busy` both read
+`tbl + flow + bars` in that order. Widening further means adding figures, which
+means new numbers; the frames were re-framed from data already published, and
+inventing more to satisfy a count would be the same defect in a new costume.
+
+## Also fixed: the latent HTTP 500
+
+`revisions[].at` was written as a `Date`, which Firestore stores as a
+`Timestamp` and a server component cannot serialize into an RSC payload. That is
+what made two published pages return 500 before the stored values were repaired
+by hand. Now written as `now.toISOString()`, with a comment recording why.
+
+## Verification
+
+| Gate | Result |
+|---|---|
+| `npx tsc --noEmit` | clean |
+| `npx tsc -p functions/tsconfig.json --noEmit` | clean |
+| `npm run lint` | clean |
+| app tests | **700 passed / 61 files** |
+| functions tests | **255 passed / 17 files** |
+| live signature check (Firestore REST) | 8 distinct of 8, labels present, en/es parity 8/8 |

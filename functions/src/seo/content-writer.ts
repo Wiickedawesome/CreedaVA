@@ -27,11 +27,14 @@ import { isUsableTopic } from "./topic-quality";
 import {
   ARTICLE_FLOOR,
   articleGaps,
+  compositionClashes,
   countUnsourcedBlocks,
+  FIGURE_KINDS,
   linkCitations,
   normalizeReferences,
   stripRepeatedImages,
   stripUnsourcedFigures,
+  visualSignature,
   type DraftReference,
 } from "./blog-body";
 // Generated from lib/utils/ai-design-2026.ts — the same rules the admin
@@ -99,6 +102,72 @@ async function loadUsedImages(): Promise<string[]> {
     }
   }
   return urls;
+}
+
+/**
+ * Visual signatures of the posts already written.
+ *
+ * The variety floor only asks a post for four kinds of visual, which eight
+ * posts can all satisfy while being structurally identical — measured
+ * 2026-12-12, seven of eight were `img+tbl+flow+mock`. Reading the existing
+ * mixes lets a new post be told which combinations are already taken.
+ *
+ * Best-effort, like `loadUsedImages`: a failed read returns an empty list, and
+ * an empty list only costs variety, never a draft.
+ */
+async function loadExistingSignatures(): Promise<string[][]> {
+  const snap = await db
+    .collection("blog")
+    .select("content")
+    .limit(MAX_KNOWN_COVERS)
+    .get()
+    .catch((err) => {
+      console.warn("[seo-agent] could not read existing compositions:", err);
+      return null;
+    });
+
+  if (!snap) return [];
+  return snap.docs
+    .map((doc) => visualSignature(String((doc.data() as { content?: unknown }).content ?? "")))
+    .filter((signature) => signature.length > 0);
+}
+
+/**
+ * How a new body should differ from the blog's existing compositions.
+ *
+ * Returned as prompt text rather than a hard failure: a post must still be able
+ * to pick the mix its argument needs. The demand names the two kinds missing
+ * most often, which is the cheapest way to widen the range.
+ */
+function compositionGuidance(existing: string[][]): string {
+  if (existing.length === 0) return "";
+
+  const counts = new Map<string, number>();
+  for (const signature of existing) counts.set(signature.join("+"), (counts.get(signature.join("+")) ?? 0) + 1);
+
+  const overused = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+  const used = new Set(existing.flat());
+  const unused = FIGURE_KINDS.filter((kind) => !used.has(kind));
+
+  const lines = [
+    `COMPOSITION — the blog already contains these visual mixes: ${
+      [...counts.keys()].slice(0, 6).join(" | ") || "none yet"
+    }.`,
+  ];
+  if (overused && overused[1] > 1) {
+    lines.push(
+      `Do NOT reproduce "${overused[0]}" — ${overused[1]} existing posts already use it.`,
+    );
+  }
+  if (unused.length > 0) {
+    lines.push(
+      `Never used yet: ${unused.join(", ")}. Prefer one of these when the argument allows.`,
+    );
+  }
+  lines.push(
+    "Use at least four kinds, and produce a mix that is not already on that list.",
+  );
+  return lines.join("\n");
 }
 
 /**
@@ -364,7 +433,8 @@ async function composeBlogDraft(brief: BriefDoc, usedImages: string[]): Promise<
   }
 
   try {
-    return await tryGemini(apiKey, keyword, outline, usedImages);
+    const composition = compositionGuidance(await loadExistingSignatures());
+    return await tryGemini(apiKey, keyword, outline, usedImages, "new", "", composition);
   } catch (err) {
     console.warn("[seo-agent] Gemini draft failed for brief", brief.id, err);
     return null;
@@ -396,6 +466,7 @@ async function tryGemini(
   usedImages: string[],
   mode: "new" | "rewrite" = "new",
   demand = "",
+  composition = "",
 ): Promise<BlogDraft | null> {
   const mod = (await import("@google/generative-ai")) as unknown as {
     GoogleGenerativeAI: new (k: string) => {
@@ -461,6 +532,8 @@ Use this outline:
 ${outline.map((s, i) => `${i + 1}. ${s}`).join("\n")}
 
 ${BLOG_BODY_RULES_2026}
+
+${composition}
 
 ${buildImageInstructions(images)}
 
@@ -755,11 +828,27 @@ export async function rewriteBlogPost(slug: string): Promise<RewriteResult> {
     : 0;
   const oldGaps = articleGaps(oldBody, oldRefCount).length;
 
+  // Compositions of the OTHER posts, so this rewrite cannot reproduce one that
+  // already exists. Without this, seven of eight posts ended up `img+tbl+flow+mock`
+  // and every one of them passed the variety gate.
+  const otherSignatures = (await loadExistingSignatures()).filter(
+    (signature) => signature.join("+") !== visualSignature(oldBody).join("+"),
+  );
+  const composition = compositionGuidance(otherSignatures);
+
   for (let attempt = 1; attempt <= REWRITE_ATTEMPTS; attempt++) {
     // A malformed reply must not erase what the body still has to fix, so the
     // two demands are joined rather than one replacing the other.
     const demand = contractDemand;
-    const candidate = await tryGemini(apiKey, title, outline, usedImages, "rewrite", demand);
+    const candidate = await tryGemini(
+      apiKey,
+      title,
+      outline,
+      usedImages,
+      "rewrite",
+      demand,
+      composition,
+    );
 
     if (!candidate) {
       contractDemand = demand;
@@ -767,6 +856,14 @@ export async function rewriteBlogPost(slug: string): Promise<RewriteResult> {
     }
 
     const candidateGaps = articleGaps(candidate.content, candidate.references.length);
+    // A mix the blog already uses is a gap like any other: two posts can each be
+    // internally varied and still be structural twins.
+    const clashes = compositionClashes(visualSignature(candidate.content), otherSignatures);
+    if (clashes > 0) {
+      candidateGaps.push(
+        `this visual mix (${visualSignature(candidate.content).join("+")}) is already used by ${clashes} post(s); swap at least one kind for another`,
+      );
+    }
     // Keep the closest attempt: a later one can be worse.
     if (!draft || candidateGaps.length < gaps.length) {
       draft = candidate;
@@ -811,7 +908,11 @@ export async function rewriteBlogPost(slug: string): Promise<RewriteResult> {
       ? ((snap.data() as { revisions: unknown[] }).revisions as unknown[])
       : []),
     {
-      at: now,
+      // A string, not the Date. A Date is stored as a Firestore `Timestamp`,
+      // which cannot cross the server→client boundary in an RSC payload — two
+      // published pages returned HTTP 500 until the stored values were repaired
+      // by hand on 2026-12-12. Writing a Date here would re-break them.
+      at: now.toISOString(),
       action: "rewrite",
       reason: "article contract: word count, sections, visuals, sources",
       promptVersion: PROMPT_VERSION,

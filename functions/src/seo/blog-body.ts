@@ -236,6 +236,48 @@ export function articleGaps(html: string, referenceCount: number): string[] {
   return gaps;
 }
 
+/**
+ * The kinds of visual a body uses, in the order a reader meets them.
+ *
+ * Ordered, not sorted, and repeats kept: `img,tbl,flow,img,mock` and
+ * `img,tbl,img,flow,mock` are the same kinds but not the same article. A
+ * sorted set cannot tell them apart, which is how seven posts ended up with
+ * one signature — measured 2026-12-12, all eight passed the variety gate while
+ * seven were `img+tbl+flow+mock`.
+ */
+export const FIGURE_KINDS = ["img", "tbl", "stats", "bars", "flow", "mock"] as const;
+
+const FIGURE_PATTERNS: Array<[string, RegExp]> = [
+  ["img", /<img[\s>]/gi],
+  ["tbl", /<table[\s>]/gi],
+  ["stats", /class="mk-stats"/g],
+  ["bars", /class="mk-bars"/g],
+  ["flow", /class="mk-flow"/g],
+  ["mock", /class="mk-mockup"/g],
+];
+
+/** e.g. `img,tbl,flow,img,mock` — the post's visual architecture. */
+export function visualSignature(html: string): string[] {
+  const found: Array<{ kind: string; at: number }> = [];
+  for (const [kind, pattern] of FIGURE_PATTERNS) {
+    for (const match of html.matchAll(pattern)) found.push({ kind, at: match.index ?? 0 });
+  }
+  return found.sort((a, b) => a.at - b.at).map((entry) => entry.kind);
+}
+
+/**
+ * How many of `existing` share this exact mix.
+ *
+ * Measured 2026-12-12: seven of eight posts used `img+tbl+flow+mock`. Every one
+ * passed the variety gate, because the gate only asked for four kinds — it never
+ * asked whether the blog already looked like that. Two posts can each be varied
+ * and still be twins.
+ */
+export function compositionClashes(signature: string[], existing: string[][]): number {
+  const key = signature.join("+");
+  return existing.filter((other) => other.join("+") === key).length;
+}
+
 /** How many metric blocks a body would lose, for logging without mutating. */
 export function countUnsourcedBlocks(html: string): number {
   const before = (html.match(/<div class="mk-(?:stats|bars)">/g) ?? []).length;
