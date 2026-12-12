@@ -23,6 +23,7 @@ import {
 } from "./seo/backlinks";
 import { runSynthesizer } from "./seo/synthesizer";
 import { runSerpAnalysis } from "./seo/serp-analysis";
+import { runKeywordDiscovery } from "./seo/keyword-discovery";
 import type { AgentSkill, SkillContext, SkillResult, SeoAgentConfigDoc } from "./seo/types";
 
 const SKILL_LOCK_WINDOW_MS = 60 * 60 * 1000; // 1 hour
@@ -54,7 +55,7 @@ function newestByStartedAt<T extends { data: () => { startedAt?: unknown } }>(
   );
 }
 
-export type RunSource = "scheduled" | "manual";
+export type RunSource = "scheduled" | "manual" | "chat";
 
 export interface RunOptions {
   skill: AgentSkill;
@@ -238,6 +239,8 @@ async function dispatch(skill: AgentSkill, ctx: SkillContext): Promise<SkillResu
       return runBacklinksCompetitor(ctx);
     case "brand-mentions":
       return runBrandMentions(ctx);
+    case "keyword-discovery":
+      return runKeywordDiscovery(ctx);
     case "synthesizer":
       return runSynthesizer(ctx);
     case "serp-analysis":

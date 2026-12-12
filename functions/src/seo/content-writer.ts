@@ -6,9 +6,11 @@
  * in the /blog collection with status="draft" so admins can review and
  * publish.
  *
- * - When GEMINI_API_KEY is set we call Gemini to write the draft body.
- * - Otherwise we emit a templated outline-based draft so the agent still
- *   makes forward progress without a key.
+ * - GEMINI_API_KEY writes the body. Without it the brief is skipped and counted
+ *   as a failed attempt — a placeholder draft is worse than no draft, because it
+ *   looks finished.
+ * - UNSPLASH_ACCESS_KEY sources a unique cover and body images. Without it the
+ *   twelve-photo curated pool is used instead.
  *
  * Respects autonomy.content:
  *   - "off"    → never writes a blog draft (briefs only)
@@ -19,8 +21,18 @@
 
 import { db } from "../admin";
 import type { SeoAgentConfigDoc } from "./types";
-import { isApprovedThumbnail, pickFeaturedImage, thumbnailPromptList } from "./thumbnails";
+import { pickBodyImages, pickFeaturedImage } from "./thumbnails";
+import {
+  searchUnsplashPhotos,
+  trackUnsplashDownloads,
+  unsplashPhotoId,
+  type UnsplashPhoto,
+} from "./unsplash";
 import { isUsableTopic } from "./topic-quality";
+// Generated from lib/utils/ai-design-2026.ts — the same rules the admin
+// generator pushes. The writer used to restate them here in compressed prose,
+// which is how the two surfaces drifted apart.
+import { BLOG_BODY_RULES_2026, PROMPT_VERSION, promptFingerprint } from "./content-rules";
 
 interface BriefDoc {
   id: string;
@@ -40,6 +52,51 @@ export interface ContentWriterResult {
 }
 
 const MAX_BRIEFS_PER_RUN = 5;
+
+/** Body images offered to the writer — the top of the 4–6 range the rules ask for. */
+const BODY_IMAGE_SLOTS = 6;
+/** The bottom of that range: below this the curated pool is topped up. */
+const MIN_BODY_IMAGES = 4;
+
+/** How many published/draft covers to read when avoiding a repeated photo. */
+const MAX_KNOWN_COVERS = 300;
+
+/**
+ * Every image URL the blog collection already uses.
+ *
+ * Read once per run rather than per brief. The `.limit()` is a cost guard, not a
+ * recency window — there is no `orderBy`, so the 300 documents are arbitrary
+ * (document-id order) once the blog is larger than that. Below 300 posts the
+ * list is complete, which is the realistic case here.
+ *
+ * If the read fails the run continues with an empty list: a repeated cover is a
+ * cosmetic defect, a skipped draft is a lost week.
+ */
+async function loadUsedImages(): Promise<string[]> {
+  const snap = await db
+    .collection("blog")
+    .select("featuredImage", "images")
+    .limit(MAX_KNOWN_COVERS)
+    .get()
+    .catch((err) => {
+      console.warn("[seo-agent] could not read existing covers:", err);
+      return null;
+    });
+
+  if (!snap) return [];
+
+  const urls: string[] = [];
+  for (const doc of snap.docs) {
+    const data = doc.data() as { featuredImage?: unknown; images?: unknown };
+    if (typeof data.featuredImage === "string") urls.push(data.featuredImage);
+    if (Array.isArray(data.images)) {
+      for (const image of data.images) {
+        if (typeof image === "string") urls.push(image);
+      }
+    }
+  }
+  return urls;
+}
 
 /**
  * Stop retrying a brief that keeps failing.
@@ -119,6 +176,7 @@ export async function writeBlogDraftsFromBriefs(
 
   let draftsWritten = 0;
   let skipped = 0;
+  const usedImages = await loadUsedImages();
 
   /** Count a failed attempt and surface the brief once it stops being retryable. */
   async function recordAttempt(brief: BriefDoc) {
@@ -140,11 +198,14 @@ export async function writeBlogDraftsFromBriefs(
 
   for (const brief of candidates) {
     try {
-      const blog = await composeBlogDraft(brief);
+      const blog = await composeBlogDraft(brief, usedImages);
       if (!blog) {
         await recordAttempt(brief);
         continue;
       }
+      // This draft's own images are now used, so the next brief in this run
+      // cannot pick them again.
+      usedImages.push(blog.featuredImage, ...blog.images);
       const blogRef = db.collection("blog").doc(blog.slug);
       await blogRef.set(
         {
@@ -155,6 +216,11 @@ export async function writeBlogDraftsFromBriefs(
           author: "CreedaVA Team",
           source: "seo-agent",
           briefId: brief.id,
+          // Which prompt produced this body. Without it there is no way to tell
+          // a post written before the article contract from one written after,
+          // so a quality regression cannot be traced to a prompt change.
+          promptVersion: PROMPT_VERSION,
+          promptFingerprint: promptFingerprint(),
           createdAt: new Date(),
           updatedAt: new Date(),
         },
@@ -197,9 +263,110 @@ interface BlogDraft {
   lang: string;
   /** Unsplash CDN URL used as the post thumbnail + OG image. */
   featuredImage: string;
+  /** Photographer credit, required when the cover came from the Unsplash API. */
+  featuredImageCredit: { name: string; url: string } | null;
+  /** Body images that actually made it into `content`. */
+  images: string[];
 }
 
-async function composeBlogDraft(brief: BriefDoc): Promise<BlogDraft | null> {
+interface DraftImage {
+  url: string;
+  label: string;
+}
+
+interface DraftImages {
+  body: DraftImage[];
+  cover: { url: string; credit: { name: string; url: string } | null };
+  /** Unsplash photos offered, so only the ones actually used get tracked. */
+  photos: UnsplashPhoto[];
+  /** True when the curated pool could not fill the range. */
+  short: boolean;
+}
+
+/**
+ * Choose the images for one post.
+ *
+ * Unsplash first, because the curated pool is twelve photos and the article
+ * contract asks for 4–6 images per post: twelve photos cannot cover more than
+ * two posts without repeating. One search returns the cover plus every body
+ * slot, so the cover is guaranteed not to be one of the body images.
+ *
+ * Falls back to the curated pool when the key is missing or the search fails —
+ * a repeated cover is a cosmetic defect, a skipped draft is a lost week.
+ */
+async function resolveImages(keyword: string, usedImages: string[]): Promise<DraftImages> {
+  const apiKey = process.env.UNSPLASH_ACCESS_KEY;
+  if (apiKey) {
+    const usedPhotoIds = usedImages
+      .map((url) => unsplashPhotoId(url))
+      .filter((id): id is string => Boolean(id));
+
+    const photos = await searchUnsplashPhotos(keyword, {
+      apiKey,
+      usedPhotoIds,
+      count: BODY_IMAGE_SLOTS + 1,
+    });
+
+    if (photos.length > 1) {
+      const [cover, ...body] = photos;
+      return {
+        cover: { url: cover!.url, credit: cover!.credit },
+        body: topUpBodyImages(
+          body.map((photo) => ({ url: photo.url, label: photo.credit.name })),
+          usedImages,
+        ),
+        photos,
+        short: false,
+      };
+    }
+    console.warn(
+      "[seo-agent] unsplash returned no usable photos for",
+      keyword,
+      "— falling back to the curated pool.",
+    );
+  }
+
+  const seeded = pickFeaturedImage(keyword, usedImages);
+  const body = pickBodyImages(BODY_IMAGE_SLOTS, [...usedImages, seeded]);
+  return {
+    cover: { url: seeded, credit: null },
+    body,
+    photos: [],
+    short: body.length < MIN_BODY_IMAGES,
+  };
+}
+
+/** Fill the body up to the bottom of the 4–6 range from the curated pool. */
+function topUpBodyImages(body: DraftImage[], usedImages: string[]): DraftImage[] {
+  if (body.length >= MIN_BODY_IMAGES) return body;
+  const exclude = [...usedImages, ...body.map((image) => image.url)];
+  return [...body, ...pickBodyImages(MIN_BODY_IMAGES - body.length, exclude)];
+}
+
+/**
+ * The image section of the prompt.
+ *
+ * Handing the model one reserved cover plus a short list of body images it has
+ * never used is what stops the same photo appearing across posts and twice
+ * inside one post.
+ */
+function buildImageInstructions(images: DraftImages): string {
+  const list = images.body.map((image) => `- ${image.url}  (${image.label})`).join("\n");
+
+  return `IMAGES — the list below is the only source of pictures. Copy every URL
+verbatim; any URL from another host is discarded by the renderer.
+
+THE COVER — use this exact URL for the \"featuredImage\" field:
+${images.cover.url}
+
+BODY IMAGES — use ${images.body.length} of these, each AT MOST ONCE:
+${list}
+
+- Never repeat a URL, and never use the cover URL in the body. Two identical
+  photos in one article are a defect.`;
+}
+
+async function composeBlogDraft(brief: BriefDoc, usedImages: string[]): Promise<BlogDraft | null> {
   const keyword = (brief.keyword ?? "virtual assistants").trim();
   const outline =
     brief.recommendedOutline && brief.recommendedOutline.length
@@ -217,17 +384,36 @@ async function composeBlogDraft(brief: BriefDoc): Promise<BlogDraft | null> {
   }
 
   try {
-    return await tryGemini(apiKey, keyword, outline);
+    return await tryGemini(apiKey, keyword, outline, usedImages);
   } catch (err) {
     console.warn("[seo-agent] Gemini draft failed for brief", brief.id, err);
     return null;
   }
 }
 
+/**
+ * Track only the photos that ended up in the post.
+ *
+ * Unsplash's terms require a call per photo an app displays; tracking photos the
+ * model ignored would inflate their analytics, so match against the body first.
+ */
+async function trackUsedPhotos(
+  images: DraftImages,
+  content: string,
+  apiKey: string,
+): Promise<void> {
+  if (images.photos.length === 0) return;
+  const used = images.photos.filter(
+    (photo) => photo.url === images.cover.url || content.includes(photo.url),
+  );
+  await trackUnsplashDownloads(used, apiKey);
+}
+
 async function tryGemini(
   apiKey: string,
   keyword: string,
   outline: string[],
+  usedImages: string[],
 ): Promise<BlogDraft | null> {
   const mod = (await import("@google/generative-ai")) as unknown as {
     GoogleGenerativeAI: new (k: string) => {
@@ -240,6 +426,15 @@ async function tryGemini(
   };
   const genAI = new mod.GoogleGenerativeAI(apiKey);
   const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+  const images = await resolveImages(keyword, usedImages);
+  if (images.short) {
+    console.warn(
+      "[seo-agent] only",
+      images.body.length,
+      "body images available — the curated pool is running out.",
+      "Add photos to lib/constants/blog-images.ts.",
+    );
+  }
   const prompt = `You are an SEO writer for CreedaVA, a bilingual (English/Spanish) virtual assistant agency in Belize serving US small businesses.
 
 Write a blog post draft targeting the keyword: "${keyword}"
@@ -247,18 +442,18 @@ Write a blog post draft targeting the keyword: "${keyword}"
 Use this outline:
 ${outline.map((s, i) => `${i + 1}. ${s}`).join("\n")}
 
+${BLOG_BODY_RULES_2026}
+
+${buildImageInstructions(images)}
+
 Return ONLY valid JSON (no markdown fences) with these exact fields:
 {
-  "title": "<SEO title under 60 chars>",
+  "title": "<article title; the page renders it as the only H1, so the body must not repeat it>",
   "excerpt": "<1-2 sentence summary>",
-  "content": "<article body as semantic HTML, 1,200-1,600 words: <h2>, <h3>, <p>, <ul>/<ol>, <table>, <blockquote>, <details>/<summary>, and 3-5 <figure> blocks (<img> + <figcaption>) using URLs from the APPROVED THUMBNAILS list below. Include infographic blocks where the section turns on figures or a sequence: <div class=\\"mk-stats\\"><div class=\\"mk-stat\\"><strong>15</strong><span>minutes a day</span></div></div>, <div class=\\"mk-bars\\"><div class=\\"mk-bar\\"><span>Referral</span><strong>78%</strong></div></div>, <div class=\\"mk-flow\\"><div class=\\"mk-step\\"><strong>Define</strong><span>One sentence.</span></div></div>, <div class=\\"mk-mockup\\"><div class=\\"mk-mockup-title\\">Bookings</div><div class=\\"mk-stat\\"><strong>12</strong><span>confirmed</span></div></div> — those class names are the only ones that survive the renderer. Vary the composition from post to post while keeping this same mix of pictures and elements: use at least three different kinds of visual, never two of the same kind back to back, and change which visual opens a section. NEVER use <h1> — the page renders the title as the only H1. No <style>, no <script>, no inline styling, no SVG, no <div> outside the infographic blocks. No <html> or <body> wrapper. End with a CTA paragraph linking to /contact.>",
+  "content": "<the article body HTML described above>",
   "tags": ["3-5", "topical", "tags"],
-  "metaDescription": "<under 160 chars>",
-  "featuredImage": "<one URL copied verbatim from the APPROVED THUMBNAILS list that best matches the topic>"
-}
-
-APPROVED THUMBNAILS (choose exactly one, return the full URL):
-${thumbnailPromptList()}`;
+  "metaDescription": "<under 160 chars>"
+}`;
   const result = await model.generateContent(prompt);
   const raw = result.response.text();
   const cleaned = raw
@@ -267,18 +462,28 @@ ${thumbnailPromptList()}`;
     .trim();
   const parsed = JSON.parse(cleaned) as Partial<BlogDraft>;
   if (!parsed.title || !parsed.content) return null;
-  const chosenImage = isApprovedThumbnail(parsed.featuredImage)
-    ? String(parsed.featuredImage)
-    : "";
+  const content = String(parsed.content);
+
+  // The cover is reserved before generation rather than chosen by the model, so
+  // it cannot collide with a body image — the failure mode that produced the
+  // same photo twice in one post.
+  await trackUsedPhotos(images, content, apiKey);
+
   return {
     title: String(parsed.title).slice(0, 70),
     slug: slugify(parsed.title ?? keyword),
     excerpt: parsed.excerpt ?? "",
-    content: parsed.content,
+    content,
     tags: Array.isArray(parsed.tags) ? parsed.tags.slice(0, 5).map(String) : [keyword],
     metaDescription: (parsed.metaDescription ?? parsed.excerpt ?? "").slice(0, 160),
     lang: "en",
-    featuredImage: chosenImage || pickFeaturedImage(`${parsed.title} ${keyword}`),
+    featuredImage: images.cover.url,
+    featuredImageCredit: images.cover.credit,
+    // Only the images that actually reached the body, so the next brief's
+    // exclusion list reflects the blog's real contents.
+    images: images.body
+      .filter((image) => content.includes(image.url))
+      .map((image) => image.url),
   };
 }
 

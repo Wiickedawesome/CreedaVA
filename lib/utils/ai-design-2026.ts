@@ -254,6 +254,68 @@ several of them required claims the business cannot support. A calm, well-set
 argument converts better than decoration, and it is the only version the
 stylesheet can render correctly.`;
 
+/**
+ * Metadata limits shared by the audit and the metadata generator.
+ *
+ * These used to live only in `functions/src/seo/onpage.ts`, while the admin's
+ * `generatePageSEO()` prompt restated "under 60" and "under 160" as prose. Two
+ * surfaces, two definitions of a good title — the same class of bug as the
+ * duplicate audit. The audit measures against these; the generator is asked to
+ * produce within them.
+ *
+ * The ranges are for SUGGESTIONS. An existing title outside them is not
+ * automatically wrong: no minimum is enforced, and a long title is only low
+ * severity.
+ */
+export const SEO_META_LIMITS = {
+  titleMin: 30,
+  titleMax: 60,
+  descriptionMin: 70,
+  descriptionMax: 170,
+  /** Appended when a bare page label is too short to be usable as a title. */
+  brandSuffix: "Virtual Assistant Services",
+} as const;
+
+// ─── Version + fingerprint ──────────────────────────
+/**
+ * Bumped whenever any generated-content rule below changes.
+ *
+ * The constants are prompts, not code, so a diff review cannot tell whether a
+ * wording change mattered. This marks the change and the eval suite in
+ * `__tests__/lib/utils/prompt-contract.test.ts` decides whether the output
+ * still clears the content floors.
+ */
+export const PROMPT_VERSION = "2026.12.11";
+
+/** 32-bit FNV-1a. Deterministic across Node and the browser, no dependency. */
+function fnv1a(value: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < value.length; index++) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0");
+}
+
+/**
+ * Short identity for the rule text that actually reaches the model.
+ *
+ * Changing a rule without bumping `PROMPT_VERSION` still changes this, so a
+ * stored content item can be traced to the rules that produced it.
+ */
+export function promptFingerprint(
+  rules: { design: string; html: string; landing: string; blog: string } = {
+    design: DESIGN_SYSTEM_2026,
+    html: HTML_CONTENT_RULES_2026,
+    landing: LANDING_PAGE_RULES_2026,
+    blog: BLOG_BODY_RULES_2026,
+  },
+): string {
+  return fnv1a(
+    [PROMPT_VERSION, rules.design, rules.html, rules.landing, rules.blog].join("\u0000"),
+  );
+}
+
 // ─── Blog body ──────────────────────────────────────
 
 export const BLOG_BODY_RULES_2026 = `BLOG BODY RULES.
@@ -264,9 +326,11 @@ body of a real article, not a teaser: a post that can be summarised in four
 lines has nothing to index, nothing to cite and nothing to read.
 
 SHAPE
-- 1,200–1,600 words. This is a floor, not a ceiling to pad toward — reach it by
-  saying more, never by repeating the same point in a new wrapper.
-- 6–9 <h2> sections, each phrased as a claim or a question a reader would
+- 1,500–3,000 words, aiming for about 2,000. This is a floor, not a ceiling to
+  pad toward — reach it by saying more, never by repeating the same point in a
+  new wrapper. A piece that needs fewer than 2,000 words has been under-
+  researched, not under-written.
+- 8–14 <h2> sections, each phrased as a claim or a question a reader would
   actually search for. One <h2> every 150–250 words.
 - Use <h3> for the sub-points inside a section: the decision, the trade-off, the
   sequence.
@@ -286,17 +350,23 @@ WHAT MAKES IT WORTH READING
   from a cited source, never invented ones.
 
 VISUALS — PROSE ALONE IS AN UNFINISHED ARTICLE
-An article that is 1,500 words of paragraphs is a page nobody scrolls. Every
+An article that is 2,000 words of paragraphs is a page nobody scrolls. Every
 post is built from paragraphs, images, figures, tables and infographic blocks —
-paragraphs are the floor, not the default. Aim for one visual in every section.
+paragraphs are the floor, not the default. Every section carries at least one
+visual, and the kinds must vary.
 
-1. IMAGE — 3 to 5 per article, one every two or three sections.
+A 1,500–3,000 word article uses 4 to 6 images and at least FOUR different visual
+kinds. Repeated images, or five metric strips in a row, make a long post look
+machine-made — the renderer cannot fix that, only the composition can.
+
+1. IMAGE — 4 to 6 per article, one every two or three sections.
    <figure>
      <img src="APPROVED_URL" alt="what the picture shows">
      <figcaption>Why this picture is here, in one sentence.</figcaption>
    </figure>
-   - Only URLs from the approved thumbnail list you were given. Never invent a
-     photo id and never use another host.
+   - Only URLs from the approved image list you were given, and each one AT
+     MOST ONCE in the whole post. Never repeat a photo, never invent a photo id,
+     never use another host.
    - The alt text describes the picture; the caption earns it — "The booking
      funnel, read top to bottom" is a caption, "Dashboard image" is not.
    - Never place two figures back to back, and never open the body with one.
@@ -355,7 +425,7 @@ Readers see the listing page, and a run of posts built the same way is obvious
 even when each one is good on its own. The rules above say WHAT must be in the
 article; these say how to arrange it differently every time.
 
-- Use at least THREE different kinds of visual per post. Images, tables, bar
+- Use at least FOUR different kinds of visual per post. Images, tables, bar
   charts, metric strips, process flows and mockups are six tools; a post that
   reaches for only one of them is not varied, it is a template.
 - Change which visual opens a section. If section one opens with an image, do
@@ -369,7 +439,10 @@ article; these say how to arrange it differently every time.
   which reads just as flat as one that repeats a single kind.
 - Vary the opening. Some posts open with prose, some with a mockup, some with a
   single figure. Do not copy the arrangement of the last post you were shown.
-- Vary the section count between 6 and 9 and the word count inside the range.
+- Vary the section count between 8 and 14 and the word count inside the range.
+- Never use the same image twice in one post. Each approved URL appears at most
+  once, because a repeated photo is the clearest signal that nobody looked at
+  the finished page.
 - The one thing that does not move: every section still earns its visual, and
   every visual still replaces prose rather than restating it.
 

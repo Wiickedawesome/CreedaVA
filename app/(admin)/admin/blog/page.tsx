@@ -1,6 +1,7 @@
 "use client";
 
 import { buildTrainedPrompt } from "@/lib/utils/ai-system-prompt";
+import { PROMPT_VERSION, promptFingerprint } from "@/lib/utils/ai-design-2026";
 import { useState, useRef } from "react";
 import { useCollection } from "@/hooks/useCollection";
 import {
@@ -469,6 +470,9 @@ export default function BlogPage() {
                     // every new post repeat the same image.
                     featuredImage: "",
                     featuredImageCredit: null,
+                    // Provenance, same shape the SEO agent writes. Without it
+                    // there is no way to tell which prompt produced this body.
+                    prompt: { version: PROMPT_VERSION, fingerprint: promptFingerprint() },
                   };
                   setSelected(null);
                   setForm(generated);
@@ -492,39 +496,11 @@ Return ONLY valid JSON with these fields:
 - slug: URL-friendly slug
 - excerpt: 1-2 sentence summary used as the lede
 - content: the full article body as semantic HTML, following BLOG BODY RULES.
-  1,200-1,600 words, 6-9 <h2> sections, <h3> for sub-points, and a numbered
-  [1]-style link (<a href="#source-1">[1]</a>) on every factual claim.
+  Those rules are injected into this prompt and are the only source of truth for
+  word count, section count, image count, visual variety and citations — do not
+  substitute an older word count or a different mix from memory.
   NEVER use <h1> — the page renders the post title as the only H1.
-  Semantic structure: <p>, <h2>, <h3>, <ul>/<ol>/<li>, <table>, <blockquote>,
-  <details>/<summary>, <figure>/<figcaption>, <strong>, <em>, <a>. The article
-  renderer rebuilds this body from that whitelist and discards everything else:
-  no inline styles, no SVG, no <style> tag.
-  A body of paragraphs only is not acceptable — include 3-5 <figure> images
-  whose URLs come from the approved list below, one <table> for each
-  comparative or measurable section, and infographic blocks:
-    <div class="mk-stats">
-      <div class="mk-stat"><strong>15</strong><span>minutes a day to read it</span></div>
-    </div>
-    <div class="mk-bars">
-      <div class="mk-bar"><span>Referral</span><strong>78%</strong></div>
-      <div class="mk-bar"><span>Paid social</span><strong>42%</strong></div>
-    </div>
-    <div class="mk-flow">
-      <div class="mk-step"><strong>Define the questions</strong><span>One sentence.</span></div>
-    </div>
-    <div class="mk-mockup">
-      <div class="mk-mockup-title">Bookings · today</div>
-      <div class="mk-stat"><strong>12</strong><span>confirmed</span></div>
-    </div>
-  Those are the ONLY class names allowed; any other wrapper or class is
-  stripped. Each <strong> holds a figure, each <span> the words that say what
-  it measures. Bar lengths are computed from the real figures — never write a
-  number just to make a bar look right.
-  VARY THE COMPOSITION: use at least three different kinds of visual, never two
-  of the same kind back to back, and change which visual opens a section. Do
-  not reuse the arrangement of the previous post — check the existing posts and
-  arrange this one differently while keeping the same mix of pictures and
-  elements.
+  Never use the same image URL twice in one post, and never invent one.
 - references: array of the sources cited above, in citation order:
   [{ "label": "Title of the page or report", "url": "https://…", "source": "Publisher", "year": "2025" }]
   Only sources you were given or can name as a primary publisher. If a claim

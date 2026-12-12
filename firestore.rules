@@ -167,6 +167,12 @@ service cloud.firestore {
     // ─── SEO Agent (autonomous "living AI") ────────────
     // All written by Cloud Functions; admin can read + correct via dashboard.
     match /agent-runs/{docId}        { allow read, write: if isAdmin(); }
+    // Background run requests: the assistant's callable creates them and the
+    // onSeoRunRequested trigger owns every later write. The client only reads.
+    match /agent-run-requests/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
     // Findings: skills write them, the admin Fix/Ignore buttons update status.
     match /findings/{docId}          { allow read, write: if isAdmin(); }
     // Lessons: synthesizer measures each resolved finding against rank data.

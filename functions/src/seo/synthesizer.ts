@@ -24,6 +24,53 @@ import type { SkillContext, SkillResult } from "./types";
 
 const SEVEN_DAYS_MS = 7 * 86_400_000;
 
+/** Shape of a `keyword-gaps` document written by `keyword-discovery`. */
+export interface DiscoveryGapDoc {
+  id: string;
+  keyword?: string;
+  type?: string;
+  status?: string;
+  priority?: number;
+  volume?: number | null;
+  cluster?: string | null;
+  seed?: string;
+  modifier?: string;
+  winnability?: { score?: number; band?: string; reason?: string } | null;
+}
+
+/** How many discovered topics earn a draft slot per week. */
+const MAX_DISCOVERY_BRIEFS = 5;
+
+/**
+ * Which discovered gaps become content briefs this week.
+ *
+ * Discovery writes opportunities, not defects, so nothing else in the
+ * synthesizer picks them up. Four filters decide a slot, and each one is a real
+ * rule rather than a formality:
+ *
+ *   - `discovery` only, because the striking-distance pass above owns its own
+ *   - not already `started-ranking`, because that bet has paid off and the work
+ *     is now about the ranking page, not a new article
+ *   - a usable topic, so a route path or a job-seeker query cannot become a post
+ *   - `winnable` only: a contested term is worth knowing about, an unwinnable
+ *     one is not worth a draft slot
+ *
+ * Pure so the selection can be tested without Firestore.
+ */
+export function selectDiscoveryBriefs(
+  docs: DiscoveryGapDoc[],
+  limit = MAX_DISCOVERY_BRIEFS,
+): (DiscoveryGapDoc & { keyword: string })[] {
+  return docs
+    .filter((gap) => gap.type === "discovery")
+    .filter((gap) => gap.status !== "started-ranking")
+    .filter((gap) => isUsableTopic(gap.keyword))
+    .filter((gap) => gap.winnability?.band === "winnable")
+    .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
+    .slice(0, limit)
+    .map((gap) => ({ ...gap, keyword: gap.keyword! }));
+}
+
 export async function runSynthesizer(ctx: SkillContext): Promise<SkillResult> {
   const config = await getAgentConfig();
   const since = new Date(Date.now() - SEVEN_DAYS_MS);
@@ -186,6 +233,42 @@ export async function runSynthesizer(ctx: SkillContext): Promise<SkillResult> {
       );
     }
 
+  }
+
+  // ─ Discovered gaps → content briefs ─────────────
+  //
+  // Discovery exists because Search Console never returns a zero-impression
+  // query, so nothing above can see the long tail. Finding a winnable term is
+  // only half the job: without this block the gap sat in `keyword-gaps` and no
+  // brief was ever written for it, so no draft was ever composed.
+  if (gaps) {
+    const discovered = selectDiscoveryBriefs(
+      gaps.docs.map((d) => ({ id: d.id, ...d.data() }) as DiscoveryGapDoc),
+    );
+
+    for (const gap of discovered) {
+      const briefId = `brief_discovery_${slug(gap.keyword)}`;
+      await db.collection("content-briefs").doc(briefId).set(
+        {
+          keyword: gap.keyword,
+          type: "discovery",
+          status: "draft",
+          priority: gap.priority ?? 50,
+          volume: gap.volume ?? null,
+          cluster: gap.cluster ?? null,
+          seed: gap.seed ?? null,
+          modifier: gap.modifier ?? null,
+          // The rationale travels with the brief so a reviewer can see why this
+          // topic was chosen without re-reading the SERP.
+          winnability: gap.winnability ?? null,
+          recommendedOutline: defaultOutline(gap.keyword),
+          generatedAt: new Date().toISOString(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        { merge: true },
+      );
+    }
   }
 
   // ─ Backlink prospects → outreach drafts ─────────

@@ -44,6 +44,9 @@ const difficultyVariant: Record<string, "default" | "success" | "warning" | "err
   low: "success",
   medium: "warning",
   high: "error",
+  // An AI suggestion, not a measurement. Showing it as "low" was the reason
+  // two screens disagreed about the same keyword.
+  unverified: "default",
 };
 
 /** Instructions that keep suggestions anchored to observed demand. */
@@ -59,7 +62,11 @@ function buildKeywordPrompt(topic: string, dataContext: string): TrainedPrompt {
       `keyword list.
 
 ` +
-      `Return ONLY valid JSON: { "keywords": [{ "keyword": string, "searchIntent": "informational"|"commercial"|"transactional"|"navigational", "difficulty": "low"|"medium"|"high", "suggestedTitle": string }] }
+      `Return ONLY valid JSON: { "keywords": [{ "keyword": string, "searchIntent": "informational"|"commercial"|"transactional"|"navigational", "difficulty": "unverified", "suggestedTitle": string }] }
+
+` +
+      `Always set difficulty to "unverified": you are proposing an idea, not a measured estimate. ` +
+      `The SEO agent measures difficulty from Search Console position and SERP composition.
 
 No markdown fences.`,
     dataContext,
@@ -499,8 +506,16 @@ export default function KeywordsSection() {
 
         <DashboardSection title="By Difficulty">
           {(() => {
-            const diffs = ["low", "medium", "high"];
-            const colors = { low: "var(--chart-5)", medium: "var(--chart-6)", high: "var(--error)" };
+            // `unverified` is included so the bands add up to 100%: an AI
+            // suggestion has no measured difficulty, and hiding it made the
+            // chart read as if every keyword had been assessed.
+            const diffs = ["low", "medium", "high", "unverified"];
+            const colors = {
+              low: "var(--chart-5)",
+              medium: "var(--chart-6)",
+              high: "var(--error)",
+              unverified: "var(--gray-40)",
+            };
             return (
               <div className="space-y-3">
                 {diffs.map((diff) => {

@@ -25,6 +25,7 @@ import {
 import {
   loadPageAwareContext,
 } from "@/lib/utils/ai-page-context";
+import { SEO_META_LIMITS } from "@/lib/utils/ai-design-2026";
 
 // ─── Web Search Helpers ──────────────────────────────
 
@@ -311,37 +312,14 @@ export async function generateSEOBlogPost(
     `Write an SEO-optimized blog post about: "${topic}"
 ${targetKeyword ? `Target keyword: "${targetKeyword}"` : "Suggest the best target keyword based on our keyword gap analysis."}
 
-Follow BLOG BODY RULES. The article renderer rebuilds the body from a fixed
-whitelist, so anything outside it is deleted rather than styled:
-- 1,200-1,600 words, 6-9 <h2> sections, <h3> for sub-points.
-- 3-5 <figure> blocks (<img> + <figcaption>) using approved images.unsplash.com
-  URLs, one every two or three sections.
-- A <table> for every comparative or measurable section.
-- Infographic blocks for the sections that turn on figures or a sequence:
-    <div class="mk-stats">
-      <div class="mk-stat"><strong>15</strong><span>minutes a day to read it</span></div>
-    </div>
-    <div class="mk-bars">
-      <div class="mk-bar"><span>Referral</span><strong>78%</strong></div>
-      <div class="mk-bar"><span>Paid social</span><strong>42%</strong></div>
-    </div>
-    <div class="mk-flow">
-      <div class="mk-step"><strong>Define the questions</strong><span>One sentence.</span></div>
-    </div>
-    <div class="mk-mockup">
-      <div class="mk-mockup-title">Bookings · today</div>
-      <div class="mk-stat"><strong>12</strong><span>confirmed</span></div>
-    </div>
-  Those class names are the only ones that survive the renderer; every other
-  wrapper, class, inline style and SVG is deleted.
-Vary the composition from post to post while keeping this same mix of pictures
-and elements: use at least three different kinds of visual, never two of the
-same kind back to back, and change which visual opens a section. Lead with the
-two or three the argument needs rather than spending every kind equally.
+Follow BLOG BODY RULES — they are injected into this prompt and are the only
+source of truth for word count, section count, image count, visual variety and
+citation style. Do not restate or override them from memory.
+
+The article renderer rebuilds the body from a fixed whitelist, so anything
+outside it is deleted rather than styled. Beyond the rules, this post also needs:
 - One <blockquote> for the sentence worth remembering.
 - An FAQ section of 3-5 <details>/<summary> pairs.
-- A numbered <a href="#source-1">[1]</a> marker on every factual claim, and the
-  matching \`references\` entries in citation order.
 - No <style> blocks, no <script>, no inline styling, no SVG, no h1 in the body.
 
 Return JSON:
@@ -529,6 +507,11 @@ export async function generatePageSEO(
   ogDescription: string;
   keywords: string[];
 }> {
+  // Same numbers the on-page audit measures against. They used to be restated
+  // here as prose, so the generator could happily produce a 72-character title
+  // that the very next audit flagged.
+  const { titleMax, descriptionMax } = SEO_META_LIMITS;
+
   const result = await analyzeAndRespondJSON<{
     title: string;
     description: string;
@@ -546,8 +529,8 @@ Apply our SEO algorithms to create the best possible metadata for Google ranking
 
 Return JSON:
 {
-  "title": "SEO title (under 60 chars, keyword-rich)",
-  "description": "Meta description (under 160 chars, includes CTA)",
+  "title": "SEO title (${titleMax} characters or fewer, keyword-rich)",
+  "description": "Meta description (${descriptionMax} characters or fewer, includes CTA)",
   "ogTitle": "Open Graph title",
   "ogDescription": "Open Graph description",
   "keywords": ["5-10 target keywords for this page"]

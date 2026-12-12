@@ -7,11 +7,12 @@
 
 import { describe, expect, test } from "vitest";
 import { auditOne, desiredTitle, parsedNothing } from "../src/seo/onpage";
+import { SEO_META_LIMITS } from "../src/seo/content-rules";
 
 const URL_UNDER_TEST = "https://creedava.com/services";
 
-/** Mirrors `TITLE_RANGE.min` in onpage.ts — a suggestion must clear it. */
-const TITLE_MIN = 30;
+/** A suggestion must clear the same floor the audit measures against. */
+const TITLE_MIN = SEO_META_LIMITS.titleMin;
 
 function pageHtml(bodyHtml: string, headHtml = ""): string {
   return `<!doctype html><html><head>

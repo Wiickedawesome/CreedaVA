@@ -134,18 +134,42 @@ export function isApprovedThumbnail(url: unknown): boolean {
   return typeof url === "string" && APPROVED_URLS.has(url);
 }
 
-/** Deterministically pick the best-matching thumbnail for the given text. */
-export function pickFeaturedImage(text: string): string {
+/**
+ * The photo ids already used by \\\`urls\\\`.
+ *
+ * Matching on the id rather than the full URL means a 1200×675 cover and an
+ * 800×450 body image of the same photo count as the same photo.
+ */
+function usedPhotoIds(urls: Iterable<string>): Set<string> {
+  const ids = new Set<string>();
+  for (const url of urls) {
+    const photo = THUMBNAIL_PHOTOS.find((candidate) => url.includes(candidate.id));
+    if (photo) ids.add(photo.id);
+  }
+  return ids;
+}
+
+/** Deterministically pick the best-matching unused thumbnail for the given text. */
+export function pickFeaturedImage(text: string, exclude: Iterable<string> = []): string {
   const haystack = text.toLowerCase();
+  const used = usedPhotoIds(exclude);
 
-  let best = DEFAULT_PHOTO;
-  let bestScore = 0;
-
-  for (const photo of THUMBNAIL_PHOTOS) {
-    const score = photo.keywords.reduce(
+  const scoreOf = (photo: ThumbnailPhoto): number =>
+    photo.keywords.reduce(
       (total, keyword) => (haystack.includes(keyword) ? total + 1 : total),
       0,
     );
+
+  // Prefer a photo no other post has used; when the pool is exhausted the
+  // score wins again, because no cover is worse than a repeated one.
+  const unused = THUMBNAIL_PHOTOS.filter((photo) => !used.has(photo.id));
+  const candidates = unused.length > 0 ? unused : THUMBNAIL_PHOTOS;
+
+  let best = candidates[0] ?? DEFAULT_PHOTO;
+  let bestScore = -1;
+
+  for (const photo of candidates) {
+    const score = scoreOf(photo);
     if (score > bestScore) {
       best = photo;
       bestScore = score;
@@ -153,6 +177,23 @@ export function pickFeaturedImage(text: string): string {
   }
 
   return thumbnailUrl(best.id);
+}
+
+/**
+ * Distinct body images for one article, excluding anything already used.
+ *
+ * Returns fewer than \\\`count\\\` when the pool runs out, so the caller can pass
+ * the real length to the prompt instead of promising images that do not exist.
+ */
+export function pickBodyImages(
+  count: number,
+  exclude: Iterable<string> = [],
+): { url: string; label: string }[] {
+  const used = usedPhotoIds(exclude);
+
+  return THUMBNAIL_PHOTOS.filter((photo) => !used.has(photo.id))
+    .slice(0, Math.max(0, count))
+    .map((photo) => ({ url: thumbnailUrl(photo.id), label: photo.label }));
 }
 
 /** Human-readable allow-list injected into the writer prompt. */

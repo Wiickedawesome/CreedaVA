@@ -141,5 +141,33 @@ export function subscribe<T extends DocumentData>(
   }
 }
 
+// Real-time listener for a single document
+export function subscribeDoc<T extends DocumentData>(
+  collectionName: string,
+  docId: string,
+  callback: (data: (T & { id: string }) | null) => void,
+) {
+  try {
+    return onSnapshot(
+      getDocRef(collectionName, docId),
+      (snapshot) => {
+        callback(
+          snapshot.exists()
+            ? { id: snapshot.id, ...(snapshot.data() as T) }
+            : null,
+        );
+      },
+      (error) => {
+        console.warn(`[Firestore] ${collectionName}/${docId} listener error:`, error.message);
+        callback(null);
+      },
+    );
+  } catch (error) {
+    console.warn(`[Firestore] Failed to create ${collectionName}/${docId} listener:`, error);
+    callback(null);
+    return () => {};
+  }
+}
+
 // Re-export query helpers for convenience
 export { where, orderBy, limit, serverTimestamp, type WhereFilterOp };

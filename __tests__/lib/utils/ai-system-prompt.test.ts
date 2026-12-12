@@ -66,7 +66,8 @@ describe("AI System Prompt", () => {
     });
 
     it("BLOG_BODY_RULES_2026 asks for a long, sourced article", () => {
-      expect(BLOG_BODY_RULES_2026).toContain("1,200–1,600 words");
+      expect(BLOG_BODY_RULES_2026).toContain("1,500–3,000 words");
+      expect(BLOG_BODY_RULES_2026).toContain("about 2,000");
       expect(BLOG_BODY_RULES_2026).toContain("references");
       expect(BLOG_BODY_RULES_2026).toContain("#source-1");
       // The ban that matters: no invented citation to prop up an invented number.
@@ -75,8 +76,9 @@ describe("AI System Prompt", () => {
 
     it("BLOG_BODY_RULES_2026 requires a varied visual composition", () => {
       expect(BLOG_BODY_RULES_2026).toContain("VARY THE COMPOSITION");
-      expect(BLOG_BODY_RULES_2026).toContain("at least THREE different kinds of visual");
+      expect(BLOG_BODY_RULES_2026).toContain("at least FOUR different kinds of visual");
       expect(BLOG_BODY_RULES_2026).toContain("Never put two of the same kind back to back");
+      expect(BLOG_BODY_RULES_2026).toContain("4 to 6 per article");
     });
 
     it("LANDING_PAGE_RULES_2026 forbids rebuilding the process cards", () => {

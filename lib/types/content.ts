@@ -54,6 +54,15 @@ export interface BlogPost extends FirestoreDoc {
    * in the reading order of this array. Empty is better than invented.
    */
   references?: BlogReference[];
+  /**
+   * Which prompt wrote this body, when it was AI-written.
+   *
+   * `version` is the human-readable release (`2026.12.11`); `fingerprint` is a
+   * hash of the actual rule text, so two edits on the same day are still
+   * distinguishable. Posts without this field predate the article contract and
+   * should be judged against the older, shorter standard.
+   */
+  prompt?: { version: string; fingerprint: string };
 }
 
 export type BlogPostFormData = Omit<BlogPost, keyof FirestoreDoc>;
@@ -62,7 +71,12 @@ export type BlogPostFormData = Omit<BlogPost, keyof FirestoreDoc>;
 export interface SEOKeyword extends FirestoreDoc {
   keyword: string;
   searchIntent: "informational" | "commercial" | "transactional" | "navigational";
-  difficulty: "low" | "medium" | "high";
+  /**
+   * `unverified` means nobody measured it: an AI suggestion is an idea, not a
+   * difficulty estimate. Only Search Console position (agent skills) or a real
+   * difficulty source may set low/medium/high.
+   */
+  difficulty: "low" | "medium" | "high" | "unverified";
   suggestedTitle: string;
   tracked: boolean;
   notes?: string;

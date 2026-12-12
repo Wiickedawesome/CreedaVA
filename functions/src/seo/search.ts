@@ -9,7 +9,7 @@
  */
 
 import { getIntegrationConfig } from "../admin";
-import { braveSearch } from "../brave-search";
+import { braveSearch, braveSearchDetailed, type BraveFeatures } from "../brave-search";
 import type { SkillContext } from "./types";
 
 export interface SearchHit {
@@ -17,6 +17,11 @@ export interface SearchHit {
   link: string;
   snippet: string;
   displayLink?: string;
+}
+
+export interface DetailedSearchResult {
+  hits: SearchHit[];
+  features: BraveFeatures;
 }
 
 let cachedKey: { apiKey?: string } | null = null;
@@ -53,5 +58,37 @@ export async function searchWithQuota(
   } catch (err) {
     console.warn("[seo-agent] Brave Search failed:", err);
     return [];
+  }
+}
+
+/**
+ * Same quota contract as `searchWithQuota`, but keeps the SERP blocks.
+ * Returns null when the cap is hit so the caller can write its cursor.
+ */
+export async function searchDetailedWithQuota(
+  ctx: SkillContext,
+  query: string,
+  numResults = 10,
+): Promise<DetailedSearchResult | null> {
+  if (!ctx.consumeQuery()) {
+    return null;
+  }
+  const { apiKey } = await getCreds();
+  if (!apiKey) {
+    console.warn("[seo-agent] Brave Search not configured — skipping query:", query);
+    return {
+      hits: [],
+      features: { faq: 0, infobox: 0, videos: 0, discussions: 0, news: 0 },
+    };
+  }
+
+  try {
+    return await braveSearchDetailed(apiKey, query, numResults);
+  } catch (err) {
+    console.warn("[seo-agent] Brave Search failed:", err);
+    return {
+      hits: [],
+      features: { faq: 0, infobox: 0, videos: 0, discussions: 0, news: 0 },
+    };
   }
 }

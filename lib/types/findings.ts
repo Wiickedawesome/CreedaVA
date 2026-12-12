@@ -25,6 +25,7 @@ export type FindingSkill =
   | "backlinks-resources"
   | "backlinks-competitor"
   | "backlinks-unlinked"
+  | "keyword-discovery"
   | "rank-drop";
 
 export interface FindingSuggestion {
@@ -63,6 +64,7 @@ export const SKILL_LABELS: Record<string, string> = {
   "backlinks-resources": "Backlink prospects",
   "backlinks-competitor": "Competitor mentions",
   "backlinks-unlinked": "Unlinked mentions",
+  "keyword-discovery": "Keyword discovery",
   "rank-drop": "Rank drop",
 };
 

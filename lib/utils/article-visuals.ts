@@ -12,17 +12,28 @@
  * `<div class="mk-bars">` does.
  */
 
-/** Minimum shape a published article is expected to have. */
-const MIN_WORDS = 800;
-const MIN_SECTIONS = 4;
-const MIN_FIGURES = 2;
+/**
+ * Minimum shape a published article is expected to have.
+ *
+ * Raised 2026-12-11 with the article contract: 1,500–3,000 words, about 2,000
+ * in practice, 8–14 sections, 4–6 images and at least four visual kinds. The
+ * floor is deliberately the BOTTOM of that band, not its average — a warning
+ * is advice, and a post at 1,600 words is a legitimate short article.
+ */
+const MIN_WORDS = 1500;
+/** Above this the body is padded, not longer. */
+const MAX_WORDS = 3000;
+const MIN_SECTIONS = 6;
+const MIN_FIGURES = 3;
 /** Distinct visual kinds a body should use, so posts do not all look alike. */
-const MIN_VARIETY = 3;
+const MIN_VARIETY = 4;
 
 export interface ArticleVisuals {
   words: number;
   sections: number;
   figures: number;
+  /** Images that reuse a URL already used earlier in the same body. */
+  repeatedImages: number;
   tables: number;
   metricStrips: number;
   barCharts: number;
@@ -32,6 +43,19 @@ export interface ArticleVisuals {
 
 function count(html: string, pattern: RegExp): number {
   return (html.match(pattern) ?? []).length;
+}
+
+/** How many `<img>` tags reuse a URL that already appeared earlier in the body. */
+function countRepeatedImages(html: string): number {
+  const seen = new Set<string>();
+  let repeats = 0;
+
+  for (const [, url] of html.matchAll(/<img[^>]*\ssrc="([^"]+)"/gi)) {
+    if (seen.has(url)) repeats += 1;
+    else seen.add(url);
+  }
+
+  return repeats;
 }
 
 /** Count the visual elements in a body. Cheap string scan — no DOM needed. */
@@ -46,6 +70,7 @@ export function measureArticleVisuals(html: string): ArticleVisuals {
     // An image, not a `<figure>`: the wrapper and its `<img>` are one visual,
     // and counting both would let a single picture satisfy the minimum.
     figures: count(html, /<img[\s>]/gi),
+    repeatedImages: countRepeatedImages(html),
     tables: count(html, /<table[\s>]/gi),
     metricStrips: count(html, /class="mk-stats"/g),
     barCharts: count(html, /class="mk-bars"/g),
@@ -84,8 +109,12 @@ export function visualGaps(visuals: ArticleVisuals): string[] {
   const figures = visuals.metricStrips + visuals.barCharts;
 
   if (visuals.words < MIN_WORDS) gaps.push(`under ${MIN_WORDS} words`);
+  if (visuals.words > MAX_WORDS) gaps.push(`over ${MAX_WORDS} words — trim, do not pad`);
   if (visuals.sections < MIN_SECTIONS) gaps.push(`fewer than ${MIN_SECTIONS} sections`);
   if (visuals.figures < MIN_FIGURES) gaps.push(`fewer than ${MIN_FIGURES} images`);
+  if (visuals.repeatedImages > 0) {
+    gaps.push(`repeats an image ${visuals.repeatedImages}× — every picture must be different`);
+  }
   if (charts === 0) gaps.push("no table, bar chart or mockup");
   if (figures === 0) gaps.push("no metric strip or bar chart");
 

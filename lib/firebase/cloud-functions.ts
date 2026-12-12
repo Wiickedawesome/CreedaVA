@@ -590,6 +590,7 @@ export type SeoAgentSkill =
   | "backlinks-resources"
   | "backlinks-competitor"
   | "brand-mentions"
+  | "keyword-discovery"
   | "synthesizer";
 
 interface SeoAgentRunResult {
@@ -614,5 +615,29 @@ export async function cloudSeoAgentRun(
     "seoAgentRun",
   );
   const result = await fn({ skill, force: options?.force });
+  return result.data;
+}
+
+export interface SeoRunRequestResult {
+  requestId: string;
+  skill: SeoAgentSkill;
+  label: string;
+}
+
+/**
+ * Start an SEO skill in the background.
+ *
+ * Returns as soon as the request is queued. The `onSeoRunRequested` trigger
+ * runs it through the same orchestrator as the schedule and posts the result
+ * into the active conversation.
+ */
+export async function cloudRequestSeoRun(
+  skill: SeoAgentSkill,
+): Promise<SeoRunRequestResult> {
+  const fn = httpsCallable<{ skill: SeoAgentSkill }, SeoRunRequestResult>(
+    functions,
+    "seoAgentRequestRun",
+  );
+  const result = await fn({ skill });
   return result.data;
 }

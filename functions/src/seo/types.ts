@@ -12,7 +12,25 @@ export type AgentSkill =
   | "backlinks-resources"
   | "backlinks-competitor"
   | "brand-mentions"
+  | "keyword-discovery"
   | "synthesizer";
+
+/** Runtime list, kept beside the union so the two cannot drift. */
+export const VALID_SKILLS: AgentSkill[] = [
+  "onpage-audit",
+  "rank-history",
+  "keyword-gaps",
+  "citation-audit",
+  "serp-analysis",
+  "backlinks-resources",
+  "backlinks-competitor",
+  "brand-mentions",
+  "keyword-discovery",
+  "synthesizer",
+];
+
+/** Only Creeda staff may start or read an agent run. */
+export const ALLOWED_ADMIN_DOMAIN = /^[^\s@]+@creedava\.com$/i;
 
 export interface SeoAgentConfigDoc {
   enabled: boolean;

@@ -18,6 +18,25 @@ export interface BraveHit {
   displayLink?: string;
 }
 
+/**
+ * Result blocks Brave returns beside `web.results`.
+ *
+ * Brave does not expose whether an AI Overview was shown, so no field here
+ * claims to. These count what the response actually carries.
+ */
+export interface BraveFeatures {
+  faq: number;
+  infobox: number;
+  videos: number;
+  discussions: number;
+  news: number;
+}
+
+export interface BraveSearchResult {
+  hits: BraveHit[];
+  features: BraveFeatures;
+}
+
 interface BraveResponse {
   web?: {
     results?: Array<{
@@ -27,6 +46,11 @@ interface BraveResponse {
       meta_url?: { hostname?: string };
     }>;
   };
+  faq?: { results?: unknown[] };
+  infobox?: { results?: unknown[] };
+  videos?: { results?: unknown[] };
+  discussions?: { results?: unknown[] };
+  news?: { results?: unknown[] };
 }
 
 let lastStart = 0;
@@ -46,14 +70,17 @@ function reserveSlot(): Promise<void> {
 }
 
 /**
- * Run a single Brave web search. Throws on non-2xx so callers can decide
- * whether to swallow or surface the error.
+ * Run a single Brave web search and keep the result blocks beside the web hits.
+ *
+ * The plain `braveSearch` below discards them for call sites that only need
+ * links; discovery reads them because "a FAQ block already answers this query"
+ * is a different decision from "nobody answers this query".
  */
-export async function braveSearch(
+export async function braveSearchDetailed(
   apiKey: string,
   query: string,
   count = 10,
-): Promise<BraveHit[]> {
+): Promise<BraveSearchResult> {
   await reserveSlot();
 
   const url = new URL(BRAVE_ENDPOINT);
@@ -72,10 +99,32 @@ export async function braveSearch(
     throw new Error(`Brave Search ${response.status}: ${body.slice(0, 200)}`);
   }
   const data = (await response.json()) as BraveResponse;
-  return (data.web?.results ?? []).map((item) => ({
-    title: item.title ?? "",
-    link: item.url ?? "",
-    snippet: item.description ?? "",
-    displayLink: item.meta_url?.hostname,
-  }));
+  return {
+    hits: (data.web?.results ?? []).map((item) => ({
+      title: item.title ?? "",
+      link: item.url ?? "",
+      snippet: item.description ?? "",
+      displayLink: item.meta_url?.hostname,
+    })),
+    features: {
+      faq: data.faq?.results?.length ?? 0,
+      infobox: data.infobox?.results?.length ?? 0,
+      videos: data.videos?.results?.length ?? 0,
+      discussions: data.discussions?.results?.length ?? 0,
+      news: data.news?.results?.length ?? 0,
+    },
+  };
+}
+
+/**
+ * Run a single Brave web search. Throws on non-2xx so callers can decide
+ * whether to swallow or surface the error.
+ */
+export async function braveSearch(
+  apiKey: string,
+  query: string,
+  count = 10,
+): Promise<BraveHit[]> {
+  const { hits } = await braveSearchDetailed(apiKey, query, count);
+  return hits;
 }

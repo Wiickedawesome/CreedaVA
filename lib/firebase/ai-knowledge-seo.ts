@@ -327,12 +327,56 @@ function buildSeoInsightSources(
 
   for (const gap of gaps
     .slice()
-    .sort((a, b) => numberField(b, "priority") - numberField(a, "priority"))) {
+    .sort((a, b) => numberField(b, "priority") - numberField(a, "priority"))
+    .slice(0, MAX_KEYWORD_GAPS)) {
     const keyword = textField(gap, "keyword");
     if (!keyword) continue;
+    const type = textField(gap, "type");
+    const priority = numberField(gap, "priority");
+    const cluster = textField(gap, "cluster");
+    const volume = gap.volume;
+    const volumeNote =
+      typeof volume === "number" ? ` Roughly ${volume} searches a month.` : "";
+    const clusterNote = cluster ? ` Shares a SERP with other terms in cluster ${cluster}.` : "";
+
+    // Discovery gaps come from the SERP, not from Search Console: the site ranks
+    // for nothing here yet, which is exactly why they are worth answering.
+    if (type === "discovery") {
+      const winnability = (gap.winnability ?? {}) as Record<string, unknown>;
+      const band = textField(winnability, "band") || "unjudged";
+      const reason = textField(winnability, "reason");
+
+      sources.push({
+        id: `seo-discovered:${gap.id}`,
+        title: `SEO discovered keyword — "${keyword}" (${band})`,
+        url: ADMIN_ROUTE_ALIASES.seoOpportunities,
+        kind: "seo",
+        text: `"${keyword}" was found by zero-impression discovery, not by Search Console, so the site does not rank for it yet. The SERP looks ${band}${
+          reason ? `: ${reason}` : ""
+        }.${volumeNote}${clusterNote} Priority ${priority || 50}.`,
+        keywords: [
+          "seo",
+          "keyword",
+          "discovery",
+          "discovered",
+          "opportunity",
+          "opportunities",
+          "long",
+          "tail",
+          "zero",
+          "impressions",
+          "winnable",
+          "competition",
+          "cluster",
+          "volume",
+          keyword,
+        ],
+      });
+      continue;
+    }
+
     const position = numberField(gap, "currentPosition");
     const impressions = numberField(gap, "impressions");
-    const priority = numberField(gap, "priority");
     const rankingPage = textField(gap, "rankingPage");
 
     sources.push({
@@ -391,9 +435,11 @@ export async function loadSeoInsightSources(): Promise<KnowledgeSource[]> {
     ).catch(() => []),
     fetchAll<Record<string, unknown>>(
       "keyword-gaps",
-      where("type", "==", "striking-distance"),
+      // Both measured kinds, newest-priority first. Filtering by type in memory
+      // avoids a (type, priority) composite index, same pattern as the rest of
+      // this file.
       orderBy("priority", "desc"),
-      limit(MAX_KEYWORD_GAPS),
+      limit(MAX_KEYWORD_GAPS * 3),
     ).catch(() => []),
     fetchAll<Record<string, unknown>>(
       "seo-lessons",

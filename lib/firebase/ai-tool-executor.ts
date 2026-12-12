@@ -455,10 +455,17 @@ registerHandler("update_lead_status", async (args) => {
 
 // ─── SEO Handlers ────────────────────────────────────
 
-registerHandler("run_seo_audit", async (args) => {
-  const { analyzeSEO } = await import("./ai");
-  const result = await analyzeSEO((args.url as string) ?? "https://creedava.com");
-  return { success: true, audit: result };
+registerHandler("run_seo_audit", async () => {
+  const { cloudRequestSeoRun } = await import("./cloud-functions");
+  const request = await cloudRequestSeoRun("onpage-audit");
+  return {
+    success: true,
+    background: true,
+    requestId: request.requestId,
+    skill: request.skill,
+    message:
+      "The full on-page audit is running in the background. The result will be posted into this conversation when it finishes.",
+  };
 });
 
 registerHandler("generate_page_seo", async (args) => {
@@ -506,6 +513,9 @@ function severityWeight(value: unknown): number {
   return 1;
 }
 
+/** Keyword-gap documents that are opportunities rather than defects. */
+const OPPORTUNITY_TYPES = new Set<unknown>(["striking-distance", "discovery"]);
+
 registerHandler("get_seo_findings", async (args) => {
   const { fetchAll } = await import("./firestore");
   const { where, limit: limitFn } = await import("firebase/firestore");
@@ -547,23 +557,39 @@ registerHandler("get_seo_findings", async (args) => {
 
 registerHandler("get_keyword_opportunities", async (args) => {
   const { fetchAll } = await import("./firestore");
-  const { where, orderBy, limit: limitFn } = await import("firebase/firestore");
+  const { orderBy, limit: limitFn } = await import("firebase/firestore");
 
   const max = Math.min(Math.max((args.limit as number) ?? 15, 1), 50);
+  const wantedType = (args.type as string) ?? "all";
+
+  // One ordered read, filtered in memory: two equality filters plus an orderBy
+  // would need a composite index that is not deployed.
   const gaps = await fetchAll(
     "keyword-gaps",
-    where("type", "==", "striking-distance"),
     orderBy("priority", "desc"),
-    limitFn(max),
+    limitFn(60),
   );
 
-  const opportunities = gaps.map((gap) => ({
+  const opportunities = gaps
+    .filter((gap) =>
+      wantedType === "all" ? OPPORTUNITY_TYPES.has(gap.type) : gap.type === wantedType,
+    )
+    .slice(0, max)
+    .map((gap) => ({
       keyword: gap.keyword,
+      type: gap.type ?? null,
       currentPosition: gap.currentPosition ?? null,
       impressions: gap.impressions ?? 0,
       clicks: gap.clicks ?? 0,
       ctr: gap.ctr ?? null,
       rankingPage: gap.rankingPage ?? null,
+      // Discovery-only signals. Null on a striking-distance doc, which is
+      // correct: Search Console already measured that one.
+      winnability: gap.winnability ?? null,
+      volume: gap.volume ?? null,
+      volumeSource: gap.volumeSource ?? null,
+      cluster: gap.cluster ?? null,
+      serpFeatures: gap.serpFeatures ?? null,
       priority: gap.priority ?? 50,
     }));
 

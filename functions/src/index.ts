@@ -38,7 +38,9 @@ export { fetchInbox, fetchEmailMessage, listMailboxFolders, syncInboxToFirestore
 // Scheduled tasks
 export { dailyDigest, weeklyReport, monthlyReport } from "./scheduled-reports";
 export { dailyGoogleSync } from "./scheduled-sync";
-export { weeklyAISEOReview } from "./scheduled-seo";
+// `weeklyAISEOReview` was deleted 2026-12-11: it was a third SEO surface that
+// repeated rank-history + keyword-gaps and wrote an `ai-insights` shape nothing
+// read. Those signals live in `findings` and `keyword-gaps` now.
 export { cleanupAnalytics, cleanupSeoCollections } from "./scheduled-cleanup";
 
 // SEO Agent (daily skill rotation + manual trigger)
@@ -46,6 +48,7 @@ export {
   seoAgentMon,
   seoAgentMonRanks,
   seoAgentTue,
+  seoAgentTueDiscover,
   seoAgentWed,
   seoAgentWedSerp,
   seoAgentThu,
@@ -54,6 +57,9 @@ export {
   seoAgentSun,
   seoAgentRun,
 } from "./seo-schedules";
+
+// SEO Agent — background runs requested from the assistant
+export { seoAgentRequestRun, onSeoRunRequested } from "./seo-run-requests";
 
 // SEO Agent — outreach send-on-approval Firestore trigger
 export { onOutreachEmailApproved } from "./seo/outreach-trigger";

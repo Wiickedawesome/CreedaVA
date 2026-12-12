@@ -58,6 +58,7 @@ export type AgentSkill =
   | "backlinks-resources"
   | "backlinks-competitor"
   | "brand-mentions"
+  | "keyword-discovery"
   | "synthesizer";
 
 export type AgentRunStatus = "running" | "ok" | "partial" | "skipped" | "error";
@@ -67,7 +68,7 @@ export interface AgentRun extends FirestoreDoc {
   status: AgentRunStatus;
   startedAt: string;            // ISO
   completedAt?: string;
-  source: "cron" | "manual";
+  source: "scheduled" | "manual" | "chat";
   triggeredBy?: string;         // user email if manual
   /** Custom Search queries used during this run. */
   queriesUsed: number;

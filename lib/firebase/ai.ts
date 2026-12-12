@@ -160,7 +160,7 @@ export async function generateJSON<T = unknown>(input: PromptInput): Promise<T> 
 // ─── Domain-specific AI functions ────────────────────
 
 /** Generate a blog post draft with the editorial body the renderer keeps */
-export async function generateBlogPost(topic: string, tone = "professional", length = "1,200-1,600 words") {
+export async function generateBlogPost(topic: string, tone = "professional", length = "per BLOG BODY RULES") {
   const trained = buildContentPrompt(
     "Blog Content AI",
     `Write a blog post about: "${topic}"
@@ -168,36 +168,13 @@ export async function generateBlogPost(topic: string, tone = "professional", len
 Tone: ${tone}
 Target length: ${length}
 
-Follow BLOG BODY RULES exactly. The article renderer rebuilds your body from a
-fixed whitelist, so markup outside it is deleted rather than styled — there is
-no point writing <style> blocks, animation, SVG or inline styling.
+BLOG BODY RULES below are the single source of truth for length, section count,
+visuals and citation style — they are injected into this prompt, so do not
+substitute an older word count or a different visual mix.
 
-The body must carry visuals, not only paragraphs:
-- 3-5 <figure> blocks, each <img> + <figcaption>, using approved
-  images.unsplash.com URLs.
-- A <table> for every comparative or measurable section.
-- Infographic blocks where the section turns on figures or a sequence:
-    <div class="mk-stats">
-      <div class="mk-stat"><strong>15</strong><span>minutes a day to read it</span></div>
-    </div>
-    <div class="mk-bars">
-      <div class="mk-bar"><span>Referral</span><strong>78%</strong></div>
-      <div class="mk-bar"><span>Paid social</span><strong>42%</strong></div>
-    </div>
-    <div class="mk-flow">
-      <div class="mk-step"><strong>Define the questions</strong><span>One sentence.</span></div>
-    </div>
-    <div class="mk-mockup">
-      <div class="mk-mockup-title">Bookings · today</div>
-      <div class="mk-stat"><strong>12</strong><span>confirmed</span></div>
-    </div>
-  Those class names are the only ones that survive; bar lengths are computed
-  from the real figures, so never invent a number to make a bar look right.
-
-Vary the composition from post to post while keeping this same mix of pictures
-and elements: use at least three different kinds of visual, never two of the
-same kind back to back, and change which visual opens a section. Lead with the
-two or three the argument needs rather than spending every kind equally.
+The article renderer rebuilds your body from a fixed whitelist, so markup outside
+it is deleted rather than styled — writing <style> blocks, animation, SVG or
+inline styling only loses the content you wrapped in them.
 
 Return JSON with these fields:
 - title: compelling blog title (SEO-optimized, under 60 chars)
@@ -229,7 +206,11 @@ export async function suggestKeywords(topic: string, count = 15) {
     keywords: {
       keyword: string;
       searchIntent: "informational" | "commercial" | "transactional" | "navigational";
-      difficulty: "low" | "medium" | "high";
+      /**
+       * Always `unverified`: a suggestion is an idea, not a measurement. Real
+       * difficulty comes from the SEO agent's Search Console position.
+       */
+      difficulty: "unverified";
       suggestedTitle: string;
     }[];
   }>(`
@@ -239,37 +220,10 @@ Suggest ${count} SEO keywords related to: "${topic}"
 For each keyword provide:
 - keyword: the search term
 - searchIntent: one of informational, commercial, transactional, navigational
-- difficulty: low, medium, or high based on estimated competition
+- difficulty: always "unverified" — you are proposing an idea, not a measured estimate
 - suggestedTitle: a blog/page title that targets this keyword
 
 Return JSON with a "keywords" array.
-  `);
-}
-
-/** Analyze content for SEO and suggest improvements */
-export async function analyzeSEO(url: string, content?: string) {
-  const prompt = content
-    ? `Analyze this content for SEO:\n\n${content.slice(0, 3000)}`
-    : `Provide SEO recommendations for a page at URL: ${url}`;
-
-  return generateJSON<{
-    score: number;
-    issues: { severity: "high" | "medium" | "low"; issue: string; fix: string }[];
-    suggestedTitle: string;
-    suggestedDescription: string;
-    suggestedH1: string;
-    missingElements: string[];
-  }>(`
-You are an SEO auditor for CreedaVA.
-${prompt}
-
-Return JSON with:
-- score: 0-100 SEO score
-- issues: array of {severity, issue, fix}
-- suggestedTitle: optimized title tag (under 60 chars)
-- suggestedDescription: meta description (under 160 chars)
-- suggestedH1: suggested H1 heading
-- missingElements: array of missing SEO elements
   `);
 }
 

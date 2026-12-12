@@ -73,12 +73,14 @@ export const cleanupSeoCollections = onSchedule(
       pruneCollection("keyword-gaps", 60 * DAY, "updatedAt"),
       // Agent run logs — keep 180 days for audit trail
       pruneCollection("agent-runs", 180 * DAY, "startedAt"),
+      // Background run requests from the assistant — same retention window
+      pruneCollection("agent-run-requests", 180 * DAY),
       // Report delivery receipts — keep 30 days
       pruneCollection("report-deliveries", 30 * DAY),
     ]);
-    const [prospects, gaps, runs, deliveries] = results;
+    const [prospects, gaps, runs, requests, deliveries] = results;
     console.log(
-      `SEO cleanup: backlink-prospects=${prospects}, keyword-gaps=${gaps}, agent-runs=${runs}, report-deliveries=${deliveries}`,
+      `SEO cleanup: backlink-prospects=${prospects}, keyword-gaps=${gaps}, agent-runs=${runs}, agent-run-requests=${requests}, report-deliveries=${deliveries}`,
     );
   },
 );

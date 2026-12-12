@@ -568,21 +568,16 @@ const seoTools: FunctionDeclaration[] = [
   {
     name: "run_seo_audit",
     description:
-      "Run a full SEO audit on a URL or the entire CreedaVA site. Returns scoring, issues, and recommendations.",
+      "Start the full on-page SEO audit in the background. It crawls every URL in the sitemap, stores structured findings, and posts the result into this conversation when it finishes. Returns immediately — do not wait for it. Use get_seo_findings to read results that already exist.",
     parameters: {
       type: SchemaType.OBJECT,
-      properties: {
-        url: {
-          type: SchemaType.STRING,
-          description: "Specific URL to audit (optional — audits entire site if omitted)",
-        },
-      },
+      properties: {},
     },
   },
   {
     name: "generate_page_seo",
     description:
-      "Generate SEO metadata (title, description, keywords) for a page. Saves as draft to page-seo collection.",
+      "Draft SEO metadata (title, description, keywords) for a page from its copy. This is a draft, not a measurement: the on-page audit's findings already carry a measured suggestion for the same fields, and that suggestion wins. Saves as draft to page-seo when autoSave is set.",
     parameters: {
       type: SchemaType.OBJECT,
       properties: {
@@ -652,10 +647,15 @@ const seoTools: FunctionDeclaration[] = [
   {
     name: "get_keyword_opportunities",
     description:
-      "Read striking-distance keyword opportunities from Search Console: current position, impressions, ranking page, and priority.",
+      "Read keyword opportunities from the SEO agent. Includes striking-distance terms (Search Console, already ranking) and discovered terms (zero-impression long tail that does not rank yet), each with position, impressions, winnability band, monthly volume when available, and cluster.",
     parameters: {
       type: SchemaType.OBJECT,
       properties: {
+        type: {
+          type: SchemaType.STRING,
+          description:
+            "striking-distance, discovery, or all (default: all)",
+        },
         limit: {
           type: SchemaType.INTEGER,
           description: "Maximum opportunities to return (default: 15, max: 50)",

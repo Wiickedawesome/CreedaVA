@@ -59,6 +59,11 @@ vi.mock("@/lib/firebase/cloud-functions", () => ({
   cloudListMailboxFolders: vi.fn().mockResolvedValue([]),
   cloudSendEmail: vi.fn().mockResolvedValue({ success: true, messageId: "m1" }),
   cloudSendBulkEmail: vi.fn().mockResolvedValue({ success: true, sent: 2, failed: 0 }),
+  cloudRequestSeoRun: vi.fn().mockResolvedValue({
+    requestId: "req-1",
+    skill: "onpage-audit",
+    label: "On-page audit",
+  }),
 }));
 
 import {
@@ -135,6 +140,14 @@ describe("AI Tool Executor", () => {
       expect(result.requiresConfirmation).toBe(false);
       expect(result.response).toHaveProperty("success", true);
       expect(result.response).toHaveProperty("runs");
+    });
+
+    it("starts the on-page audit as a background run", async () => {
+      const result = await executeTool({ name: "run_seo_audit", args: {} });
+      expect(result.requiresConfirmation).toBe(false);
+      expect(result.response).toHaveProperty("success", true);
+      expect(result.response).toHaveProperty("background", true);
+      expect(result.response).toHaveProperty("requestId", "req-1");
     });
   });
 

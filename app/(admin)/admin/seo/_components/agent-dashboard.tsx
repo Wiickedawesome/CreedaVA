@@ -10,7 +10,7 @@ import { cloudSeoAgentRun, type SeoAgentSkill } from "@/lib/firebase/cloud-funct
 interface AgentRun {
   id: string;
   skill: SeoAgentSkill;
-  source: "scheduled" | "manual";
+  source: "scheduled" | "manual" | "chat";
   status: "in-progress" | "completed" | "partial" | "error" | "skipped";
   startedAt?: { seconds: number } | string;
   finishedAt?: { seconds: number } | string;
@@ -31,6 +31,7 @@ const SKILLS: { skill: SeoAgentSkill; label: string; weekday: string; cost: stri
   { skill: "backlinks-resources", label: "Backlink prospects (resources)", weekday: "Thu", cost: "~80 search queries" },
   { skill: "backlinks-competitor", label: "Competitor mentions", weekday: "Fri", cost: "~80 search queries" },
   { skill: "brand-mentions", label: "Unlinked brand mentions", weekday: "Sat", cost: "~4 search queries" },
+  { skill: "keyword-discovery", label: "Keyword discovery (zero-impression)", weekday: "Tue", cost: "~24 search queries" },
   { skill: "synthesizer", label: "Weekly synthesizer + email", weekday: "Sun", cost: "0 search queries (Gemini-only)" },
 ];
 

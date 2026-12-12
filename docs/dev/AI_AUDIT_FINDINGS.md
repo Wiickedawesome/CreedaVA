@@ -37,6 +37,17 @@
 > "the metric moved after the fix", never "the fix caused it". Lessons feed the RAG
 > index and a read-only `get_seo_lessons` tool, appear under "What worked" on the
 > existing Agent tab, and are summarized in the weekly email.
+>
+> **One audit (2026-12-11):** `analyzeSEO()` in `lib/firebase/ai.ts` and its
+> `lazyAnalyzeSEO` loader are deleted. They were a second, client-side "SEO audit"
+> that returned model prose and stored nothing, so the chat could answer an SEO
+> question from an opinion while the stored `findings` disagreed. `run_seo_audit`
+> now starts the real crawl in the background: the `seoAgentRequestRun` callable
+> writes `agent-run-requests/{id}` and returns immediately, and the
+> `onSeoRunRequested` trigger runs the same `runSeoAgent` → `runOnPageAudit` path as
+> the Monday schedule, then appends the result to the active `ai-conversations` doc.
+> Rows 3 and 5 in Section 12.1 below describe the removed function and the old tool
+> contract; they are historical.
 
 **Remediation Status:** All 12 identified issues resolved ✅  
 

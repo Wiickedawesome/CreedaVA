@@ -14,12 +14,20 @@ import { db } from "../admin";
 import { syncFindings, type FindingInput, type FindingSuggestion } from "./findings";
 import { appliesToPage } from "./page-policy";
 import { loadSitemap, urlToPathKey } from "./sitemap";
+import { SEO_META_LIMITS } from "./content-rules";
 import type { SkillContext, SkillResult } from "./types";
 
 const SKILL = "onpage-audit";
-/** Target length for a *suggested* title. Not a rule applied to existing ones. */
-const TITLE_RANGE = { min: 30, max: 60 } as const;
-const DESCRIPTION_RANGE = { min: 70, max: 170 } as const;
+/**
+ * Target length for a *suggested* title. Not a rule applied to existing ones.
+ * Defined once in `lib/utils/ai-design-2026.ts` so the metadata generator asks
+ * for the same numbers the audit measures against.
+ */
+const TITLE_RANGE = { min: SEO_META_LIMITS.titleMin, max: SEO_META_LIMITS.titleMax } as const;
+const DESCRIPTION_RANGE = {
+  min: SEO_META_LIMITS.descriptionMin,
+  max: SEO_META_LIMITS.descriptionMax,
+} as const;
 
 const FETCH_TIMEOUT_MS = 15_000;
 const MAX_URLS_PER_RUN = 80;
@@ -502,7 +510,7 @@ export function parsedNothing(audit: AuditOutput): boolean {
 }
 
 /** Brand line appended when the bare label is too short to rank. */
-const BRAND_SUFFIX = "Virtual Assistant Services";
+const BRAND_SUFFIX = SEO_META_LIMITS.brandSuffix;
 
 /**
  * The title this page should have, or null when it has one.

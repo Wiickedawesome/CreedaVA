@@ -3,7 +3,7 @@
  *
  * Daily skill rotation (America/Belize):
  *   Mon 03:00 → onpage-audit (uses some quota for follow-ups), and rank-history at 03:30 (zero CS quota)
- *   Tue 02:00 → keyword-gaps
+ *   Tue 02:00 → keyword-gaps, 03:00 → keyword-discovery (zero-impression long tail)
  *   Wed 02:00 → citation-audit, 03:00 → serp-analysis
  *   Thu 02:00 → backlinks-resources
  *   Fri 02:00 → backlinks-competitor
@@ -15,20 +15,13 @@
 
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { defineSecret } from "firebase-functions/params";
 import { runSeoAgent } from "./seo-agent";
+import { GEMINI_API_KEY, UNSPLASH_ACCESS_KEY } from "./seo/params";
+import { ALLOWED_ADMIN_DOMAIN, VALID_SKILLS } from "./seo/types";
 import type { AgentSkill } from "./seo/types";
 
 const REGION = "us-east4";
 const TZ = "America/Belize";
-const ALLOWED_ADMIN_DOMAIN = /^[^\s@]+@creedava\.com$/i;
-
-// Gemini API key used by the synthesizer and content-writer skills.
-// Must be bound to every function that may invoke them so the secret is
-// injected into process.env at runtime. Without this binding,
-// process.env.GEMINI_API_KEY is undefined and AI calls silently fall back
-// to template output.
-const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");
 
 // ─── Daily schedules ─────────────────────────────────
 
@@ -54,6 +47,15 @@ export const seoAgentTue = onSchedule(
   { schedule: "0 2 * * 2", timeZone: TZ, region: REGION, memory: "512MiB", timeoutSeconds: 540, secrets: [GEMINI_API_KEY] },
   async () => {
     await runSeoAgent({ skill: "keyword-gaps", source: "scheduled" });
+  },
+);
+
+// Zero-impression discovery. Runs after the gap analysis because it is the only
+// skill that can surface a term the site does not already rank for.
+export const seoAgentTueDiscover = onSchedule(
+  { schedule: "0 3 * * 2", timeZone: TZ, region: REGION, memory: "512MiB", timeoutSeconds: 540, secrets: [GEMINI_API_KEY] },
+  async () => {
+    await runSeoAgent({ skill: "keyword-discovery", source: "scheduled" });
   },
 );
 
@@ -92,8 +94,11 @@ export const seoAgentSat = onSchedule(
   },
 );
 
+// The synthesizer is the only skill that writes blog drafts, so it is the one
+// schedule that needs Unsplash: the curated pool is twelve photos and the
+// article contract asks for 4–6 images per post.
 export const seoAgentSun = onSchedule(
-  { schedule: "0 2 * * 0", timeZone: TZ, region: REGION, memory: "1GiB", timeoutSeconds: 540, secrets: [GEMINI_API_KEY] },
+  { schedule: "0 2 * * 0", timeZone: TZ, region: REGION, memory: "1GiB", timeoutSeconds: 540, secrets: [GEMINI_API_KEY, UNSPLASH_ACCESS_KEY] },
   async () => {
     await runSeoAgent({ skill: "synthesizer", source: "scheduled" });
   },
@@ -101,19 +106,7 @@ export const seoAgentSun = onSchedule(
 
 // ─── Manual "Run now" callable ──────────────────────
 
-const VALID_SKILLS: AgentSkill[] = [
-  "onpage-audit",
-  "rank-history",
-  "keyword-gaps",
-  "citation-audit",
-  "serp-analysis",
-  "backlinks-resources",
-  "backlinks-competitor",
-  "brand-mentions",
-  "synthesizer",
-];
-
-export const seoAgentRun = onCall({ region: REGION, memory: "1GiB", timeoutSeconds: 540, secrets: [GEMINI_API_KEY] }, async (req) => {
+export const seoAgentRun = onCall({ region: REGION, memory: "1GiB", timeoutSeconds: 540, secrets: [GEMINI_API_KEY, UNSPLASH_ACCESS_KEY] }, async (req) => {
   const email = req.auth?.token?.email;
   if (!email || !ALLOWED_ADMIN_DOMAIN.test(email)) {
     throw new HttpsError("permission-denied", "Admin access required.");

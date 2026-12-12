@@ -35,6 +35,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Generated-copy drift
+        run: |
+          npm run sync:thumbnails:check
+          npm run sync:content-rules:check
+
       - name: Lint
         run: npm run lint
 

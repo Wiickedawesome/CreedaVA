@@ -97,22 +97,50 @@ export function thumbnailUrl(photoId: string): string {
 }
 
 /**
- * Deterministically choose the best-matching thumbnail for a post.
+ * The photo ids already used by `urls`.
  *
- * Scores each photo by how many of its keywords appear in the given text.
- * Ties resolve to the earlier photo, so repeated calls are stable.
+ * Matching on the id rather than the full URL means a 1200×675 cover and an
+ * 800×450 body image of the same photo are recognised as the same photo —
+ * otherwise the exclusion silently misses every resized variant.
  */
-export function pickFeaturedImage(text: string): string {
+function usedPhotoIds(urls: Iterable<string>): Set<string> {
+  const ids = new Set<string>();
+  for (const url of urls) {
+    const photo = THUMBNAIL_PHOTOS.find((candidate) => url.includes(candidate.id));
+    if (photo) ids.add(photo.id);
+  }
+  return ids;
+}
+
+/**
+ * Deterministically choose the best-matching unused thumbnail for a post.
+ *
+ * Scores each photo by how many of its keywords appear in the given text, then
+ * prefers one that no other post has used. Ties resolve to the earlier photo,
+ * so repeated calls are stable.
+ *
+ * When every photo has been used the score wins again — repeating a picture is
+ * bad, but having no cover is worse. That is the signal that the pool needs
+ * more photos, not that this function is wrong.
+ */
+export function pickFeaturedImage(text: string, exclude: Iterable<string> = []): string {
   const haystack = text.toLowerCase();
+  const used = usedPhotoIds(exclude);
 
-  let best = DEFAULT_PHOTO;
-  let bestScore = 0;
-
-  for (const photo of THUMBNAIL_PHOTOS) {
-    const score = photo.keywords.reduce(
+  const scoreOf = (photo: ThumbnailPhoto): number =>
+    photo.keywords.reduce(
       (total, keyword) => (haystack.includes(keyword) ? total + 1 : total),
       0,
     );
+
+  const unused = THUMBNAIL_PHOTOS.filter((photo) => !used.has(photo.id));
+  const candidates = unused.length > 0 ? unused : THUMBNAIL_PHOTOS;
+
+  let best = candidates[0] ?? DEFAULT_PHOTO;
+  let bestScore = -1;
+
+  for (const photo of candidates) {
+    const score = scoreOf(photo);
     if (score > bestScore) {
       best = photo;
       bestScore = score;
@@ -120,6 +148,28 @@ export function pickFeaturedImage(text: string): string {
   }
 
   return thumbnailUrl(best.id);
+}
+
+/**
+ * Distinct body images for one article.
+ *
+ * A post asks for four to six pictures, so the prompt is handed exactly that
+ * many unused URLs and told to use each at most once. Left to choose freely
+ * from the whole list, a model reuses the one or two that match the topic best
+ * and the same photo appears twice in a single article.
+ *
+ * Returns fewer than `count` when the pool runs out — the caller should pass
+ * the real length through rather than promising images that do not exist.
+ */
+export function pickBodyImages(
+  count: number,
+  exclude: Iterable<string> = [],
+): { url: string; label: string }[] {
+  const used = usedPhotoIds(exclude);
+
+  return THUMBNAIL_PHOTOS.filter((photo) => !used.has(photo.id))
+    .slice(0, Math.max(0, count))
+    .map((photo) => ({ url: thumbnailUrl(photo.id), label: photo.label }));
 }
 
 /**

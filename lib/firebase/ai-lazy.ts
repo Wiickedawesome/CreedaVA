@@ -28,13 +28,6 @@ export async function lazySuggestKeywords(
   return suggestKeywords(...args);
 }
 
-export async function lazyAnalyzeSEO(
-  ...args: Parameters<typeof import("./ai").analyzeSEO>
-) {
-  const { analyzeSEO } = await import("./ai");
-  return analyzeSEO(...args);
-}
-
 export async function lazyGenerateEmail(
   ...args: Parameters<typeof import("./ai").generateEmail>
 ) {

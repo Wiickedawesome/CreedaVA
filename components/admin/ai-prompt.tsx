@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useMemo, type ReactNode } from "react";
+import React, { useState, useRef, useEffect, useMemo, useCallback, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Modal, useToast } from "@/components/admin";
 import { Button } from "@/components/ui";
@@ -9,12 +9,26 @@ import { buildTrainedPrompt, getPageContext } from "@/lib/utils/ai-system-prompt
 import { buildSectionPreview } from "@/lib/utils/ai-preview";
 import { CREEDA_AI_NAME, describeAdminArea } from "@/lib/constants/ai-brand";
 import { useAuth } from "@/lib/firebase/auth-context";
+import { subscribeDoc } from "@/lib/firebase/firestore";
 import { Markdown } from "@/components/admin/markdown";
 import type { AIMessage, AIConversation, KnowledgeCitation } from "@/lib/types/ai";
 import type { ToolExecutionResult, PendingAction } from "@/lib/firebase/ai-tool-executor";
 import type { PromptInput } from "@/lib/firebase/ai";
 
 // ─── Types ───────────────────────────────────────────
+
+/**
+ * Request statuses after which a background run is done.
+ * Mirrors TERMINAL_REQUEST_STATUSES in functions/src/seo-run-requests.ts.
+ */
+const TERMINAL_BACKGROUND_STATUSES = new Set([
+  "completed",
+  "partial",
+  "skipped",
+  "error",
+  "locked",
+  "disabled",
+]);
 
 export interface AIPromptConfig {
   /** Section name shown in dialog header (e.g. "Blog AI", "SEO AI") */
@@ -304,6 +318,30 @@ function AIPromptDialog({
   const [activeToolName, setActiveToolName] = useState<string | null>(null);
   const [confirmingActionId, setConfirmingActionId] = useState<string | null>(null);
 
+  // Background runs started by the assistant (SEO agent). The trigger posts the
+  // result into the conversation; this list only drives live status.
+  const [backgroundRuns, setBackgroundRuns] = useState<
+    { requestId: string; label: string }[]
+  >([]);
+
+  /** Reload the active conversation from Firestore. */
+  const refreshChatMessages = useCallback(async () => {
+    if (!user?.uid) return;
+    try {
+      const result = await lazyGetCurrentMessages(user.uid);
+      setActiveConvoId(result.conversationId);
+      setChatMessages(
+        result.messages.map((m: AIMessage) => ({
+          role: m.role as "user" | "assistant",
+          content: m.content,
+          sources: m.sources,
+        })),
+      );
+    } catch (err) {
+      console.warn("[AI Prompt] Chat refresh failed:", err);
+    }
+  }, [user]);
+
   const pageCapabilities = useMemo(
     () => capabilitiesForPath(pathname ?? ""),
     [pathname],
@@ -385,6 +423,30 @@ function AIPromptDialog({
       chatEndRef.current.scrollIntoView({ behavior: "smooth" });
     }
   }, [chatMessages.length, lastChatContent, isActionMode]);
+
+  // Background runs: watch the request doc, announce the result, reload history.
+  const pendingRequestIds = backgroundRuns.map((run) => run.requestId).join(",");
+  useEffect(() => {
+    if (!open || !user?.uid || !pendingRequestIds) return;
+
+    const unsubscribe = backgroundRuns.map((run) =>
+      subscribeDoc<{ status: string }>("agent-run-requests", run.requestId, (data) => {
+        if (!data || !TERMINAL_BACKGROUND_STATUSES.has(data.status)) return;
+        setBackgroundRuns((prev) =>
+          prev.some((item) => item.requestId === run.requestId)
+            ? prev.filter((item) => item.requestId !== run.requestId)
+            : prev,
+        );
+        toast(
+          `${run.label} finished — the result is in this conversation`,
+          data.status === "completed" ? "success" : "info",
+        );
+        void refreshChatMessages();
+      }),
+    );
+
+    return () => unsubscribe.forEach((stop) => stop());
+  }, [open, user?.uid, pendingRequestIds, backgroundRuns, toast, refreshChatMessages]);
 
   // Show onboarding tour on first open (chat mode only)
   useEffect(() => {
@@ -543,6 +605,23 @@ function AIPromptDialog({
         // Store any pending actions for confirmation UI
         if (msgResult.pendingActions?.length) {
           setPendingActions((prev) => [...prev, ...msgResult.pendingActions!]);
+        }
+
+        // Tools that hand work to a background trigger return a requestId.
+        // Track them so the UI can say the work is still running, and refresh
+        // the conversation once the trigger posts the result.
+        const started = (msgResult.toolsUsed ?? []).flatMap((tool) => {
+          const response = tool.response as {
+            background?: boolean;
+            requestId?: string;
+            skill?: string;
+          };
+          return response?.background && response.requestId
+            ? [{ requestId: response.requestId, label: response.skill ?? tool.name }]
+            : [];
+        });
+        if (started.length > 0) {
+          setBackgroundRuns((prev) => [...prev, ...started]);
         }
       }
     } catch (err) {
@@ -1203,6 +1282,16 @@ function AIPromptDialog({
 
           {/* Input area */}
           <div className="border-t border-border pt-3">
+            {backgroundRuns.length > 0 && (
+              <div className="mb-2 flex items-start gap-2 rounded-lg border border-border/60 bg-card/50 px-2.5 py-1.5">
+                <span className="mt-1 h-2 w-2 shrink-0 animate-pulse rounded-full bg-primary" />
+                <span className="text-xs text-gray-70">
+                  {backgroundRuns.length === 1
+                    ? `${backgroundRuns[0].label} is running in the background — the result will appear here.`
+                    : `${backgroundRuns.length} background tasks running — results will appear here.`}
+                </span>
+              </div>
+            )}
             <textarea
               ref={textareaRef}
               value={prompt}

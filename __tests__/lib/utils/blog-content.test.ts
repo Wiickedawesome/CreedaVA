@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { demoteBodyH1, withHeadingAnchors } from "@/lib/utils/blog-content";
 import {
   isCuratedThumbnail,
+  pickBodyImages,
   pickFeaturedImage,
   thumbnailPromptList,
   thumbnailUrl,
@@ -130,6 +131,48 @@ describe("blog thumbnails", () => {
 
   it("falls back to a default image when nothing matches", () => {
     expect(pickFeaturedImage("qqqq wwww")).toBe(thumbnailUrl(THUMBNAIL_PHOTOS[0]!.id));
+  });
+
+  it("never returns a cover another post already used", () => {
+    const first = pickFeaturedImage("Improving customer support response times");
+    for (let i = 0; i < 20; i++) {
+      const next = pickFeaturedImage("Improving customer support response times", [first]);
+      expect(next).not.toBe(first);
+    }
+  });
+
+  it("recognises the same photo at a different size as used", () => {
+    const photo = THUMBNAIL_PHOTOS[0]!;
+    const resized = `https://images.unsplash.com/${photo.id}?w=800&h=450&fit=crop`;
+    expect(pickFeaturedImage(`${photo.keywords[0]}`, [resized])).not.toBe(
+      thumbnailUrl(photo.id),
+    );
+  });
+
+  it("reuses a photo rather than returning nothing when the pool is exhausted", () => {
+    const everyPhoto = THUMBNAIL_PHOTOS.map((photo) => thumbnailUrl(photo.id));
+    const allowed = new Set(everyPhoto);
+    expect(allowed.has(pickFeaturedImage("customer support", everyPhoto))).toBe(true);
+  });
+});
+
+describe("pickBodyImages", () => {
+  it("returns distinct, allow-listed URLs", () => {
+    const images = pickBodyImages(4);
+    expect(images).toHaveLength(4);
+    expect(new Set(images.map((image) => image.url)).size).toBe(4);
+  });
+
+  it("skips photos the post already used", () => {
+    const used = pickBodyImages(3).map((image) => image.url);
+    for (const image of pickBodyImages(3, used)) {
+      expect(used).not.toContain(image.url);
+    }
+  });
+
+  it("returns fewer than asked when the pool runs out", () => {
+    const everything = THUMBNAIL_PHOTOS.map((photo) => thumbnailUrl(photo.id));
+    expect(pickBodyImages(4, everything)).toEqual([]);
   });
 
   it("lists every thumbnail for prompts", () => {
