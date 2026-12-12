@@ -24,6 +24,7 @@ import {
 import { runSynthesizer } from "./seo/synthesizer";
 import { runSerpAnalysis } from "./seo/serp-analysis";
 import { runKeywordDiscovery } from "./seo/keyword-discovery";
+import { runContentDraft } from "./seo/content-draft";
 import type { AgentSkill, SkillContext, SkillResult, SeoAgentConfigDoc } from "./seo/types";
 
 const SKILL_LOCK_WINDOW_MS = 60 * 60 * 1000; // 1 hour
@@ -63,6 +64,8 @@ export interface RunOptions {
   userId?: string;
   /** When true, ignore an existing in-progress lock (admin override). */
   force?: boolean;
+  /** Caller-supplied subject for single-target skills such as `content-draft`. */
+  request?: string;
 }
 
 export interface RunOutcome {
@@ -126,7 +129,7 @@ export async function runSeoAgent(opts: RunOptions): Promise<RunOutcome> {
     updatedAt: new Date(),
   });
 
-  const ctx = buildContext(runId, opts.skill, config, previousCursor ?? null);
+  const ctx = buildContext(runId, opts.skill, config, previousCursor ?? null, opts.request);
 
   let result: SkillResult;
   try {
@@ -200,6 +203,7 @@ function buildContext(
   skill: AgentSkill,
   config: SeoAgentConfigDoc,
   cursor: { offset: number; nextItem?: string } | null,
+  request?: string,
 ): SkillContext {
   const cap = config.maxQueriesPerSkill;
   let used = 0;
@@ -208,6 +212,7 @@ function buildContext(
     skill,
     queryCap: cap,
     config,
+    request,
     cursor,
     consumeQuery() {
       if (used >= cap) return false;
@@ -243,6 +248,8 @@ async function dispatch(skill: AgentSkill, ctx: SkillContext): Promise<SkillResu
       return runKeywordDiscovery(ctx);
     case "synthesizer":
       return runSynthesizer(ctx);
+    case "content-draft":
+      return runContentDraft(ctx);
     case "serp-analysis":
       return runSerpAnalysis(ctx);
     default: {

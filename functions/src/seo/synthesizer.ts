@@ -16,6 +16,7 @@ import { db } from "../admin";
 import { getAgentConfig } from "./config";
 import { matchesBrand } from "./backlinks";
 import { writeBlogDraftsFromBriefs } from "./content-writer";
+import { writeDiscoveryBriefs } from "./discovery-briefs";
 import { injectInternalLinks } from "./internal-links";
 import { syncFindings, type FindingInput } from "./findings";
 import { runOutcomeReview } from "./outcome-review";
@@ -246,29 +247,10 @@ export async function runSynthesizer(ctx: SkillContext): Promise<SkillResult> {
       gaps.docs.map((d) => ({ id: d.id, ...d.data() }) as DiscoveryGapDoc),
     );
 
-    for (const gap of discovered) {
-      const briefId = `brief_discovery_${slug(gap.keyword)}`;
-      await db.collection("content-briefs").doc(briefId).set(
-        {
-          keyword: gap.keyword,
-          type: "discovery",
-          status: "draft",
-          priority: gap.priority ?? 50,
-          volume: gap.volume ?? null,
-          cluster: gap.cluster ?? null,
-          seed: gap.seed ?? null,
-          modifier: gap.modifier ?? null,
-          // The rationale travels with the brief so a reviewer can see why this
-          // topic was chosen without re-reading the SERP.
-          winnability: gap.winnability ?? null,
-          recommendedOutline: defaultOutline(gap.keyword),
-          generatedAt: new Date().toISOString(),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        },
-        { merge: true },
-      );
-    }
+    // One implementation, shared with the on-demand `content-draft` skill.
+    // It lived here inline, which is why a brief could only appear on Sunday.
+    const result = await writeDiscoveryBriefs(discovered, defaultOutline);
+    briefsWritten += result.written;
   }
 
   // ─ Backlink prospects → outreach drafts ─────────

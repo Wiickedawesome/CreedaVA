@@ -627,6 +627,21 @@ const seoTools: FunctionDeclaration[] = [
     },
   },
   {
+    name: "write_blog_draft",
+    description:
+      "Write a blog draft from a measured keyword opportunity, right now, in the background. Picks the best winnable term from `keyword-gaps` when no keyword is given. The draft lands unpublished — an admin publishes it. This spends real model tokens and takes minutes; do not call it twice for the same topic. If no winnable opportunity exists it returns a reason instead of writing anything.",
+    parameters: {
+      type: SchemaType.OBJECT,
+      properties: {
+        keyword: {
+          type: SchemaType.STRING,
+          description:
+            "Optional exact keyword to write about. Omit to use the top-ranked winnable opportunity.",
+        },
+      },
+    },
+  },
+  {
     name: "get_seo_findings",
     description:
       "Read live SEO findings written by the scheduled SEO agent. Use this for site health, technical issues, what is broken, and what to fix next. Status accepts open, resolved, or all; severity accepts high, medium, low, or all.",
@@ -680,6 +695,7 @@ const seoTools: FunctionDeclaration[] = [
 registerTool("run_seo_audit", "seo", "draft");
 registerTool("generate_page_seo", "seo", "draft");
 registerTool("fetch_search_console_data", "seo", "read-only");
+registerTool("write_blog_draft", "seo", "draft");
 registerTool("get_seo_findings", "seo", "read-only");
 registerTool("get_keyword_opportunities", "seo", "read-only");
 registerTool("get_seo_lessons", "seo", "read-only");

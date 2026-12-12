@@ -591,7 +591,8 @@ export type SeoAgentSkill =
   | "backlinks-competitor"
   | "brand-mentions"
   | "keyword-discovery"
-  | "synthesizer";
+  | "synthesizer"
+  | "content-draft";
 
 interface SeoAgentRunResult {
   runId: string;
@@ -633,11 +634,12 @@ export interface SeoRunRequestResult {
  */
 export async function cloudRequestSeoRun(
   skill: SeoAgentSkill,
+  request?: string,
 ): Promise<SeoRunRequestResult> {
-  const fn = httpsCallable<{ skill: SeoAgentSkill }, SeoRunRequestResult>(
+  const fn = httpsCallable<{ skill: SeoAgentSkill; request?: string }, SeoRunRequestResult>(
     functions,
     "seoAgentRequestRun",
   );
-  const result = await fn({ skill });
+  const result = await fn(request ? { skill, request } : { skill });
   return result.data;
 }

@@ -483,6 +483,26 @@ registerHandler("fetch_search_console_data", async (args) => {
   return result as unknown as Record<string, unknown>;
 });
 
+registerHandler("write_blog_draft", async (args) => {
+  const { cloudRequestSeoRun } = await import("./cloud-functions");
+  const keyword =
+    typeof args.keyword === "string" && args.keyword.trim()
+      ? args.keyword.trim()
+      : undefined;
+
+  const request = await cloudRequestSeoRun("content-draft", keyword);
+  return {
+    success: true,
+    background: true,
+    requestId: request.requestId,
+    skill: request.skill,
+    keyword: keyword ?? null,
+    message: keyword
+      ? `Writing a draft for "${keyword}" in the background. The result will be posted here.`
+      : "Writing a draft from the best measured opportunity in the background. The result will be posted here.",
+  };
+});
+
 /** Firestore timestamps → ISO strings so tool output stays JSON-friendly. */
 function timestampToIso(value: unknown): string | null {
   if (!value) return null;

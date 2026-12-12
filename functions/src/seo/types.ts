@@ -13,7 +13,8 @@ export type AgentSkill =
   | "backlinks-competitor"
   | "brand-mentions"
   | "keyword-discovery"
-  | "synthesizer";
+  | "synthesizer"
+  | "content-draft";
 
 /** Runtime list, kept beside the union so the two cannot drift. */
 export const VALID_SKILLS: AgentSkill[] = [
@@ -27,6 +28,7 @@ export const VALID_SKILLS: AgentSkill[] = [
   "brand-mentions",
   "keyword-discovery",
   "synthesizer",
+  "content-draft",
 ];
 
 /** Only Creeda staff may start or read an agent run. */
@@ -75,6 +77,12 @@ export interface SkillContext {
   /** Hard cap from config — skills must abort cleanly when this is exhausted. */
   queryCap: number;
   config: SeoAgentConfigDoc;
+  /**
+   * A caller-supplied subject for skills that act on one thing rather than a
+   * sweep — today only `content-draft`, where it names the keyword to write
+   * about. Absent means "pick the best measured one".
+   */
+  request?: string;
   /** Resume cursor from a previous partial run, if any. */
   cursor?: { offset: number; nextItem?: string } | null;
   /** Increment after each Custom Search call; returns true while under cap. */

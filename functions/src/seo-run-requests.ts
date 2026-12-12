@@ -56,6 +56,7 @@ const SKILL_LABELS: Record<AgentSkill, string> = {
   "brand-mentions": "Brand mentions",
   "keyword-discovery": "Keyword discovery",
   synthesizer: "Weekly synthesizer",
+  "content-draft": "Blog draft",
 };
 
 function humanizeKey(key: string): string {
@@ -161,6 +162,13 @@ export const seoAgentRequestRun = onCall(
       );
     }
 
+    // Only `content-draft` acts on one subject; the rest sweep everything, so a
+    // stray keyword on those requests would be silently ignored and misleading.
+    const subject =
+      skill === "content-draft" && typeof req.data?.request === "string"
+        ? req.data.request.trim()
+        : "";
+
     const ref = db.collection(REQUESTS).doc();
     await ref.set({
       skill,
@@ -168,6 +176,7 @@ export const seoAgentRequestRun = onCall(
       status: "queued",
       requestedBy: uid,
       requestedByEmail: email,
+      ...(subject ? { request: subject } : {}),
       createdAt: new Date(),
       updatedAt: new Date(),
     });
@@ -202,6 +211,10 @@ export const onSeoRunRequested = onDocumentCreated(
 
     const skill = request.skill as AgentSkill;
     const requestedBy = typeof request.requestedBy === "string" ? request.requestedBy : "";
+    // A skill that acts on one subject can be told which; chat passes a keyword
+    // through so "write about insurance VAs in the US time zone" drafts that
+    // phrase instead of whichever gap happens to rank first.
+    const subject = typeof request.request === "string" ? request.request : undefined;
 
     if (!VALID_SKILLS.includes(skill)) {
       await snap.ref.set(
@@ -223,7 +236,12 @@ export const onSeoRunRequested = onDocumentCreated(
 
     let outcome: RunOutcome;
     try {
-      outcome = await runSeoAgent({ skill, source: "chat", userId: requestedBy || undefined });
+      outcome = await runSeoAgent({
+        skill,
+        source: "chat",
+        userId: requestedBy || undefined,
+        request: subject,
+      });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       await snap.ref.set(

@@ -67,6 +67,11 @@ export { onOutreachEmailApproved } from "./seo/outreach-trigger";
 // SEO — announce published posts to Google (sitemap) and IndexNow (Bing)
 export { announceSitemapOnBlogPublish } from "./seo/sitemap-announce";
 
+// SEO — re-embed a post whenever it changes, so the assistant's corpus cannot
+// go stale after an edit. Without this the chat kept citing the previous body
+// until someone remembered to re-run the backfill script.
+export { syncBlogEmbeddings } from "./blog-embeddings";
+
 // Report delivery — sends SEO weekly summary emails when synthesizer writes a delivery doc
 export { onReportDeliveryCreated } from "./report-delivery";
 

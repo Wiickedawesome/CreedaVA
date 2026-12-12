@@ -179,6 +179,10 @@ async function main() {
     const slug = fields.slug?.stringValue;
     if (!slug) continue;
     const title = fields.title?.stringValue ?? slug;
+    // The blog document id, not the slug. `syncBlogEmbeddings` re-embeds by this
+    // value, so a chunk written without it can never be refreshed by an edit and
+    // never pruned by a delete.
+    const postDocId = doc.name.split("/").pop();
     for (const [suffix, html] of [
       ["en", fields.content?.stringValue ?? ""],
       ["es", fields.translations?.mapValue?.fields?.es?.mapValue?.fields?.content?.stringValue ?? ""],
@@ -190,6 +194,8 @@ async function main() {
         title: suffix === "es" ? `${title} (ES)` : title,
         url: suffix === "es" ? `/es/news/${slug}` : `/news/${slug}`,
         kind: "post",
+        lang: suffix,
+        postDocId,
         text,
         keywords: Array.isArray(fields.tags?.arrayValue?.values)
           ? fields.tags.arrayValue.values.map((entry) => entry.stringValue).filter(Boolean)
@@ -242,6 +248,10 @@ async function main() {
     const chunk = pending[index];
     await writeChunk(token, chunk.id, {
       sourceId: chunk.id,
+      // Present on post chunks only. `syncBlogEmbeddings` finds and prunes by
+      // this value, so a post chunk written without it can never be refreshed.
+      ...(chunk.postDocId ? { postDocId: chunk.postDocId } : {}),
+      ...(chunk.lang ? { lang: chunk.lang } : {}),
       title: chunk.title,
       url: chunk.url,
       kind: chunk.kind,

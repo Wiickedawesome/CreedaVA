@@ -113,6 +113,7 @@ export const seoAgentRun = onCall({ region: REGION, memory: "1GiB", timeoutSecon
   }
   const skill = req.data?.skill as string | undefined;
   const force = Boolean(req.data?.force);
+  const request = typeof req.data?.request === "string" ? req.data.request : undefined;
   if (!skill || !VALID_SKILLS.includes(skill as AgentSkill)) {
     throw new HttpsError("invalid-argument", `skill must be one of: ${VALID_SKILLS.join(", ")}`);
   }
@@ -121,6 +122,7 @@ export const seoAgentRun = onCall({ region: REGION, memory: "1GiB", timeoutSecon
     source: "manual",
     userId: req.auth?.uid,
     force,
+    request,
   });
   return outcome;
 });
