@@ -91,7 +91,7 @@ async function accessToken(config) {
 async function generateIdeas(token, config) {
   const customer = config.customerId.replace(/[^0-9]/g, "");
   const response = await fetch(
-    `https://googleads.googleapis.com/v19/customers/${customer}:generateKeywordIdeas`,
+    `https://googleads.googleapis.com/v27/customers/${customer}:generateKeywordIdeas`,
     {
       method: "POST",
       headers: {

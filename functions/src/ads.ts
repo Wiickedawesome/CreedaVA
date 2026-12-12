@@ -31,12 +31,17 @@ async function fetchGoogleAdsData(
   );
   oauth2Client.setCredentials({ refresh_token: config.refreshToken });
 
-  // Google Ads uses a REST API — we make direct HTTP calls
+  // Google Ads uses a REST API — we make direct HTTP calls.
+  //
+  // `v27` measured 2026-12-12: `v19` — the version this shipped with — answers
+  // HTTP 404, as do v17 and v18; v22–v27 are alive and v27 is the newest.
+  // Google retires versions on a schedule, so this is a dated dependency. If it
+  // 404s again, probe upward before assuming the credentials are wrong.
   const accessToken = (await oauth2Client.getAccessToken()).token;
   const customerId = config.customerId.replace(/-/g, "");
 
   const response = await fetch(
-    `https://googleads.googleapis.com/v19/customers/${customerId}/googleAds:searchStream`,
+    `https://googleads.googleapis.com/v27/customers/${customerId}/googleAds:searchStream`,
     {
       method: "POST",
       headers: {

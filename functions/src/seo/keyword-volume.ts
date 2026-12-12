@@ -20,6 +20,18 @@ import { getIntegrationConfig } from "../admin";
 const LANGUAGE = "languageConstants/1000";
 const GEO = "geoTargetConstants/2840"; // United States
 
+/**
+ * Google Ads API version.
+ *
+ * Measured 2026-12-12: `v19` — the version this file shipped with — answers
+ * HTTP 404, as do v17 and v18. Google retires versions on a schedule, so a
+ * hardcoded version is a dated dependency, not a constant. v22 through v27 all
+ * answer 401 (alive, unauthenticated), so **v27** is the newest callable one.
+ * When this 404s again, probe upward again rather than assuming the credentials
+ * are wrong — that is the mistake this comment exists to prevent.
+ */
+const API_VERSION = "v27";
+
 export interface VolumeLookup {
   /** Average monthly searches per keyword, keyed by the exact keyword asked for. */
   volumes: Map<string, number>;
@@ -137,7 +149,7 @@ async function requestIdeas(
   const customer = creds.customerId.replace(/[^0-9]/g, "");
 
   const response = await fetch(
-    `https://googleads.googleapis.com/v19/customers/${customer}:generateKeywordIdeas`,
+    `https://googleads.googleapis.com/${API_VERSION}/customers/${customer}:generateKeywordIdeas`,
     {
       method: "POST",
       headers: {
