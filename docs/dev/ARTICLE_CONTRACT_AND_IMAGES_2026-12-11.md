@@ -4,7 +4,26 @@ Follows `ONE_SEO_SYSTEM_2026-12-11.md` and `KEYWORD_INTELLIGENCE_2026-12-11.md`.
 This pass raises what a generated post is allowed to be, records which prompt
 produced each post, and stops the blog repeating the same twelve photos.
 
-Status: **DONE** — code written, all gates measured green. **Not deployed.**
+Status: **DONE and DEPLOYED 2026-12-12** (commit `af64b1d`). Everything below is
+verified against the live project, not just the source.
+
+## Deployment record (measured 2026-12-12)
+
+| Target | State |
+|---|---|
+| CI on `af64b1d` | App + Functions jobs both **success** |
+| Functions | 56 total; `weeklyAISEOReview` **deleted**; `seoAgentTueDiscover`, `seoAgentRequestRun`, `onSeoRunRequested` **created** |
+| `UNSPLASH_ACCESS_KEY` | mounted on `seoagentsun-00034-ziq`, `seoagentrun`, `onseorunrequested` |
+| Firestore | rules released, indexes deployed |
+| App Hosting | build `91bef804` from revision `af64b1d`, ready revision `creeda-va-host-build-2026-12-12-001` |
+| Site | `creedava.com` → 200, `creeda-va.web.app` → 200 |
+
+Deploy gotcha worth remembering: the Firebase CLI was authenticated as
+`info@guianegocios.net` with a dead refresh token, while `john@creedava.com` was
+the active gcloud account. `firebase login:list` reporting *any* account makes
+the CLI ignore Application Default Credentials — the stale account has to be
+logged out first, and ADC then needs `GOOGLE_CLOUD_QUOTA_PROJECT=creeda-va` or
+the Firebase API returns 403.
 
 ---
 
@@ -208,12 +227,10 @@ floors, new cases for repeats and for over-length), `prompt-contract.test.ts`
 
 ## What is not done
 
-- **Not deployed.** No function or hosting deploy was run. The Unsplash secret
-  exists and is enabled; the binding only takes effect when the functions deploy.
 - **Google Ads volume still blocked** — `integrations/google-ads` `config` map is
   empty, unchanged by this pass. See `KEYWORD_INTELLIGENCE_2026-12-11.md`.
 - **Backlink index not chosen** — there is no first-party backlink data source;
   this needs a paid provider decision (see the same doc).
-- **No live post has been regenerated** at the new length, so the 1,500–3,000
-  band is verified against fixtures and the prompt text, not against a real
-  Gemini response. The first Sunday synthesizer run after deploy is the real test.
+- **No live post has been regenerated** at the new length yet. The 1,500–3,000
+  band is verified against fixtures and the prompt text; the first Sunday
+  synthesizer run on the deployed code is the real test.
