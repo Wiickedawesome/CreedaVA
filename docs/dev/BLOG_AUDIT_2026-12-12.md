@@ -835,6 +835,30 @@ The backfill script now writes `postDocId` and `lang` on post chunks, and the
 trigger queries `where("postDocId", "==", postId)`. Without that field the trigger
 could not find the chunks it owns.
 
+### First deploy OOM'd — measured, not guessed
+
+`memory: "256MiB"` failed with `Memory limit of 256 MiB exceeded with 258 MiB used`
+on a 34-chunk post before any vector was written. The floor is the Node 24 runtime
+plus `firebase-admin`, not the payload, so `512MiB` is stable headroom rather than
+a post-size guess. The rest of the project runs at 512MiB–1GiB.
+
+### The corpus itself needed a migration
+
+All 382 pre-existing chunks had **no `postDocId`**, because they predate the
+trigger. Two consequences, both real:
+
+1. The trigger's `where("postDocId", ...)` saw an empty set for every post, so the
+   first edit of each post would re-embed **all** its chunks rather than the
+   changed ones.
+2. It also left **6 permanently-stale chunks** — a post that had been shortened
+   kept its old tail chunks with no owner and no way to prune them. They were
+   live retrieval candidates holding superseded text.
+
+Fixed by `node scripts/backfill-embeddings.mjs --apply --force` (389 chunks, all
+stamped) and by deleting the 6 unowned leftovers. `--apply` alone would not have
+worked: it skips chunks whose text is unchanged, and `postDocId` is metadata.
+
+
 ## 2. A winnable keyword found on Tuesday waited until Sunday
 
 `writeDiscoveryBriefs` only existed inline in the Sunday synthesizer, in the same
@@ -878,14 +902,39 @@ the chunking behaviour drift. Same pattern as `thumbnails.ts` and `blog-body.ts`
 | `npm run build` | clean |
 | `npm --prefix functions run build` | `syncBlogEmbeddings` and `runContentDraft` present in `lib/` |
 
+### Deployed and proven live (2026-12-12)
+
+`syncBlogEmbeddings` deployed; `syncblogembeddings-200446` Eventarc trigger is
+wired to `blog/{postId}`.
+
+| Path | Test | Measured result |
+|---|---|---|
+| create with a short body | throwaway `blog/__probe_trigger`, 22 chars | trigger ran, nothing written — correct |
+| body becomes embeddable | 4,550-char body | 6 chunks written, `postDocId`/`lang`/`kind: post`/768 dims, correct URL |
+| delete | removed the probe doc | all 6 chunks gone (404) |
+| corpus migration | `--apply --force` | 389 chunks, 0 bad dimensions, 0 missing vectors, 0 empty text |
+
+`content-draft` proven through the real queue: a `queued` `agent-run-requests`
+row ran to `completed` in 11s with `gapsConsidered: 70`, `briefsWritten: 1`,
+`draftsWritten: 1`, keyword `alternative to philippines virtual assistant`
+(winnable, score 60), and produced `blog/why-us-small-businesses-…` as a draft.
+
+### Finding this exposed: the writer has no word floor
+
+That draft measured **1,142 words and 5 `<h2>`** against the documented
+1,500–3,000 words and 8–14 `<h2>`. `composeBlogDraft` checks only that `title` and
+`content` exist — the floor is enforced in `rewriteBlogPost` and in the admin
+toast, never in the draft path. The brief was then marked `draft-generated`, so it
+will not retry.
+
+This is pre-existing behaviour, not a regression from this pass, and it is a
+genuine trade-off rather than an obvious bug: enforcing the floor would reject
+drafts the writer measurably struggles to reach (four measured attempts returned
+996–1,368 words), so it may be why nothing was being drafted before. It needs an
+owner decision.
+
 ## Not done
 
-- **Not deployed.** The functions build and typecheck, but `firebase deploy` needs
-  a reauthenticated gcloud session; `gcloud auth print-access-token` currently
-  fails with `Reauthentication failed`. Until it is deployed, neither the trigger
-  nor the skill exists in production.
-- **The trigger is unproven live.** No post has been edited since the code was
-  written, so "an edit refreshes the corpus" is verified by reading the logic, not
-  by watching a document change.
 - **The curated passages still need the script.** `STATIC_SOURCES` in
   `scripts/backfill-embeddings.mjs` have no document to watch.
+

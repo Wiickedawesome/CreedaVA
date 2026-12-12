@@ -107,7 +107,10 @@ export const syncBlogEmbeddings = onDocumentWritten(
     // A full re-embed of a long post is a handful of HTTP calls; the default
     // 60s is enough, but leave headroom for a retry storm.
     timeoutSeconds: 180,
-    memory: "256MiB",
+    // Measured 2026-12-12: 256MiB OOM'd at 258MiB on a 34-chunk post, before
+    // any vector was written. The floor is the Node runtime plus firebase-admin,
+    // not the payload, so this headroom is stable rather than post-size dependent.
+    memory: "512MiB",
     secrets: [GEMINI_API_KEY],
   },
   async (event) => {
