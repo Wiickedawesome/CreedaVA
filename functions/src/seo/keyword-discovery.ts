@@ -137,7 +137,15 @@ export async function runKeywordDiscovery(ctx: SkillContext): Promise<SkillResul
     };
   }
 
-  const startOffset = ctx.cursor?.offset ?? 0;
+  // The stored cursor is an offset into a list that SHRINKS as gaps are written,
+  // because `alreadyKnown` filters out everything a previous run probed. Measured
+  // 2026-12-12: run 1 probed 24 of 48 and stored offset 24; run 2 then filtered
+  // the list down to those same 24 and sliced from 24 — an empty slice, reported
+  // as "completed, probed 0, remaining 0" while 24 candidates had never been
+  // probed at all. An offset past the end now means "start over", which is safe
+  // because the filter is what prevents re-probing.
+  const storedOffset = ctx.cursor?.offset ?? 0;
+  const startOffset = storedOffset >= candidates.length ? 0 : storedOffset;
   const slice = candidates.slice(startOffset, startOffset + MAX_PER_RUN);
 
   const measured: {
