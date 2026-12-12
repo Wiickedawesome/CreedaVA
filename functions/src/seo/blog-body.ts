@@ -93,21 +93,60 @@ export function stripUnsourcedFigures(html: string): string {
   // items in `mk-mockup`, never in `mk-stats`, so it is never reached here —
   // which is correct: a mockup is a frame for the reader's own numbers, not a
   // measured claim of ours.
-  let stripped = html;
+  //
+  // The previous version matched `<div class="mk-stats">…</div></div>` plus a
+  // lookahead for the next block tag, so the result depended on what came AFTER
+  // the strip: a metric strip closing inside a wrapper was left in place and the
+  // gate silently passed figures it exists to remove. Walking the tags finds the
+  // real end of the block and does not care what follows.
+  let body = removeUncitedBlocks(html, "mk-stats");
+  body = removeUncitedBlocks(body, "mk-bars");
+  return body;
+}
 
-  // mk-stat lives inside a strip or a mockup, so only the wrapper is removed;
-  // a `<div class="mk-stat">` that is not cited is what makes the strip a claim.
-  stripped = stripped.replace(
-    /<div class="mk-stats">([\s\S]*?)<\/div>\s*<\/div>(?=\s*(?:<div|<\/(?:section|article)>|<h[1-6]|<p|$))/g,
-    (block: string, inner: string) => (isStripCited(inner) ? block : ""),
-  );
+/** Remove every `<div class="…">` wrapper of `className` whose items are uncited. */
+function removeUncitedBlocks(html: string, className: string): string {
+  const open = `<div class="${className}">`;
+  let out = "";
+  let cursor = 0;
 
-  stripped = stripped.replace(
-    /<div class="mk-bars">([\s\S]*?)<\/div>\s*<\/div>(?=\s*(?:<div|<\/(?:section|article)>|<h[1-6]|<p|$))/g,
-    (block: string, inner: string) => (isStripCited(inner) ? block : ""),
-  );
+  while (cursor < html.length) {
+    const start = html.indexOf(open, cursor);
+    if (start === -1) break;
 
-  return stripped;
+    const end = endOfDivBlock(html, start);
+    if (end === -1) break;
+
+    out += html.slice(cursor, start);
+    const inner = html.slice(start + open.length, end);
+    if (isStripCited(inner)) out += html.slice(start, end);
+    cursor = end;
+  }
+
+  return out + html.slice(cursor);
+}
+
+/**
+ * Index just past the `</div>` that closes the `<div>` at `openIndex`.
+ *
+ * Counts nested `<div>` tags rather than assuming a shape, because the metric
+ * markup nests one level deeper than the wrapper and the surrounding body may
+ * nest further.
+ */
+function endOfDivBlock(html: string, openIndex: number): number {
+  const tag = /<(\/?)div\b/gi;
+  tag.lastIndex = openIndex;
+  let depth = 0;
+
+  for (let match = tag.exec(html); match; match = tag.exec(html)) {
+    depth += match[1] === "/" ? -1 : 1;
+    if (depth === 0) {
+      const close = html.indexOf(">", match.index);
+      return close === -1 ? -1 : close + 1;
+    }
+  }
+
+  return -1;
 }
 
 /** Every figure in the block carries a marker, or the block is a claim. */
@@ -123,4 +162,74 @@ export function countUnsourcedBlocks(html: string): number {
   const after = (stripUnsourcedFigures(html).match(/<div class="mk-(?:stats|bars)">/g) ?? [])
     .length;
   return before - after;
+}
+
+// ─── Image uniqueness ───────────────────────────────
+
+/**
+ * A figure or a bare image, in document order.
+ *
+ * `figure` wins because dropping a picture without its caption leaves a
+ * sentence describing a photo that is no longer there.
+ */
+const IMAGE_BLOCK = /<figure[\s\S]*?<\/figure>|<img\b[^>]*>/gi;
+const SRC_ATTR = /\ssrc="([^"]+)"/i;
+
+/**
+ * The Unsplash identity inside a CDN URL; null for any other host.
+ *
+ * The whole pathname, matching `unsplashPhotoId()` — some CDN paths have more
+ * than one segment (`/flagged/photo-…`), and truncating to the first one made
+ * every such photo share the key "flagged".
+ */
+function unsplashSlug(url: string): string | null {
+  try {
+    const { hostname, pathname } = new URL(url);
+    if (hostname !== "images.unsplash.com") return null;
+    return pathname.slice(1) || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Remove any image already used elsewhere in the blog, or earlier in this body.
+ *
+ * Measured 2026-12-12: 4 URLs appeared in more than one place across the 8
+ * posts and `human-va-vs-ai-assistant-creedava-hybrid` showed its own cover
+ * again in its body. The cause was two-fold — dedupe compared Unsplash's API id
+ * against CDN slugs so it never matched, and the curated top-up pool did not
+ * exclude the cover. Both are fixed, but a prompt is still a request, so the
+ * body is checked mechanically before it can be stored.
+ *
+ * Non-Unsplash images are left alone: this enforces the shared photo pool, not
+ * a general rule about markup.
+ */
+export function stripRepeatedImages(
+  html: string,
+  alreadyUsed: Iterable<string> = [],
+): { html: string; dropped: number } {
+  if (!html) return { html: "", dropped: 0 };
+
+  const seen = new Set<string>();
+  for (const url of alreadyUsed) {
+    const slug = unsplashSlug(url);
+    if (slug) seen.add(slug);
+  }
+
+  let dropped = 0;
+  const out = html.replace(IMAGE_BLOCK, (block: string) => {
+    const src = block.match(SRC_ATTR);
+    if (!src?.[1]) return block;
+    const slug = unsplashSlug(src[1]);
+    if (!slug) return block;
+    if (seen.has(slug)) {
+      dropped += 1;
+      return "";
+    }
+    seen.add(slug);
+    return block;
+  });
+
+  return { html: out, dropped };
 }

@@ -51,12 +51,23 @@ interface RawPhoto {
   user?: { name?: string; username?: string; links?: { html?: string } };
 }
 
-/** Photo id from an `images.unsplash.com` URL; null for any other host. */
+/**
+ * Photo identity from an `images.unsplash.com` URL; null for any other host.
+ *
+ * This is the whole pathname, not its first segment. Measured 2026-12-12,
+ * Unsplash returns CDN paths like `/39/lIZrwvbeRuuzqOoWJUEn_…-5.jpg` and
+ * `/flagged/photo-1553267252-…`; taking the first segment produced the keys `39`
+ * and `flagged`, which are not image URLs at all. `/39?w=1200` is a 404, and
+ * every `flagged` photo collided into one key. The full path is both a working
+ * URL and a unique identity.
+ *
+ * Kept identical to `lib/server/unsplash.ts`; the parity test pins both.
+ */
 export function unsplashPhotoId(url: string): string | null {
   try {
     const { hostname, pathname } = new URL(url);
     if (hostname !== PHOTO_HOST) return null;
-    return pathname.slice(1).split("/")[0] || null;
+    return pathname.slice(1) || null;
   } catch {
     return null;
   }
@@ -70,10 +81,25 @@ export function unsplashCdnUrl(photoId: string): string {
 function photoIdFromRaw(raw: string | undefined, fallback: string): string {
   if (!raw) return fallback;
   try {
-    return new URL(raw).pathname.slice(1).split("/")[0] || fallback;
+    return new URL(raw).pathname.slice(1) || fallback;
   } catch {
     return fallback;
   }
+}
+
+/**
+ * The identity a photo is de-duplicated on.
+ *
+ * Unsplash returns two different ids for one photo: `photo.id` is the API id
+ * (`8YG31Xn4dSw`) and the CDN path segment is a separate slug
+ * (`photo-1537511446984-935f663eb1f4`). `unsplashPhotoId()` derives the slug
+ * from a stored URL, so every comparison must use the slug too.
+ *
+ * This used to compare `photo.id` against a Set of slugs, which never matched —
+ * de-duplication was silently dead and every post took the top search result.
+ */
+function photoKey(photo: RawPhoto): string {
+  return photoIdFromRaw(photo.urls?.raw, photo.id ?? "");
 }
 
 function creditOf(photo: RawPhoto): UnsplashCredit {
@@ -108,18 +134,81 @@ export function pickUnusedPhotos(
     if (!photo.id || photo.premium) continue;
     // Unsplash+ results live on plus.unsplash.com and are not part of a free
     // subscription, so they would render as broken images.
-    if (used.has(photo.id)) continue;
-    used.add(photo.id);
+    const key = photoKey(photo);
+    if (!key || used.has(key)) continue;
+    used.add(key);
 
     picked.push({
-      url: unsplashCdnUrl(photoIdFromRaw(photo.urls?.raw, photo.id)),
-      photoId: photo.id,
+      url: unsplashCdnUrl(key),
+      photoId: key,
       credit: creditOf(photo),
       downloadLocation: photo.links?.download_location,
     });
   }
 
   return picked;
+}
+
+/**
+ * Unsplash search degrades to ZERO results as a query grows.
+ *
+ * Measured 2026-12-12 against the live API:
+ *   "virtual assistant business support"        → 12 free results
+ *   "Virtual Assistant AI Assistant Small Bus…" →  0
+ *   "CreedaVA: The Right Choice for Your Busi…" →  0
+ *
+ * A zero-result search is not an error, so it used to fall through to the
+ * curated pool and store a cover with `credit: null` — silently violating the
+ * attribution requirement. Every post that lacked a credit had been generated
+ * from a title-length phrase.
+ *
+ * Kept identical to `lib/server/unsplash.ts`; the parity test pins both.
+ */
+const MAX_QUERY_WORDS = 3;
+
+const STOPWORDS = new Set([
+  "the", "a", "an", "and", "or", "but", "for", "to", "of", "in", "on", "at",
+  "by", "with", "from", "your", "you", "our", "how", "why", "what", "is", "are",
+  "it", "that", "this", "be", "best", "top", "vs",
+]);
+
+/** The shortest query likely to return results, for a retry after a miss. */
+export function simplifyQuery(query: string): string {
+  return query
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter((word) => word.length > 1 && !STOPWORDS.has(word))
+    .slice(0, MAX_QUERY_WORDS)
+    .join(" ");
+}
+
+/** One search request. Returns [] rather than throwing — a cover is not worth a failure. */
+async function searchOnce(searchTerm: string, apiKey: string): Promise<RawPhoto[]> {
+  const params = new URLSearchParams({
+    query: searchTerm,
+    orientation: "landscape",
+    per_page: String(MAX_PER_PAGE),
+    content_filter: "high",
+  });
+
+  try {
+    const res = await fetch(`${SEARCH_URL}?${params}`, {
+      headers: { Authorization: `Client-ID ${apiKey}`, "Accept-Version": "v1" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      console.warn("[seo-agent] unsplash search failed:", res.status, res.statusText);
+      return [];
+    }
+
+    const data = (await res.json()) as { results?: RawPhoto[] };
+    return data.results ?? [];
+  } catch (err) {
+    console.warn("[seo-agent] unsplash search threw:", err);
+    return [];
+  }
 }
 
 /**
@@ -135,30 +224,20 @@ export async function searchUnsplashPhotos(
   const searchTerm = query.trim().slice(0, 200);
   if (!options.apiKey || !searchTerm || options.count < 1) return [];
 
-  const params = new URLSearchParams({
-    query: searchTerm,
-    orientation: "landscape",
-    per_page: String(Math.min(MAX_PER_PAGE, Math.max(options.count * 3, 12))),
-    content_filter: "high",
-  });
+  const usedPhotoIds = [...options.usedPhotoIds ?? []];
 
-  try {
-    const res = await fetch(`${SEARCH_URL}?${params}`, {
-      headers: { Authorization: `Client-ID ${options.apiKey}`, "Accept-Version": "v1" },
-      cache: "no-store",
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-    if (!res.ok) {
-      console.warn("[seo-agent] unsplash search failed:", res.status, res.statusText);
-      return [];
-    }
+  const picked = pickUnusedPhotos(
+    await searchOnce(searchTerm, options.apiKey),
+    usedPhotoIds,
+    options.count,
+  );
+  if (picked.length > 0) return picked;
 
-    const data = (await res.json()) as { results?: RawPhoto[] };
-    return pickUnusedPhotos(data.results ?? [], options.usedPhotoIds ?? [], options.count);
-  } catch (err) {
-    console.warn("[seo-agent] unsplash search threw:", err);
-    return [];
-  }
+  // A long query returns nothing at all; retry once with a short one.
+  const short = simplifyQuery(searchTerm);
+  if (!short || short === searchTerm) return [];
+
+  return pickUnusedPhotos(await searchOnce(short, options.apiKey), usedPhotoIds, options.count);
 }
 
 /**

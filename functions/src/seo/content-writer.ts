@@ -33,6 +33,7 @@ import {
   countUnsourcedBlocks,
   linkCitations,
   normalizeReferences,
+  stripRepeatedImages,
   stripUnsourcedFigures,
   type DraftReference,
 } from "./blog-body";
@@ -323,11 +324,13 @@ async function resolveImages(keyword: string, usedImages: string[]): Promise<Dra
 
     if (photos.length > 1) {
       const [cover, ...body] = photos;
+      const coverUrl = cover!.url;
       return {
-        cover: { url: cover!.url, credit: cover!.credit },
+        cover: { url: coverUrl, credit: cover!.credit },
         body: topUpBodyImages(
           body.map((photo) => ({ url: photo.url, label: photo.credit.name })),
           usedImages,
+          coverUrl,
         ),
         photos,
         short: false,
@@ -351,9 +354,17 @@ async function resolveImages(keyword: string, usedImages: string[]): Promise<Dra
 }
 
 /** Fill the body up to the bottom of the 4–6 range from the curated pool. */
-function topUpBodyImages(body: DraftImage[], usedImages: string[]): DraftImage[] {
+function topUpBodyImages(
+  body: DraftImage[],
+  usedImages: string[],
+  coverUrl: string,
+): DraftImage[] {
   if (body.length >= MIN_BODY_IMAGES) return body;
-  const exclude = [...usedImages, ...body.map((image) => image.url)];
+  // The cover must be excluded too. `usedImages` only holds OTHER posts'
+  // images — this post's cover was chosen moments ago and is not in it, so
+  // without this the top-up could hand back the cover as a body image and the
+  // article would show the same picture twice.
+  const exclude = [...usedImages, coverUrl, ...body.map((image) => image.url)];
   return [...body, ...pickBodyImages(MIN_BODY_IMAGES - body.length, exclude)];
 }
 
@@ -486,20 +497,31 @@ to fill a references array that did not exist.
 - Never invent a source. Three real references beat eight plausible ones.`;
   const result = await model.generateContent(prompt);
   const raw = result.response.text();
-  const cleaned = raw
+  const json = raw
     .replace(/```(?:json)?\s*/g, "")
     .replace(/```\s*$/g, "")
     .trim();
-  const parsed = JSON.parse(cleaned) as Partial<BlogDraft>;
+  const parsed = JSON.parse(json) as Partial<BlogDraft>;
   if (!parsed.title || !parsed.content) return null;
   const references = normalizeReferences(parsed.references);
-  // Strip first, then link: a figure that was deleted cannot leave a dangling
-  // citation behind, and linking before stripping could point at a marker whose
-  // reference never survived.
-  const content = linkCitations(
+  // Strip first, then de-duplicate, then link. A deleted figure cannot leave a
+  // dangling citation behind, and a deleted image cannot break a marker whose
+  // reference already survived.
+  const body = stripRepeatedImages(
     stripUnsourcedFigures(String(parsed.content)),
-    references.length,
+    usedImages,
   );
+  const content = linkCitations(body.html, references.length);
+
+  if (body.dropped > 0) {
+    console.warn(
+      "[seo-agent] removed",
+      body.dropped,
+      "repeated image(s) from",
+      keyword,
+      "— another post or an earlier section already shows it.",
+    );
+  }
 
   // The cover is reserved before generation rather than chosen by the model, so
   // it cannot collide with a body image — the failure mode that produced the

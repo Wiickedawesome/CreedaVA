@@ -140,3 +140,73 @@ describe("trackUnsplashDownloads", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
+
+describe("de-duplication uses the id the rest of the app stores", () => {
+  /**
+   * The fixture above sets `id` and the CDN slug to the same string, which is
+   * how a real network failure hid for months: Unsplash actually returns two
+   * different ids, so comparing `photo.id` against a slug never matched and
+   * every post silently took the top search result.
+   *
+   * Measured 2026-12-12 on the live API: `id` was `8YG31Xn4dSw` while the CDN
+   * path was `photo-1537511446984-935f663eb1f4`.
+   */
+  const realistic = (apiId: string, slug: string) => ({
+    id: apiId,
+    urls: { raw: `https://images.unsplash.com/${slug}?ixid=abc` },
+    links: { download_location: `https://api.unsplash.com/photos/${apiId}/download` },
+    user: { name: "A Photographer", username: "aphoto", links: { html: "https://unsplash.com/@aphoto" } },
+  });
+
+  test("skips a result whose CDN slug is already used", () => {
+    const results = [realistic("apiA", "photo-aaa"), realistic("apiB", "photo-bbb")];
+
+    // The exclusion list comes from stored URLs, i.e. CDN slugs.
+    const picked = pickUnusedPhotos(results, ["photo-aaa"], 1);
+
+    expect(picked.map((photo) => photo.photoId)).toEqual(["photo-bbb"]);
+  });
+
+  test("stores the CDN slug as photoId so the next run can skip it", () => {
+    const [picked] = pickUnusedPhotos([realistic("apiA", "photo-aaa")], [], 1);
+
+    // photoId must round-trip through unsplashPhotoId() from the stored URL, or
+    // the exclusion list for the next post is built from values that never match.
+    expect(picked!.photoId).toBe("photo-aaa");
+    expect(unsplashPhotoId(picked!.url)).toBe(picked!.photoId);
+  });
+
+  test("never returns the same photo twice in one search", () => {
+    const results = [realistic("apiA", "photo-aaa"), realistic("apiA", "photo-aaa")];
+
+    expect(pickUnusedPhotos(results, [], 2)).toHaveLength(1);
+  });
+
+  test("keeps the whole CDN path when it has more than one segment", () => {
+    // Measured 2026-12-12: 3 of 30 results for "Business Intelligence" had paths
+    // like `/39/…jpg` and `/flagged/photo-…`. Taking only the first segment
+    // produced `/39?w=1200`, which is a 404, and made every flagged photo share
+    // the key "flagged".
+    const results = [
+      realistic("apiA", "flagged/photo-aaa"),
+      realistic("apiB", "flagged/photo-bbb"),
+    ];
+
+    const picked = pickUnusedPhotos(results, [], 2);
+
+    expect(picked.map((photo) => photo.photoId)).toEqual([
+      "flagged/photo-aaa",
+      "flagged/photo-bbb",
+    ]);
+    expect(picked[0]!.url).toContain("images.unsplash.com/flagged/photo-aaa");
+  });
+
+  test("deduplicates multi-segment photos by their full path", () => {
+    const results = [realistic("apiA", "flagged/photo-aaa"), realistic("apiB", "flagged/photo-bbb")];
+
+    // Both start with "flagged"; only the full path distinguishes them.
+    expect(pickUnusedPhotos(results, ["flagged/photo-aaa"], 2).map((p) => p.photoId)).toEqual([
+      "flagged/photo-bbb",
+    ]);
+  });
+});

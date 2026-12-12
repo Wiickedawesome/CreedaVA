@@ -5,6 +5,7 @@ import {
   countUnsourcedBlocks,
   linkCitations,
   normalizeReferences,
+  stripRepeatedImages,
   stripUnsourcedFigures,
 } from "../src/seo/blog-body";
 
@@ -148,5 +149,58 @@ describe("parity with the app copy", () => {
 
   test("both treat a missing reference as fatal to the link, not the post", () => {
     expect(appSource).toContain("index > referenceCount");
+  });
+});
+
+describe("stripRepeatedImages", () => {
+  const url = (slug: string) => `https://images.unsplash.com/${slug}?w=1200&h=675&fit=crop&q=80`;
+  const figure = (slug: string, caption: string) =>
+    `<figure><img src="${url(slug)}" alt="a"><figcaption>${caption}</figcaption></figure>`;
+
+  test("keeps a figure whose photo is new", () => {
+    const html = figure("photo-aaa", "First");
+
+    expect(stripRepeatedImages(html)).toEqual({ html, dropped: 0 });
+  });
+
+  test("drops the whole figure, caption included, when the photo was used", () => {
+    const html = `${figure("photo-aaa", "Seen elsewhere")}\n<p>After</p>`;
+    const result = stripRepeatedImages(html, [url("photo-aaa")]);
+
+    // Removing only the <img> would leave a caption describing a missing photo.
+    expect(result.html).not.toContain("figcaption");
+    expect(result.html).not.toContain("Seen elsewhere");
+    expect(result.html).toContain("<p>After</p>");
+    expect(result.dropped).toBe(1);
+  });
+
+  test("keeps the first use and drops the second within one body", () => {
+    const html = `${figure("photo-aaa", "One")}${figure("photo-aaa", "Two")}`;
+    const result = stripRepeatedImages(html);
+
+    expect(result.html).toContain("One");
+    expect(result.html).not.toContain("Two");
+    expect(result.dropped).toBe(1);
+  });
+
+  test("drops a bare <img> that repeats a figure above it", () => {
+    const html = `${figure("photo-aaa", "F")}<p><img src="${url("photo-aaa")}" alt="x"></p>`;
+    const result = stripRepeatedImages(html);
+
+    expect(result.html.match(/photo-aaa/g)).toHaveLength(1);
+    expect(result.dropped).toBe(1);
+  });
+
+  test("leaves an image on another host alone", () => {
+    const html = '<img src="https://creedava.com/images/local.png" alt="x">';
+
+    expect(stripRepeatedImages(html, ["https://creeda.va/images/local.png"])).toEqual({
+      html,
+      dropped: 0,
+    });
+  });
+
+  test("reports nothing dropped for an empty body", () => {
+    expect(stripRepeatedImages("", [url("photo-aaa")])).toEqual({ html: "", dropped: 0 });
   });
 });
