@@ -303,6 +303,37 @@ and the owner was unavailable to approve:
 | 6 | 7 of 8 posts are English-only | Needs a translation backfill decision |
 | 7 | No such thing as "rewrite an existing post" | New capability, needs sign-off |
 
+## The citation fix is deployed but cannot be seen live yet
+
+Measured after the deploy: **none of the 3 published posts stores `references`.**
+All 5 posts that do store them are drafts, and drafts now return a real 404.
+
+So `linkCitations` is deployed and proven by test — including one that runs the
+real `linkCitations → demoteBodyH1 → rebuildArticleBody` pipeline on a stored body
+shape and asserts the anchors survive the whitelist rebuild — but **no published
+page shows a clickable citation until a post with references is published.**
+
+That makes publishing one of the 5 drafts the natural next step, and it should be
+the first thing checked afterwards: open it and confirm `[1]` is a link.
+
+---
+
+# Deployed and verified (2026-12-12)
+
+| Commit | Contents |
+|---|---|
+| `2204c4d` | Audit + citation/unsourced-figure/404 fixes |
+| `3c36157` | Admin preview links citations the same way |
+| `2397092` | No metadata for a post that 404s |
+
+| Target | Verified |
+|---|---|
+| Functions | deployed; `seoAgentSun`, `seoAgentRun`, `onSeoRunRequested` updated with the new writer |
+| App Hosting | `creeda-va-host-build-2026-12-12-003` |
+| `/news/total-nonexistent-slug-xyz` | **404** (was 200 + self-canonical) |
+| `/news/stop-being-busy-start-growing-time-audit` (real draft) | **404** (was 200 + self-canonical) |
+| `/news/creedava-right-choice` (published) | 200 |
+
 ---
 
 # Verification
@@ -312,8 +343,10 @@ and the owner was unavailable to approve:
 | `npx tsc --noEmit` | clean |
 | `npx tsc -p functions/tsconfig.json --noEmit` | clean |
 | `npm run lint` | clean |
-| app tests | **693 passed / 61 files** (was 680) |
+| app tests | **696 passed / 61 files** (was 680) |
 | functions tests | **231 passed / 17 files** (was 211) |
+| `npm run build` | clean |
 | `npm run sync:content-rules:check` | in sync |
 | `npm run sync:thumbnails:check` | in sync |
+
 

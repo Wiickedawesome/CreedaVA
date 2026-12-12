@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { linkCitations, unsourcedFigures } from "@/lib/utils/blog-citations";
+import { rebuildArticleBody } from "@/lib/utils/article-body";
+import { demoteBodyH1 } from "@/lib/utils/blog-content";
 
 const stat = (value: string, label: string) =>
   `<div class="mk-stat"><strong>${value}</strong><span>${label}</span></div>`;
@@ -47,6 +49,44 @@ describe("linkCitations", () => {
     expect(linkCitations("<p>Growth in [2025] was flat.</p>", 3)).toBe(
       "<p>Growth in [2025] was flat.</p>",
     );
+  });
+});
+
+describe("through the real article pipeline", () => {
+  /**
+   * The page runs `linkCitations` → `demoteBodyH1` → `rebuildArticleBody`. The
+   * last step rebuilds the body from a tag whitelist, so the anchors only matter
+   * if they survive it — this composes the real functions on a real stored body
+   * shape rather than asserting the helper in isolation.
+   */
+  const stored = [
+    "<h1>The True Cost of DIY Admin</h1>",
+    "<p>Owners spend 41% of their time on admin [1].</p>",
+    '<div class="mk-stats"><div class="mk-stat"><strong>$1,200</strong>',
+    "<span>missed revenue per week [2]</span></div></div>",
+    "<p>Delegation lifts output [3].</p>",
+  ].join("\n");
+
+  const render = (references: number): string =>
+    rebuildArticleBody(demoteBodyH1(linkCitations(stored, references)));
+
+  it("keeps a clickable citation after the body is rebuilt", () => {
+    expect(render(3)).toContain('<a href="#source-1">[1]</a>');
+    expect(render(3)).toContain('<a href="#source-2">[2]</a>');
+    expect(render(3)).toContain('<a href="#source-3">[3]</a>');
+  });
+
+  it("leaves no bare marker behind when every reference exists", () => {
+    expect(render(3)).not.toMatch(/\[\d\](?!<\/a>)/);
+  });
+
+  it("keeps an orphan marker as plain text through the rebuild", () => {
+    expect(render(1)).toMatch(/\[3\]/);
+    expect(render(1)).not.toContain('href="#source-3"');
+  });
+
+  it("still demotes the body h1", () => {
+    expect(render(3)).not.toContain("<h1");
   });
 });
 
