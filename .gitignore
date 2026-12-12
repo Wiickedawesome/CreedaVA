@@ -70,3 +70,7 @@ Desktop.ini
 
 # Lighthouse CI reports
 .lighthouseci/
+
+# Pre-write Firestore snapshots (may contain content dumps)
+.es-restore.json
+*.restore.json
