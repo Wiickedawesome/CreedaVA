@@ -1,7 +1,5 @@
 "use client";
 
-import { buildTrainedPrompt } from "@/lib/utils/ai-system-prompt";
-import type { TrainedPrompt } from "@/lib/utils/ai-system-prompt";
 import React, { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useCollection } from "@/hooks/useCollection";
@@ -17,12 +15,17 @@ import {
 } from "@/components/admin";
 import type { Column } from "@/components/admin";
 import { Button, Input } from "@/components/ui";
-import { AIPromptButton } from "@/components/admin";
 import { cloudFetchSearchConsoleData } from "@/lib/firebase/cloud-functions";
-import { createWithId } from "@/lib/firebase/firestore";
+import { createWithId, fetchAll } from "@/lib/firebase/firestore";
 import type { DocumentData } from "firebase/firestore";
 import type { SEOKeyword } from "@/lib/types/content";
-import { parseAiJson } from "@/lib/utils/ai-json";
+import {
+  rankOpportunities,
+  type KeywordGapType,
+  type KeywordOpportunity,
+  type KeywordSerpFeatures,
+  type KeywordWinnability,
+} from "@/lib/utils/keyword-intelligence";
 import {
   rankDayKey,
   rankHistoryId,
@@ -49,29 +52,19 @@ const difficultyVariant: Record<string, "default" | "success" | "warning" | "err
   unverified: "default",
 };
 
-/** Instructions that keep suggestions anchored to observed demand. */
-function buildKeywordPrompt(topic: string, dataContext: string): TrainedPrompt {
-  return buildTrainedPrompt(
-    "SEO Keywords",
-    `Suggest 8-10 SEO keywords related to: "${topic}"
-
-` +
-      `Ground every suggestion in the data above. Prefer terms that extend the KEYWORD GAPS and ` +
-      `SEO KEYWORDS already listed, and reuse the business's real services and locations. Do not ` +
-      `propose unrelated industries, generic marketing buzzwords, or terms already in the tracked ` +
-      `keyword list.
-
-` +
-      `Return ONLY valid JSON: { "keywords": [{ "keyword": string, "searchIntent": "informational"|"commercial"|"transactional"|"navigational", "difficulty": "unverified", "suggestedTitle": string }] }
-
-` +
-      `Always set difficulty to "unverified": you are proposing an idea, not a measured estimate. ` +
-      `The SEO agent measures difficulty from Search Console position and SERP composition.
-
-No markdown fences.`,
-    dataContext,
-    { includeCompetitors: true },
-  );
+/**
+ * Turn a measured winnability band into the tracked keyword's difficulty.
+ *
+ * This is not a vendor difficulty score and must not be presented as one — it is
+ * SERP composition (who holds the top 10), which is the honest proxy available
+ * without a paid keyword index. `unverified` stays for rows where even that is
+ * missing.
+ */
+function difficultyFromBand(band: string | undefined): SEOKeyword["difficulty"] {
+  if (band === "winnable") return "low";
+  if (band === "contested") return "medium";
+  if (band === "unwinnable") return "high";
+  return "unverified";
 }
 
 export default function KeywordsSection() {
@@ -99,10 +92,13 @@ export default function KeywordsSection() {
   const [createForm, setCreateForm] = useState({ keyword: "", searchIntent: "informational", difficulty: "medium", suggestedTitle: "" });
 
   // AI generation
-  const [suggestions, setSuggestions] = useState<
-    { keyword: string; searchIntent: string; difficulty: string; suggestedTitle: string }[]
-  >([]);
+  // Measured opportunities, ranked from `keyword-gaps`. This replaced a Gemini
+  // prompt that invented 8–10 keywords per click: the chat, this page and the
+  // agent each had their own answer, and only the agent's was measured.
+  const [opportunities, setOpportunities] = useState<KeywordOpportunity[]>([]);
+  const [ranking, setRanking] = useState(false);
   const [suggestOpen, setSuggestOpen] = useState(false);
+  const [opportunityNote, setOpportunityNote] = useState<string | null>(null);
   const [fetchingConsole, setFetchingConsole] = useState(false);
   const [consoleData, setConsoleData] = useState<{
     queries: { query: string; clicks: number; impressions: number; ctr: number; position: number }[];
@@ -214,57 +210,91 @@ export default function KeywordsSection() {
     return k.keyword.toLowerCase().includes(q) || k.suggestedTitle?.toLowerCase().includes(q);
   });
 
-  async function handleAddKeyword(kw: {
-    keyword: string;
-    searchIntent: string;
-    difficulty: string;
-    suggestedTitle: string;
-  }) {
+  /** Rank the measured store. Never invents a row — an empty store says so. */
+  async function handleRankOpportunities() {
+    setRanking(true);
+    try {
+      const gaps = await fetchAll<Record<string, unknown>>("keyword-gaps");
+      const { opportunities: ranked, considered, merged } = rankOpportunities(
+        gaps.map((gap) => ({
+          id: typeof gap.id === "string" ? gap.id : undefined,
+          keyword: typeof gap.keyword === "string" ? gap.keyword : "",
+          type: (gap.type ?? "competitor-only") as KeywordGapType,
+          priority: typeof gap.priority === "number" ? gap.priority : null,
+          volume: typeof gap.volume === "number" ? gap.volume : null,
+          volumeSource: typeof gap.volumeSource === "string" ? gap.volumeSource : null,
+          winnability: (gap.winnability ?? null) as KeywordWinnability | null,
+          serpFeatures: (gap.serpFeatures ?? null) as KeywordSerpFeatures | null,
+          cluster: typeof gap.cluster === "string" ? gap.cluster : null,
+          seed: typeof gap.seed === "string" ? gap.seed : null,
+          modifier: typeof gap.modifier === "string" ? gap.modifier : null,
+          status: typeof gap.status === "string" ? gap.status : null,
+          currentPosition: typeof gap.currentPosition === "number" ? gap.currentPosition : null,
+        })),
+        "",
+        10,
+      );
+
+      const tracked = new Set(keywords.map((k) => k.keyword.toLowerCase()));
+      const untracked = ranked.filter((row) => !tracked.has(row.keyword.toLowerCase()));
+      setOpportunities(untracked);
+      setOpportunityNote(
+        considered === 0
+          ? "No measured keyword opportunities are stored yet. The SEO agent's keyword-discovery skill populates them; nothing was invented here."
+          : `${considered} measured terms ranked${merged > 0 ? `, ${merged} merged as the same SERP` : ""}.`,
+      );
+      setSuggestOpen(true);
+    } catch {
+      toast("Could not read keyword opportunities", "error");
+    } finally {
+      setRanking(false);
+    }
+  }
+
+  async function handleAddKeyword(opportunity: KeywordOpportunity) {
     try {
       await add({
-        keyword: kw.keyword,
-        searchIntent: kw.searchIntent as SEOKeyword["searchIntent"],
-        difficulty: kw.difficulty as SEOKeyword["difficulty"],
-        suggestedTitle: kw.suggestedTitle,
+        keyword: opportunity.keyword,
+        searchIntent: "commercial",
+        difficulty: difficultyFromBand(opportunity.winnability?.band),
+        suggestedTitle: opportunity.keyword,
         tracked: true,
       });
-      toast(`Added "${kw.keyword}"`);
-      // Remove from suggestions
-      setSuggestions((prev) => prev.filter((s) => s.keyword !== kw.keyword));
+      toast(`Added "${opportunity.keyword}"`);
+      setOpportunities((prev) => prev.filter((s) => s.keyword !== opportunity.keyword));
     } catch {
       toast("Failed to add keyword", "error");
     }
   }
 
   /**
-   * Accept every remaining suggestion at once.
+   * Accept every remaining opportunity at once.
    *
-   * Suggestions used to require one click each, so a good set of ten was ten
-   * round trips and usually abandoned halfway — which left the agent's gap and
-   * SERP skills with a thinner keyword list than the operator intended.
+   * One click each made a good set of ten ten round trips, usually abandoned
+   * halfway — which left the agent's gap and SERP skills with a thinner keyword
+   * list than the operator intended.
    */
   async function handleAddAllSuggestions() {
-    if (suggestions.length === 0) return;
+    if (opportunities.length === 0) return;
     setAddingAll(true);
     try {
       const tracked = new Set(keywords.map((k) => k.keyword.toLowerCase()));
       let added = 0;
-      const remaining = [...suggestions];
 
-      for (const suggestion of remaining) {
-        if (tracked.has(suggestion.keyword.toLowerCase())) continue;
+      for (const opportunity of opportunities) {
+        if (tracked.has(opportunity.keyword.toLowerCase())) continue;
         await add({
-          keyword: suggestion.keyword,
-          searchIntent: suggestion.searchIntent as SEOKeyword["searchIntent"],
-          difficulty: suggestion.difficulty as SEOKeyword["difficulty"],
-          suggestedTitle: suggestion.suggestedTitle,
+          keyword: opportunity.keyword,
+          searchIntent: "commercial",
+          difficulty: difficultyFromBand(opportunity.winnability?.band),
+          suggestedTitle: opportunity.keyword,
           tracked: true,
         });
-        tracked.add(suggestion.keyword.toLowerCase());
+        tracked.add(opportunity.keyword.toLowerCase());
         added++;
       }
 
-      setSuggestions([]);
+      setOpportunities([]);
       toast(added > 0 ? `Added ${added} keywords` : "All of those are already tracked");
     } catch {
       toast("Failed to add keywords", "error");
@@ -386,25 +416,13 @@ export default function KeywordsSection() {
       <PageHeader
         as="h2"
         title="Keywords"
-        description="Track SEO keywords and get AI-powered suggestions"
+        description="Track SEO keywords, and rank the opportunities the SEO agent measured"
         actions={
           <div className="flex items-center gap-2">
-          <AIPromptButton
-            section="Keyword AI"
-            description="Suggests keywords grounded in what the agent already measured — your gaps, tracked keywords and page audits."
-            placeholder="e.g. virtual assistant services, remote work, business outsourcing"
-            onResult={(raw) => {
-              try {
-                setSuggestions(
-                  parseAiJson<{ keywords?: { keyword: string; searchIntent: string; difficulty: string; suggestedTitle: string }[] }>(raw).keywords || [],
-                );
-                setSuggestOpen(true);
-              } catch {
-                toast("AI returned an unreadable response — try again", "error");
-              }
-            }}
-            buildPrompt={(input, dataContext) => buildKeywordPrompt(input, dataContext)}
-          />
+          <Button variant="outline" size="sm" onClick={handleRankOpportunities} isLoading={ranking}>
+            <svg className="w-4 h-4 mr-1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></svg>
+            Rank opportunities
+          </Button>
           <Button variant="outline" size="sm" onClick={handleFetchConsole} isLoading={fetchingConsole}>
             <svg className="w-4 h-4 mr-1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
             Search Console
@@ -662,17 +680,18 @@ export default function KeywordsSection() {
         </div>
       </Modal>
 
-      {/* AI Suggestions Modal */}
+      {/* Measured opportunities. Rows come from `keyword-gaps`; nothing here is
+          generated, and an empty store says so instead of showing invented terms. */}
       <Modal
         open={suggestOpen}
         onClose={() => setSuggestOpen(false)}
-        title="AI Keyword Suggestions"
+        title="Measured keyword opportunities"
         size="lg"
         footer={
           <>
-            {suggestions.length > 0 && (
+            {opportunities.length > 0 && (
               <Button size="sm" onClick={handleAddAllSuggestions} isLoading={addingAll}>
-                Add all {suggestions.length}
+                Add all {opportunities.length}
               </Button>
             )}
             <Button variant="outline" size="sm" onClick={() => setSuggestOpen(false)}>
@@ -681,19 +700,32 @@ export default function KeywordsSection() {
           </>
         }
       >
-        {suggestions.length === 0 ? (
-          <p className="text-sm text-gray-50 text-center py-6">All keywords added!</p>
+        {opportunityNote && (
+          <p className="text-xs text-gray-60 pb-3">{opportunityNote}</p>
+        )}
+        {opportunities.length === 0 ? (
+          <p className="text-sm text-gray-50 text-center py-6">
+            No untracked opportunities. Run the SEO agent&apos;s keyword discovery, then rank again.
+          </p>
         ) : (
           <div className="divide-y divide-border">
-            {suggestions.map((kw) => (
-              <div key={kw.keyword} className="flex items-center gap-3 py-3">
+            {opportunities.map((opportunity) => (
+              <div key={opportunity.keyword} className="flex items-start gap-3 py-3">
                 <div className="flex-1 min-w-0">
-                  <p className="font-medium text-sm text-gray-90">{kw.keyword}</p>
-                  <p className="text-xs text-gray-50 truncate">{kw.suggestedTitle}</p>
+                  <p className="font-medium text-sm text-gray-90">{opportunity.keyword}</p>
+                  <p className="text-xs text-gray-50">{opportunity.reason}</p>
                 </div>
-                <StatusBadge status={kw.searchIntent} variant={intentVariant[kw.searchIntent]} />
-                <StatusBadge status={kw.difficulty} variant={difficultyVariant[kw.difficulty]} />
-                <Button size="sm" variant="outline" onClick={() => handleAddKeyword(kw)}>
+                <StatusBadge
+                  status={opportunity.winnability?.band ?? "no measurement"}
+                  variant={
+                    opportunity.winnability?.band === "winnable"
+                      ? "success"
+                      : opportunity.winnability?.band === "contested"
+                        ? "warning"
+                        : "default"
+                  }
+                />
+                <Button size="sm" variant="outline" onClick={() => handleAddKeyword(opportunity)}>
                   + Add
                 </Button>
               </div>

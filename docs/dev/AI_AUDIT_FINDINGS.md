@@ -338,7 +338,7 @@ Default fallback: `buildFullContext` with leads + tasks for unmatched routes. �
 | 17 | `generateTextGrounded()` — Google Search grounding | ✅ | Calls proxy with `type: "grounded"`, returns text + sources |
 | 18 | `generateJSON<T>()` — typed JSON with fence stripping | ✅ | Parses response, handles markdown code fences |
 | 19 | `generateBlogPost()` — blog content | ✅ | Uses `buildContentPrompt()` with title, keywords, language, tone |
-| 20 | `suggestKeywords()` — keyword research | ✅ | Returns structured keyword suggestions |
+| 20 | ~~`suggestKeywords()` — keyword research~~ | ❌ | **DELETED 2026-12-12.** It returned invented keywords labelled `unverified`. One keyword source now: the measured `keyword-gaps` store. |
 | 21 | `analyzeSEO()` — SEO analysis | ✅ | Analyzes URL content for SEO quality |
 | 22 | `generateSocialPosts()` — social media content | ✅ | Multi-platform social post generation |
 | 23 | `generateEmail()` — email drafting | ✅ | Subject + body generation with context |
@@ -454,8 +454,8 @@ Default fallback: `buildFullContext` with leads + tasks for unmatched routes. �
 | 1 | `runSEOAnalysis()` in ai-engine.ts | ✅ | Returns `SEOAnalysisResult` with 5 categories, quick wins, content gaps |
 | 2 | `generatePageSEO()` in ai-engine.ts | ✅ | SEO metadata (title, description, keywords) with optional auto-save |
 | 3 | `analyzeSEO()` in ai.ts | ✅ | Basic SEO analysis function |
-| 4 | `suggestKeywords()` in ai.ts | ✅ | Keyword research and suggestion |
-| 5 | SEO tools for chat: `run_seo_audit`, `generate_page_seo`, `suggest_keywords` | ✅ | All declared in ai-tools.ts with appropriate risk levels (draft/read-only) |
+| 4 | ~~`suggestKeywords()` in ai.ts~~ | ❌ | **DELETED 2026-12-12** — it invented keywords. Replaced by `rankOpportunities()` over the measured `keyword-gaps` store. |
+| 5 | SEO tools for chat: `run_seo_audit`, `generate_page_seo`, `get_keyword_opportunities` | ✅ | All declared in ai-tools.ts with appropriate risk levels (draft/read-only). `suggest_keywords` was removed — it was a second, invented keyword source. |
 | 6 | `fetch_search_console_data` tool | ✅ | Read-only tool for real Search Console data |
 | 7 | SEO context builder (`buildSEOContext`) | ✅ | Loads blog, keywords, seoAudits, landingPages |
 | 8 | Keyword context builder (`buildKeywordContext`) | ✅ | Loads keywords, blog, seoAudits |

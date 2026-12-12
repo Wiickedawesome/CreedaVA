@@ -168,10 +168,34 @@ Standalone login page (no nav/footer). Supports Google sign-in restricted to `@c
 
 ### AI (Gemini)
 
+- All model calls go through `/api/ai` so the key never reaches the browser.
 - Firebase AI SDK with Gemini 2.5 Flash
 - Auto-translates forum/blog content to supported locales
 - Lazy-loaded to reduce bundle size (`ai-lazy.ts`)
 - Two modes: fire-and-forget (after create) and on-demand (first view)
+
+**Retrieval (`/api/knowledge`)** — the assistant answers from Creeda's own corpus
+using semantic search, not keyword matching:
+
+| Piece | Where |
+|---|---|
+| chunking (900 chars, 150 overlap) | `lib/utils/text-chunks.ts` |
+| embeddings (`gemini-embedding-001`, 768 dims) | `lib/server/embeddings.ts` |
+| exact kNN over stored vectors | `app/api/knowledge/route.ts` |
+| vectors | `ai-embeddings` (default-deny in rules; admin SDK only) |
+| backfill | `scripts/backfill-embeddings.mjs --apply` |
+
+Exact kNN, deliberately: at a few thousand chunks it beats an ANN index and
+needs no index to exist. Past ~10k chunks, swap in `findNearest`; the vectors are
+already the right shape. Keyword ranking remains as an explicit fallback.
+
+**Keyword intelligence** — one source, and it is measured:
+
+`keyword-gaps` (written by the SEO agent from Search Console and live SERPs) is
+ranked by `lib/utils/keyword-intelligence.ts`. Both the chat tool
+`get_keyword_opportunities` and the admin Keywords page read that one ranker.
+Nothing generates keywords, and a term with no volume says "volume not measured"
+rather than showing a zero.
 
 ---
 

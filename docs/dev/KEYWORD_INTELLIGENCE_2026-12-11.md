@@ -89,12 +89,23 @@ skipped. Worst case ~96 queries/month against a 2,000/month free tier.
 
 ## One keyword pipeline
 
+> **SUPERSEDED 2026-12-12.** The two AI suggestion paths described below were
+> deleted. `suggestKeywords()` in `lib/firebase/ai.ts` is gone, the chat's
+> `suggest_keywords` tool is gone, and the admin Keywords page no longer prompts a
+> model at all — it ranks `keyword-gaps` through
+> `lib/utils/keyword-intelligence.ts`. There is now one keyword source and it is
+> measured. See the sixth pass in `BLOG_AUDIT_2026-12-12.md`.
+
 `SEOKeyword.difficulty` gained `"unverified"`. Both AI suggestion paths (admin
 Keywords page and the chat `suggest_keywords` tool) now emit `unverified` and
 their prompts say difficulty is measured by the agent, not guessed. The "By
 Difficulty" chart includes the band so the percentages still total 100%.
 Search-Console-sourced keywords keep position-derived difficulty, because that
 is a measurement.
+
+**What actually replaced this:** `difficultyFromBand()` maps the measured
+winnability band to low / medium / high. That mapping is SERP composition, not a
+vendor difficulty index, and the code says so.
 
 ## Verified
 
