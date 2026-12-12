@@ -290,18 +290,110 @@ anchor shape match, so the duplication cannot rot silently.
 
 # Still open — needs an owner decision
 
-These were **not** done, because each one changes live content or business policy
-and the owner was unavailable to approve:
-
-| # | Item | Why it was not done |
+| # | Item | Status after the 2026-12-12 second pass |
 |---|---|---|
-| 1 | The 3 published posts still fail the contract | Rewriting live pages needs approval on approach (in place vs unpublish) |
-| 2 | The live `ready-to-grow` post still shows 40% / 90% / 20+ | Existing data; stripping it is a content edit, not a code fix |
-| 3 | 5 drafts still under 1,500 words, none at 4 images | Same — needs a rewrite run |
-| 4 | 4 posts still lack a cover credit | Photographer names cannot be invented; needs the source URL resolved |
-| 5 | 6 stored `metaDescription` values still exceed 170 | Data, not code |
-| 6 | 7 of 8 posts are English-only | Needs a translation backfill decision |
-| 7 | No such thing as "rewrite an existing post" | New capability, needs sign-off |
+| 1 | The 3 published posts still fail the contract | **OPEN** — needs the rewrite |
+| 2 | The live `ready-to-grow` post still shows 40% / 90% / 20+ | **FIXED** — the blocks were removed from storage and verified absent on the live page |
+| 3 | 5 drafts still under 1,500 words, none at 4 images | **OPEN** — needs the rewrite |
+| 4 | 4 posts still lack a cover credit | **FIXED** — 8 of 8 credited, each with a unique photo |
+| 5 | 6 stored `metaDescription` values still exceed 170 | **FIXED** — 0 of 8 exceed it now |
+| 6 | 7 of 8 posts are English-only | **OPEN** — needs a translation backfill decision |
+| 7 | No such thing as "rewrite an existing post" | **OPEN** — still the blocker for items 1 and 3 |
+
+## Corrections to the first pass
+
+Two claims in the first pass were wrong and are corrected here:
+
+- Finding L said "agencies in 2027" was stale copy. It is **not**: the audit ran
+  in December 2026, so 2027 is the upcoming year. Only the `2025` references in
+  `january-reset-operational-support-new-year` were actually stale, and they are
+  now corrected to 2027.
+- Finding F said every published post showed an Unsplash cover with
+  `featuredImageCredit: null`. That was right for the 3 published posts, but the
+  first pass's decoder could not read a map-typed field, so it wrongly reported
+  the same for the drafts. Four drafts did carry credits. The measured state is
+  now: **8 of 8 credited.**
+
+---
+
+# Second pass (2026-12-12) — the image defect the first pass missed
+
+De-duplication of Unsplash photos **had never worked**. It compared two
+different id spaces:
+
+| | |
+|---|---|
+| Unsplash API `photo.id` | `8YG31Xn4dSw` |
+| CDN path slug (what stored URLs contain) | `photo-1537511446984-935f663eb1f4` |
+
+The exclusion list was built from stored URLs — slugs — and compared against
+`photo.id`. It could never match, so every post took the top search result for
+its keyword. Measured before the fix: **4 URLs shared across the 8 posts, 7
+excess uses**, and `human-va-vs-ai-assistant-creedava-hybrid` showed its own
+cover again inside its body.
+
+Three further faults surfaced while fixing it:
+
+1. **The curated top-up pool did not exclude the cover.** `usedImages` holds
+   other posts' images only, so a short search could hand the cover back as a
+   body image.
+2. **Multi-segment CDN paths were truncated.** 3 of 30 results for "Business
+   Intelligence" had paths like `/39/lIZrwvbeRuuzqOoWJUEn_…-5.jpg` and
+   `/flagged/photo-1553267252-…`. Taking the first segment produced the key
+   `39`, whose URL is a **404**, and collapsed every `flagged` photo into one
+   key. Identity is now the whole path, which is both a working URL and unique.
+3. **Long queries return zero results.** Measured against the live API:
+
+   | Query | Free results |
+   |---|---|
+   | `virtual assistant business support` | 12 |
+   | `virtual assistant` | 12 |
+   | `Virtual Assistant AI Assistant Small Business` | **0** |
+   | `CreedaVA: The Right Choice for Your Business Growth` | **0** |
+
+   A zero-result search is not an error, so it fell through to the curated pool
+   and stored a cover with `credit: null`. **Every uncredited post had been
+   searched with a title-length phrase.** There is now a one-shot retry with a
+   three-word query.
+
+## Measured before → after
+
+| Property | Before | After |
+|---|---|---|
+| Posts with a cover credit | 4 / 8 | **8 / 8** |
+| `metaDescription` over 170 | 6 / 8 (max 229) | **0 / 8** |
+| Image URLs used more than once | 4 URLs, 7 excess uses | **0** |
+| Uncited metric blocks | 8 blocks across 7 posts | **0** |
+| Posts showing a fabricated figure | 7 / 8 | **0** |
+| Posts with balanced `<div>` markup | — | **8 / 8** |
+
+The published `creedava-right-choice` post was also shipping invented prices
+(`$4,800 / $3,200 / $1,600`) inside a metric strip, which the content rules ban
+outright ("never publish a rate or starting at $X"). That block is gone.
+
+`stripUnsourcedFigures` needed a structural fix too: it matched a fixed trailing
+`</div>` plus a lookahead for the next block tag, so a metric strip closing
+inside a wrapper **survived**. It now walks nested `<div>` tags, which makes the
+gate independent of surrounding markup.
+
+## Verified on the live site after deploy
+
+| Page | Result |
+|---|---|
+| `creedava-right-choice` | 200, `mk-stats`/`mk-bars` **0**, credit rendered |
+| `boost-growth-integrate-bi-daily-va-dashboard` | 200, **0**, credit rendered |
+| `ready-to-grow-contact-creedava-virtual-assistants-today` | 200, **0**, credit rendered, 3 body images |
+
+Gates after the change: `tsc` clean in both projects, eslint clean, **700 app
+tests / 61 files**, **242 functions tests / 17 files**.
+
+## What is still not fixed
+
+The **article bodies themselves** still miss the contract: 5 of 8 are under
+1,500 words, 5 have no FAQ block, and the 3 published posts store **zero
+references** — so the citation fix still has nothing to render. Reaching the
+contract needs `rewriteBlogPost(slug)`, which does not exist yet (item 7).
+
 
 ## The citation fix is deployed but cannot be seen live yet
 
