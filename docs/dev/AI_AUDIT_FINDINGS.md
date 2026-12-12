@@ -92,7 +92,7 @@ Every AI-related source file was read in full. Findings are assessed as:
 | 2 | `GEMINI_API_KEY` never in browser bundle | ✅ | `process.env.GEMINI_API_KEY` read only in route handler; not in any `NEXT_PUBLIC_*` var |
 | 3 | Firebase session cookie auth enforced | ✅ | `getUidFromSession()` calls `adminAuth.verifySessionCookie(session, true)` with revocation check |
 | 4 | Rate limiting applied before Gemini call | ✅ | `checkRateLimit(uid)` called after auth, before any Gemini model instantiation |
-| 5 | Consistent model version across all types | ✅ | `gemini-2.5-flash` used in all 4 code paths |
+| 5 | Consistent model version across all types | ✅ | One model: `gemini-3.8-flash` (2026-12-12; was `gemini-2.5-flash`) |
 | 6 | Custom Referer header set | ✅ | `{ Referer: "https://creedava.com" }` for API key HTTP referrer restrictions |
 | 7 | Error responses don't leak API key | ✅ Fixed | Generic error message returned; full error logged server-side |
 | 8 | Grounded search cost controlled | ✅ Fixed | `checkGroundedSearchLimit()` enforces 20/user/day cap |

@@ -968,3 +968,105 @@ article no longer exists.
   `scripts/fill-blog-faq-and-spanish.mjs`, which is manual. A draft written today
   publishes monolingual unless someone remembers to run it.
 
+# Eighth pass — the audit that found four silent defects
+
+Run after the seventh pass, when asked whether the whole SEO system was unified,
+working, not fake, and on the best technology. It was not all four, and every
+answer below is measured rather than inferred.
+
+## 1. `serp-analysis` produced nothing for two Wednesdays, and said it was fine
+
+| Run | Probed | Gaps written | Status recorded |
+|---|---|---|---|
+| 2026-08-12 → 2026-11-25 (16 runs) | 9–11 | 9–11 | completed |
+| 2026-12-02 | **0** | **0** | completed |
+| 2026-12-09 | **0** | **0** | completed |
+
+Cause: the skill ordered `keywords` by `impressions` in the query. **Firestore
+silently excludes documents that are missing the ordered field**, and 0 of 30
+`keywords` documents carry that field, so the query returned zero rows. The skill
+then reported `reason: no-tracked-keywords` — inside a run recorded as
+`completed`.
+
+It had worked for 16 consecutive weeks. Nothing in the file's git history (one
+commit, 2026-08-10) or in the documents' `createdAt`/`updatedAt` values explains
+the change, and that remains unexplained. The read no longer depends on it:
+ordering happens in memory, where a missing number cannot drop the keyword.
+
+Two related defects surfaced with it:
+
+- `keywords` documents carry **neither `rankingPage` nor `impressions`**, so
+  every competitor comparison was made against a word count of zero, inflating
+  every priority. Both now come from `rank-history`, which is the measured source.
+- `skipped` was folded into `completed` when a run was recorded, which is exactly
+  what let a fortnight of no-ops look healthy. Preserved now; the admin dashboard
+  already had the badge.
+
+**Proven live after deploying:** 20 keywords probed, 19 gaps written.
+
+## 2. Models were two generations behind
+
+Verified against the live model list rather than assumed. `gemini-3.8-flash` is
+the newest text model; the SEO writer, the `/api/ai` route and its fallback,
+remote config, the Spanish backfill and the brand planner are all current.
+
+Two traps came out of doing it properly:
+
+- **Gemini 3.x spends output on thinking by default.** A 23-token JSON reply was
+  truncated at 256 output tokens; with `thinkingBudget: 0` it completes. SDK
+  0.24.1 does not type the field, so it is attached explicitly.
+- **`gemini-3.8-flash` emitted invalid JSON at character 8,506** of a long
+  article. Prompt wording does not prevent that; `responseMimeType:
+  "application/json"` does. A malformed response now costs one attempt instead of
+  the whole draft, which was a regression introduced by the retry loop itself.
+
+**`gemini-embedding-002` is listed by the API and does not work** — `404 models/
+gemini-embedding-002 is not found for API version v1beta, or is not supported for
+embedContent`. The list endpoint is not evidence that a model is callable, and a
+swap would invalidate all 435 stored vectors. Embeddings stay on
+`gemini-embedding-001`, and the reason is now written next to the constant.
+
+## 3. Every generated image was invisible to de-duplication
+
+The writer emits HTML, so it escapes `&` as `&amp;` inside `src` attributes.
+Resolved Unsplash URLs hold a bare `&`, so `content.includes(url)` was **false for
+every image the model actually used**. Consequences, all silent:
+
+- `images` stored as `[]`, so the next post's exclusion list was empty and could
+  reuse the same photos;
+- no Unsplash download was reported, against their terms;
+- the image still rendered, because browsers decode `&amp;`, so nothing looked
+  broken.
+
+`bodyReferencesUrl()` in `blog-body.ts` now matches either form. **Proven live:**
+a regenerated draft stored 6 images, all of them real body images.
+
+## 4. A dead second blog writer
+
+`generateSEOBlogPost` → `generateAndSaveBlogPost` → `lazyGenerateAndSaveBlogPost`
+had zero callers and prompts hardcoding "2025". Removed, with its test.
+
+## Verification
+
+| Gate | Result |
+|---|---|
+| app tests | **725 passed / 63 files** |
+| functions tests | **294 passed / 23 files** (was 282/20) |
+| `npx tsc --noEmit` | clean both projects |
+| `npx eslint` on every touched file | clean |
+| live SERP | 20 probed / 19 gaps (was 0/0) |
+| live draft on 3.8-flash | 1,615 words, 9 sections, 6 images all recorded, first attempt |
+
+## Still open
+
+- **Ads volume** — `integrations/google-ads` has an empty `config`. Needs
+  `developerToken`, `clientId`, `clientSecret`, `refreshToken`, `customerId`.
+- **New drafts are English-only** — nothing writes `translations.es` on the agent
+  path; `scripts/fill-blog-faq-and-spanish.mjs` is manual.
+- **One abandoned run** — a `rank-history` run has said `in-progress` since
+  2026-11-30. Nothing reaps a run whose process died.
+- Two drafts from this session await review:
+  `hiring-a-bilingual-insurance-virtual-assistant-…` (2,634 words) and
+  `why-us-small-businesses-are-finding-a-better-alternative-…` (2,242 words),
+  plus `real-estate-virtual-assistant-without-an-accent-…` (1,615 words) and
+  `alternative-to-philippines-outsourced-administrative-support-…` (1,770 words).

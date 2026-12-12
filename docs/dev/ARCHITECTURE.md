@@ -18,7 +18,7 @@ CreedaVA is a virtual assistant services platform built with **Next.js 16** (App
 | Storage         | Firebase Storage                   |
 | Functions       | Firebase Cloud Functions (Node 24) |
 | Hosting         | Firebase App Hosting (SSR/Node)    |
-| AI              | Firebase AI (Gemini 2.0/2.5 Flash) |
+| AI              | Firebase AI (Gemini 3.8 Flash) |
 | i18n            | Custom dictionary system (EN/ES)   |
 | Testing         | Vitest + Testing Library           |
 
@@ -169,7 +169,14 @@ Standalone login page (no nav/footer). Supports Google sign-in restricted to `@c
 ### AI (Gemini)
 
 - All model calls go through `/api/ai` so the key never reaches the browser.
-- Firebase AI SDK with Gemini 2.5 Flash
+- Firebase AI SDK with Gemini 3.8 Flash. Gemini 3.x spends output tokens on
+  thinking unless `thinkingConfig: { thinkingBudget: 0 }` is set, and SDK 0.24.1
+  does not type that field, so it is passed through explicitly. The SEO writer
+  also sets `responseMimeType: "application/json"`: measured 2026-12-12, a long
+  article came back with an unescaped quote and failed to parse.
+- Embeddings stay on `gemini-embedding-001`. `gemini-embedding-002` is listed by
+  the API but answers `404 … not found for API version v1beta` — the list is not
+  evidence a model is callable.
 - Auto-translates forum/blog content to supported locales
 - Lazy-loaded to reduce bundle size (`ai-lazy.ts`)
 - Two modes: fire-and-forget (after create) and on-demand (first view)

@@ -48,7 +48,7 @@ series below.
 
 | Doc | Covers |
 |---|---|
-| [`BLOG_AUDIT_2026-12-12.md`](dev/BLOG_AUDIT_2026-12-12.md) | Seven passes over the blog: citations, image identity, invented figures, composition variety, the one-keyword-source + semantic-retrieval change, and the freshness trigger + on-demand drafting. **Start here.** |
+| [`BLOG_AUDIT_2026-12-12.md`](dev/BLOG_AUDIT_2026-12-12.md) | Eight passes over the blog: citations, image identity, invented figures, composition variety, one keyword source, semantic retrieval, the freshness trigger and on-demand drafting, and an audit that found four silent defects in the SEO surface. **Start here.** |
 | [`ONE_SEO_SYSTEM_2026-12-11.md`](dev/ONE_SEO_SYSTEM_2026-12-11.md) | Why there is one audit, one prompt source, and one metadata generator |
 | [`KEYWORD_INTELLIGENCE_2026-12-11.md`](dev/KEYWORD_INTELLIGENCE_2026-12-11.md) | Keyword discovery, winnability, volume. Its "One keyword pipeline" section is **superseded** — the AI suggestion paths were deleted on 12-12 |
 | [`ARTICLE_CONTRACT_AND_IMAGES_2026-12-11.md`](dev/ARTICLE_CONTRACT_AND_IMAGES_2026-12-11.md) | Word floor, visual floors, image uniqueness, prompt provenance |
