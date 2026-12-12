@@ -447,6 +447,97 @@ return 200.
 
 7 of 8 posts are English-only. Translation backfill was not done.
 
+---
+
+# Fourth pass — the images and the invented dashboards
+
+Two things the third pass got wrong, both found by looking at the live page
+rather than at a pass/fail count.
+
+## 1. The cover was a Hindu shrine
+
+`ready-to-grow-…` shipped a **Ganesha shrine with a tanpura** as its cover. The
+cause was mine: the rewrite passed the post **title** as the image search term,
+and Unsplash returns **zero** results for a 4+ word query, so the fallback cut it
+to three words — `ready grow contact` — which is not a description of anything,
+and Unsplash answered with a shrine. The retry logic fed itself garbage and
+nothing checked the result.
+
+Worse, the alt text was **fabricated by the model**, which had never seen the
+picture. It described "a clean desk setup" for whatever photo it was told about.
+
+**Fixed at the source**, not just in the data:
+
+| Change | Why |
+|---|---|
+| Queries are built from **tags**, not titles | A title contains the brand; Unsplash has no concept of it |
+| Brand words (`creedava`, `belize`, `va`, `contact`) stripped | They waste a word in a 3-word budget and return nothing |
+| Every candidate **reviewed visually** before use | The only check that would have caught the shrine |
+| Alt text **written by a human**, not the model | A model cannot describe a picture it has not seen |
+
+The 40 images now in use were reviewed on contact sheets and assigned by hand.
+
+## 2. Every post shipped a fake dashboard
+
+Each of the 8 posts had an `mk-mockup` panel full of **invented operating data**
+presented as a real dashboard — none measured, none cited:
+
+| Post | Claimed |
+|---|---|
+| `boost-growth-…` | "CreedaVA Operations · Daily BI Panel" — `$4,250` pipeline velocity, `98.4%` SLA |
+| `january-reset-…` | `142` unresolved holiday tickets, `38` bilingual inquiries |
+| `bilingual-…` | `42` inquiries, `1.8m` first reply, `99%` satisfaction |
+| `true-cost-…`, `creedava-right-choice`, `human-va-…`, `stop-being-busy-…`, `ready-to-grow-…` | `18`/`12`, `28`/`4`, `18`/`4`, `35 hrs`/`5 hrs`, `42`/`3` |
+
+Tables had the same defect: "Saves 15+ weekly hours" (a result claim about us),
+`2–6 hours` / `12–24 hours` / `Under 5 minutes` (latency claims about competitors
+and us), `$3,500+ plus benefits`, `30+ admin hours`. Three invented rates also
+survived in prose: `$15-an-hour work`, `80% as good as yours`, `typically around
+2,000 hours`.
+
+Every mockup kept its shape — so posts still carry four kinds of visual — but its
+numbers became an em dash and its title says whose numbers they are. **A template
+is honest; a fake dashboard is not.**
+
+Deliberately kept: the documented **5–7 day onboarding** ramp, `Week 1–4`
+sequence labels, and the `stop-being-busy` cost table, which is arithmetic from a
+rate the article states in the paragraph above it (`$100/hour`) rather than data.
+
+## 3. I deleted all 8 Spanish bodies, and restored them
+
+The first fix patched `translations.es.content` with a body key literally named
+`"translations.es.content"`. Firestore treated the dotted key as a field path, so
+the write did not land in the `es` map while the `updateMask` removed the real
+`content`. **All 8 Spanish translations were destroyed.**
+
+Restored from a snapshot taken immediately before the write, verified complete
+(8/8, correct `h2` and image counts) before anything was written back, then the
+figure fixes were re-applied — writing `translations` as **one whole map**. That
+is the second time today this lesson was paid for: `featuredImageCredit` failed
+the same way. A map is written whole.
+
+## Final measured state
+
+| Property | Before today | Now |
+|---|---|---|
+| Posts meeting every contract item | 0 / 8 | **8 / 8** |
+| Words | 1,022–1,879 (5 thin) | **1,504–2,160** |
+| Sections | 6–10 | **8–11** |
+| Images per post | 2–3 | **4** |
+| Stored references | 0 / 8 on published | **5–12 per post** |
+| Citation links live | 0 | **6 / 14 / 48** |
+| FAQs | 5 missing | **3–4 per post** |
+| Spanish | 1 / 8 | **8 / 8**, structurally matched |
+| Descriptions over 170 | 6 | **0** |
+| Cover credits | 4 / 8 | **8 / 8** |
+| Colliding images | 4 URLs, 7 uses | **0** |
+| Invented figures in mockups | 8 / 8 posts | **0** |
+| Images missing alt text | many | **0** |
+
+Verified live on all three published pages: HTTP 200, citations rendering,
+`mockNumeric=0`, credit present, 3 FAQ blocks, 7 images.
+
+
 
 
 ## The citation fix is deployed but cannot be seen live yet
