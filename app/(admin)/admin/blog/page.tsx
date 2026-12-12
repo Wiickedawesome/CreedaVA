@@ -22,6 +22,7 @@ import { translateBlogInBackground } from "@/lib/firebase/translate";
 import { parseAiJson } from "@/lib/utils/ai-json";
 import { slugify } from "@/lib/utils/slug";
 import { measureArticleVisuals, visualGaps } from "@/lib/utils/article-visuals";
+import { unsourcedFigures } from "@/lib/utils/blog-citations";
 import { isCuratedThumbnail, pickFeaturedImage } from "@/lib/constants/blog-images";
 
 /** Cover returned by /api/admin/unsplash. */
@@ -75,6 +76,15 @@ export default function BlogPage() {
   function warnOnThinContent(html: string, references: BlogReference[] = []) {
     const gaps = visualGaps(measureArticleVisuals(html));
     if (references.length === 0) gaps.push("no sources cited");
+    // A figure in a strip is the easiest thing on the page to invent, and the
+    // most persuasive to a reader. Name them rather than shipping them quietly.
+    const unsourced = unsourcedFigures(html);
+    if (unsourced.length > 0) {
+      const shown = unsourced.slice(0, 3).map((figure) => `"${figure.value}"`).join(", ");
+      gaps.push(
+        `${unsourced.length} unsourced figure${unsourced.length === 1 ? "" : "s"} (${shown})`,
+      );
+    }
     if (gaps.length > 0) {
       toast(`Saved, but the post is thin: ${gaps.join(", ")}.`, "info");
     }

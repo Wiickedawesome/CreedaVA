@@ -6,6 +6,7 @@ import { useTranslation } from "@/lib/i18n";
 import { CtaLink, Pill, Section } from "@/components/marketing/primitives";
 import { demoteBodyH1, withHeadingAnchors } from "@/lib/utils/blog-content";
 import type { ArticleHeading } from "@/lib/utils/blog-content";
+import { linkCitations } from "@/lib/utils/blog-citations";
 import { rebuildArticleBody, stripDuplicateTitle } from "@/lib/utils/article-body";
 import {
   getTranslatedContent,
@@ -394,8 +395,16 @@ export function BlogPostContent({
   // what renders is a real article rather than fragments of a layout that no
   // longer exists. The stored body repeats the title as its own leading heading;
   // the masthead already renders that as the page's `<h1>`.
+  //
+  // `linkCitations` runs first because the model reliably writes a bare `[1]`
+  // instead of the `<a href="#source-1">` the rules ask for. Doing it here also
+  // repairs the posts already in Firestore without rewriting their documents.
   const rebuilt = stripDuplicateTitle(
-    rebuildArticleBody(demoteBodyH1(getTranslatedContent(post, locale))),
+    rebuildArticleBody(
+      demoteBodyH1(
+        linkCitations(getTranslatedContent(post, locale), post.references?.length ?? 0),
+      ),
+    ),
     getTranslatedTitle(post, locale),
   );
   // Anchors are injected into the HTML string because the body is never mounted

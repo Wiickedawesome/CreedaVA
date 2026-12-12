@@ -1,0 +1,319 @@
+# Blog audit — 2026-12-12 (manual, every post read)
+
+Everything below was read directly out of the `blog` collection and the live site,
+not inferred from code or scripts. 8 documents exist. Bodies are on disk in
+`/tmp/blogaudit/*.html` for this session.
+
+This audit exists because the previous pass changed the **generator** and called
+the blog fixed while all 8 existing posts still failed the standard. That was
+wrong, and the divergence it created is finding A.
+
+---
+
+## A. There are three incompatible generations of post
+
+The blog is not one product. It is three, produced by three code paths that
+disagree with each other.
+
+| Generation | Posts | Citations | FAQ block | `source` | `author` |
+|---|---|---|---|---|---|
+| 1. Hand-written | `creedava-right-choice`, `boost-growth-integrate-bi-...` | **none** | **4** | — | CreedaVA Team |
+| 2. Admin AI (Nov 30–Dec 1) | `true-cost-diy-admin-...`, `stop-being-busy-...`, `january-reset-...`, `human-va-vs-ai-...`, `bilingual-real-time-...` | `[1] [2] [3]` text + `references` stored | **none** | — | **null** |
+| 3. SEO agent | `ready-to-grow-contact-...` (published) | **none at all** | 5 | `seo-agent` | CreedaVA Team |
+
+Generation 3's `references` field is absent — see finding B for why.
+
+---
+
+## B. The SEO agent *cannot* cite. It is not a model failure.
+
+`functions/src/seo/content-writer.ts` contains **no occurrence of the word
+`references`**. Its JSON schema asks for exactly:
+
+```
+title, excerpt, content, tags, metaDescription
+```
+
+But `BLOG_BODY_RULES_2026`, which that same prompt injects, says:
+
+> "Return the matching entries in the `references` array, in the order the
+> markers first appear"
+
+So the agent is instructed to return a field its output schema does not have.
+Every post the agent writes is therefore source-less by construction. The admin
+path asks for `references` and gets them; the agent path cannot.
+
+**This is the root cause of the owner's observation that new posts look
+different from old ones.**
+
+---
+
+## C. Citations are dead text in all 8 posts
+
+Count of `href="#source-N"` across every body: **0**.
+
+`Sources` in `blog-post-content.tsx` renders `<li id="source-1">`, so the targets
+exist. Nothing links to them. A reader sees `[1]` and has no way to reach the
+source. Example from `true-cost-diy-admin-...`:
+
+```
+…spend an average of 41% of their time on administrative tasks … [1].
+```
+
+and worse, a citation fired *inside* a metric strip:
+
+```
+<div class="mk-stat"><strong>$1,200</strong><span>average missed revenue per week [2]</span></div>
+```
+
+The renderer (`article-body.ts`) preserves `<a href="#source-1">` correctly — it
+was tested by reading `safeUrl` and the `a` branch. The anchor is lost in the
+model output, not the renderer.
+
+---
+
+## D. Fabricated statistics — 13 of 17 unsourced, including on a published post
+
+Every figure shown in a metric strip or bar chart, with whether it carries a
+citation:
+
+| Post | Figures | Unsourced |
+|---|---|---|
+| `true-cost-diy-admin-...` | 41% admin time, $1,200/week | 1 of 2 |
+| `creedava-right-choice` | 2 languages, 3 packages, 5–7 days | 3 of 3 (**defensible**: service facts) |
+| `boost-growth-...` | 30 days, 15 min, 4 reviews | 3 of 3 (**defensible**: service facts) |
+| `stop-being-busy-...` | 60% admin, 25% less strategy | 1 of 2 |
+| `january-reset-...` | 20+ hrs, 15% productivity, 520 hrs/yr | 3 of 3 |
+| `human-va-vs-ai-...` | — | 0 |
+| **`ready-to-grow-contact-...`** | **40% cost savings, 20+ hrs reclaimed, 90% satisfaction** | **3 of 3 — PUBLISHED** |
+| `bilingual-real-time-...` | 25% churn, 15% LTV, 30% response | 3 of 3 |
+
+The two hand-written posts use *service facts* ("2 languages", "5–7 days"). The
+AI posts use *performance claims* — exactly the "invented credibility" that
+`BLOG_BODY_RULES_2026` bans in the same document that asks for the strips.
+
+**The gate makes this worse.** `article-visuals.ts` requires a metric strip or
+bar chart and `MIN_VARIETY = 4`, so the model is pushed to fill strips, and no
+check exists that the figures are sourced. The pass that raised the floors added
+pressure to fabricate.
+
+---
+
+## E. Soft 404s — every unknown slug returns HTTP 200
+
+Measured on the live site:
+
+| URL | Status | H1 |
+|---|---|---|
+| `/news/stop-being-busy-start-growing-time-audit` (real draft) | **200** | Post Not Found |
+| `/news/january-reset-operational-support-new-year` (real draft) | **200** | Post Not Found |
+| `/news/total-nonexistent-slug-xyz` | **200** | Post Not Found |
+| `/news/2VimkTbbLnOJsWYAduSa` (a document id) | **200** | Post Not Found |
+
+`getPost()` correctly filters `status == "published"`, so drafts are not
+exposed — but `page.tsx` never calls `notFound()`. Each miss ships a
+**self-referencing canonical** and an `og:title` derived from the slug
+(`content="2VimkTbbLnOJsWYAduSa"`). Google can index unlimited junk URLs.
+
+Sitemap is clean: only the 3 published posts appear. Listing page is clean: only
+3 article links.
+
+---
+
+## F. Unsplash attribution missing on all 3 published posts
+
+`featuredImageCredit` is rendered when present (`blog-post-content.tsx:471`), so
+this is a data problem, not a rendering one:
+
+- `creedava-right-choice` — `null`
+- `boost-growth-...` — `null`
+- `ready-to-grow-contact-...` — `null`
+
+All three display `images.unsplash.com` photographs. Unsplash's API terms require
+attribution wherever the photo is shown.
+
+## G. Spanish coverage: 1 of 8
+
+Only `ready-to-grow-contact-...` has `translations.es`. The site ships `en.ts` and
+`es.ts`. The admin publish path calls `translateBlogInBackground`; **the SEO agent
+never triggers translation** — nothing in `functions/src/seo/` references it. So
+agent-written posts stay English-only until someone opens and publishes them by
+hand.
+
+## H. Stored metadata violates the limits the code enforces
+
+`SEO_META_LIMITS.descriptionMax = 170`. Stored `metaDescription` lengths:
+
+| Post | Length |
+|---|---|
+| `boost-growth-...` | **229** |
+| `human-va-vs-ai-...` | **215** |
+| `bilingual-real-time-...` | **199** |
+| `january-reset-...` | **188** |
+| `true-cost-diy-admin-...` | **180** |
+| `stop-being-busy-...` | **174** |
+| `creedava-right-choice` | 170 |
+| `ready-to-grow-contact-...` | 160 |
+
+Six exceed the limit. The public page silently clamps at 160 at render time, so
+the *stored* values are wrong data that the audit and the UI will keep reporting
+on.
+
+## I. Depth still below the new contract
+
+| Post | Words | `<h2>` | Images | Status |
+|---|---|---|---|---|
+| `bilingual-real-time-...` | 1022 | 7 | 3 | draft |
+| `stop-being-busy-...` | 1193 | 7 | 3 | draft |
+| `creedava-right-choice` | 1224 | 8 | 2 | **published** |
+| `true-cost-diy-admin-...` | 1252 | 6 | 3 | draft |
+| `january-reset-...` | 1337 | 5 | 3 | draft |
+| `human-va-vs-ai-...` | 1582 | 6 | 3 | draft |
+| `boost-growth-...` | 1801 | 8 | 2 | **published** |
+| `ready-to-grow-contact-...` | 1879 | 6 | 3 | **published** |
+
+Contract: 1,500–3,000 words, 8–14 `<h2>`, 4–6 images, ≥4 visual kinds.
+**5 of 8 under 1,500 words. 0 of 8 reach 4 images. 0 of 8 reach 8 sections
+except two.**
+
+## J. Cross-post image reuse already happened
+
+26 distinct image URLs across the blog; **3 URLs used by 2 posts each**:
+
+- `photo-1551288049-bebda4e38f71` — `boost-growth-...` cover + body elsewhere
+- `photo-1498050108023-c5249f4df085` — `human-va-vs-ai-...` cover **and** body
+  image of the published `ready-to-grow-contact-...`
+- `photo-1556745753-b2904692b3cd` — `ready-to-grow-contact-...` cover + body elsewhere
+
+`images` is `{}` (empty) on `creedava-right-choice`, `boost-growth-...` and
+`human-va-vs-ai-...`, so the exclusion list only knew about their covers.
+
+## K. Provenance is empty on every post
+
+0 of 8 have `promptVersion` or `promptFingerprint`. Expected — no post has been
+created since the field shipped — but it means **no existing post can be traced
+to the prompt that wrote it**.
+
+## L. Stale and future dates shipped in copy
+
+- `january-reset-operational-support-new-year` — metaDescription opens
+  **"Start 2025 strong!"** (written November 2026)
+- `bilingual-real-time-support-client-retention` — "for agencies **in 2027**"
+
+## M. Things that are actually fine
+
+Verified, so they do not need work:
+
+- Slugs are real and readable on all 8 (doc ids are not slugs).
+- Drafts are excluded from the page, the listing and the sitemap.
+- `Sources` renders and would work if the body linked to it.
+- The article renderer preserves permitted markup; no `<style>`, SVG or inline
+  styles leaked into any post.
+- `blogPostingJsonLd` is generated for published posts (verified on the live
+  page: `"@type":"BlogPosting"` present).
+- Admin edits merge, so provenance is not destroyed by an edit.
+
+---
+
+## Root causes, ranked
+
+1. **The rules are shared; the output schemas are not.** `BLOG_BODY_RULES_2026` is
+   injected into four prompts, and each prompt independently decides which JSON
+   fields exist. The agent dropped `references`. Fix the schema, not the prose.
+2. **Nothing checks the output against the rules.** The only gate is
+   `visualGaps`, which counts shapes and never checks whether a number is
+   sourced or whether a citation is a link. A rule with no test is a wish.
+3. **Every write path is a separate implementation.** Admin save, admin AI,
+   agent writer, internal linker, translator — five code paths, no shared
+   post-processing step.
+
+---
+
+# Fixes applied in this pass (code only — no content was rewritten)
+
+Live documents were **not** touched. Everything below either repairs rendering
+without changing stored data, or changes what future posts will be.
+
+## 1. The agent can now cite (root cause of B)
+
+`functions/src/seo/content-writer.ts` asks for `references` in its JSON schema,
+with the reason stated in the prompt itself. `BlogDraft` carries the field, and
+the draft write stores it, so `Sources` will render and the body can link to it.
+
+## 2. Citations are clickable on every post, including the old ones (C)
+
+`lib/utils/blog-citations.ts` → `linkCitations(html, referenceCount)`, called in
+`blog-post-content.tsx` **before** `rebuildArticleBody`. This repairs the 5 posts
+that already store `references` without rewriting their documents, and it covers
+any future writer that forgets the anchor.
+
+A marker pointing past the last stored reference is left as literal text: a link
+to a source that does not exist looks verified and is not. Idempotent, so running
+it on a body that already has anchors is a no-op.
+
+## 3. Unsourced figures are removed before a draft is saved (D)
+
+`functions/src/seo/blog-body.ts` → `stripUnsourcedFigures()`. Any
+`mk-stats`/`mk-bars` block whose figures carry no citation is deleted, because a
+chart of invented numbers is what put "90% Client Satisfaction" on a live page.
+
+- `mk-stat` reads its figure from `<strong>`; `mk-bar` from `<strong>` too, with
+  `<span>` as the row label — the two blocks are read separately because the
+  order is opposite.
+- A mockup is never touched: it is a frame for the reader's own numbers, not a
+  measured claim.
+- The drop count is logged, so a shrinking article is visible rather than silent.
+
+On the app side `unsourcedFigures()` feeds the admin save toast, so an author
+sees `3 unsourced figures ("40%", "20+", "90%")` instead of shipping them.
+
+## 4. Soft 404s are real 404s (E)
+
+`app/(marketing)/news/[slug]/page.tsx` now calls `notFound()` when `getPost`
+returns null. No more HTTP 200 with a self-canonical and an `og:title` derived
+from the slug.
+
+## 5. Descriptions are clamped where they are written (H)
+
+`content-writer.ts` clamps `metaDescription` to 160 at a word boundary, matching
+the app's render clamp. Storing 229 characters is storing a value the site will
+never use.
+
+## 6. Parity guards
+
+`functions/__tests__/blog-body.test.ts` reads `lib/utils/blog-citations.ts` and
+fails if the two copies drift — the same arrangement already used for
+`thumbnails.ts` and `content-rules.ts`. It also asserts the citation regex and
+anchor shape match, so the duplication cannot rot silently.
+
+---
+
+# Still open — needs an owner decision
+
+These were **not** done, because each one changes live content or business policy
+and the owner was unavailable to approve:
+
+| # | Item | Why it was not done |
+|---|---|---|
+| 1 | The 3 published posts still fail the contract | Rewriting live pages needs approval on approach (in place vs unpublish) |
+| 2 | The live `ready-to-grow` post still shows 40% / 90% / 20+ | Existing data; stripping it is a content edit, not a code fix |
+| 3 | 5 drafts still under 1,500 words, none at 4 images | Same — needs a rewrite run |
+| 4 | 4 posts still lack a cover credit | Photographer names cannot be invented; needs the source URL resolved |
+| 5 | 6 stored `metaDescription` values still exceed 170 | Data, not code |
+| 6 | 7 of 8 posts are English-only | Needs a translation backfill decision |
+| 7 | No such thing as "rewrite an existing post" | New capability, needs sign-off |
+
+---
+
+# Verification
+
+| Gate | Result |
+|---|---|
+| `npx tsc --noEmit` | clean |
+| `npx tsc -p functions/tsconfig.json --noEmit` | clean |
+| `npm run lint` | clean |
+| app tests | **693 passed / 61 files** (was 680) |
+| functions tests | **231 passed / 17 files** (was 211) |
+| `npm run sync:content-rules:check` | in sync |
+| `npm run sync:thumbnails:check` | in sync |
+

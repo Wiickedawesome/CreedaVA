@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { adminDb, canUseAdminDb } from "@/lib/firebase-admin";
 import { toBlogPost } from "@/lib/firebase/blog-posts";
 import { pageAlternates } from "@/lib/firebase/seo";
@@ -141,6 +142,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function BlogPostPage({ params }: Props) {
   const { slug } = await params;
   const post = await getPost(slug);
+
+  // A missing or unpublished slug must be a real 404. Measured 2026-12-12:
+  // `/news/<anything>` returned HTTP 200 with "Post Not Found", a canonical
+  // pointing at itself and an og:title built from the slug, so Google could
+  // index unlimited junk URLs under the blog.
+  if (!post) notFound();
 
   let jsonLd: object | null = null;
   let related: (BlogPost & { id: string })[] = [];

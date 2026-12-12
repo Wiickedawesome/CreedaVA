@@ -29,6 +29,13 @@ import {
   type UnsplashPhoto,
 } from "./unsplash";
 import { isUsableTopic } from "./topic-quality";
+import {
+  countUnsourcedBlocks,
+  linkCitations,
+  normalizeReferences,
+  stripUnsourcedFigures,
+  type DraftReference,
+} from "./blog-body";
 // Generated from lib/utils/ai-design-2026.ts — the same rules the admin
 // generator pushes. The writer used to restate them here in compressed prose,
 // which is how the two surfaces drifted apart.
@@ -267,6 +274,13 @@ interface BlogDraft {
   featuredImageCredit: { name: string; url: string } | null;
   /** Body images that actually made it into `content`. */
   images: string[];
+  /**
+   * Sources cited by the body, in marker order.
+   *
+   * The `Sources` component renders these and the body links to them as
+   * `#source-1`…; without this field every agent-written post is source-less.
+   */
+  references: DraftReference[];
 }
 
 interface DraftImage {
@@ -452,8 +466,24 @@ Return ONLY valid JSON (no markdown fences) with these exact fields:
   "excerpt": "<1-2 sentence summary>",
   "content": "<the article body HTML described above>",
   "tags": ["3-5", "topical", "tags"],
-  "metaDescription": "<under 160 chars>"
-}`;
+  "metaDescription": "<under 160 chars>",
+  "references": [
+    { "label": "<title of the page or report>", "url": "https://…", "source": "<publisher>", "year": "<YYYY>" }
+  ]
+}
+
+REFERENCES — REQUIRED. This is a field and not a sentence in the rules above for
+a measured reason: this writer previously asked for no references at all, so
+every post it produced was source-less by construction while the rules told it
+to fill a references array that did not exist.
+- One entry per numbered marker in the body, in the order the markers appear.
+- Marker 1 is the first <a href="#source-1">[1]</a> in the content, and so on.
+- Every number, percentage, salary, market size or adoption rate MUST carry a
+  marker. If you cannot cite a figure, do NOT put it in a metric strip, a bar
+  chart or a table — write the sentence without the number instead.
+- A metric strip or bar chart whose figures carry no citation is deleted before
+  the draft is saved, so inventing one wastes the words around it.
+- Never invent a source. Three real references beat eight plausible ones.`;
   const result = await model.generateContent(prompt);
   const raw = result.response.text();
   const cleaned = raw
@@ -462,12 +492,37 @@ Return ONLY valid JSON (no markdown fences) with these exact fields:
     .trim();
   const parsed = JSON.parse(cleaned) as Partial<BlogDraft>;
   if (!parsed.title || !parsed.content) return null;
-  const content = String(parsed.content);
+  const references = normalizeReferences(parsed.references);
+  // Strip first, then link: a figure that was deleted cannot leave a dangling
+  // citation behind, and linking before stripping could point at a marker whose
+  // reference never survived.
+  const content = linkCitations(
+    stripUnsourcedFigures(String(parsed.content)),
+    references.length,
+  );
 
   // The cover is reserved before generation rather than chosen by the model, so
   // it cannot collide with a body image — the failure mode that produced the
   // same photo twice in one post.
   await trackUsedPhotos(images, content, apiKey);
+
+  const droppedBlocks = countUnsourcedBlocks(String(parsed.content));
+  if (droppedBlocks > 0) {
+    console.warn(
+      "[seo-agent] dropped",
+      droppedBlocks,
+      "unsourced metric block(s) from",
+      keyword,
+      "— a chart of invented numbers is worse than no chart.",
+    );
+  }
+  if (references.length === 0) {
+    console.warn(
+      "[seo-agent] draft for",
+      keyword,
+      "returned no references; it will render without a Sources list.",
+    );
+  }
 
   return {
     title: String(parsed.title).slice(0, 70),
@@ -475,7 +530,10 @@ Return ONLY valid JSON (no markdown fences) with these exact fields:
     excerpt: parsed.excerpt ?? "",
     content,
     tags: Array.isArray(parsed.tags) ? parsed.tags.slice(0, 5).map(String) : [keyword],
-    metaDescription: (parsed.metaDescription ?? parsed.excerpt ?? "").slice(0, 160),
+    // `SEO_META_LIMITS.descriptionMax` is 170; Google truncates near 160 and the
+    // public page clamps at 160 anyway, so storing more is storing a value the
+    // site will never use. Six of the eight pre-existing posts broke this.
+    metaDescription: clampDescription(parsed.metaDescription ?? parsed.excerpt ?? ""),
     lang: "en",
     featuredImage: images.cover.url,
     featuredImageCredit: images.cover.credit,
@@ -484,7 +542,20 @@ Return ONLY valid JSON (no markdown fences) with these exact fields:
     images: images.body
       .filter((image) => content.includes(image.url))
       .map((image) => image.url),
+    references,
   };
+}
+
+/** Longest description search results show, matching the app's render clamp. */
+const DESCRIPTION_MAX = 160;
+
+/** Cut at a word boundary and keep the trailing ellipsis inside the limit. */
+function clampDescription(text: string): string {
+  const trimmed = text.trim();
+  if (trimmed.length <= DESCRIPTION_MAX) return trimmed;
+  const cut = trimmed.slice(0, DESCRIPTION_MAX - 1);
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${(lastSpace > 0 ? cut.slice(0, lastSpace) : cut).replace(/[.,;:\s]+$/, "")}…`;
 }
 
 function defaultOutline(keyword: string): string[] {
