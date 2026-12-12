@@ -103,38 +103,26 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
 
   const post = await getPost(slug);
-  if (post) {
-    // No " — News" here: the root layout template already appends the brand, and
-    // two section suffixes pushed post titles past the 60-character point where
-    // results truncate one.
-    const title = post.title;
-    const description = clampDescription(post.metaDescription || post.excerpt || "");
-    return {
-      title,
-      description,
-      alternates: pageAlternates(`/news/${slug}`),
-      openGraph: {
-        title,
-        description,
-        type: "article",
-        url: `https://creedava.com/news/${slug}`,
-        images: post.featuredImage ? [post.featuredImage] : undefined,
-      },
-    };
-  }
+  // No metadata for a post that will 404. Returning a title and a canonical
+  // built from the slug is what let `/news/<anything>` look indexable: the page
+  // said "Post Not Found" while the head advertised it as a real article.
+  if (!post) notFound();
 
-  // Fallback — derive from slug
-  const title = slug
-    .replace(/-/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-
+  // No " — News" here: the root layout template already appends the brand, and
+  // two section suffixes pushed post titles past the 60-character point where
+  // results truncate one.
+  const title = post.title;
+  const description = clampDescription(post.metaDescription || post.excerpt || "");
   return {
     title,
+    description,
     alternates: pageAlternates(`/news/${slug}`),
     openGraph: {
       title,
+      description,
       type: "article",
       url: `https://creedava.com/news/${slug}`,
+      images: post.featuredImage ? [post.featuredImage] : undefined,
     },
   };
 }
