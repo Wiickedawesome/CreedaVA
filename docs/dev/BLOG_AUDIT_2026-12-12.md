@@ -919,19 +919,36 @@ row ran to `completed` in 11s with `gapsConsidered: 70`, `briefsWritten: 1`,
 `draftsWritten: 1`, keyword `alternative to philippines virtual assistant`
 (winnable, score 60), and produced `blog/why-us-small-businesses-…` as a draft.
 
-### Finding this exposed: the writer has no word floor
+### The short draft was caused by a short plan, not a disobedient model
 
-That draft measured **1,142 words and 5 `<h2>`** against the documented
-1,500–3,000 words and 8–14 `<h2>`. `composeBlogDraft` checks only that `title` and
-`content` exist — the floor is enforced in `rewriteBlogPost` and in the admin
-toast, never in the draft path. The brief was then marked `draft-generated`, so it
-will not retry.
+The draft above measured **1,142 words and 5 `<h2>`** against the documented
+1,500–3,000 words and 8–14 `<h2>`. That looked like the model ignoring the
+length rule. It was not.
 
-This is pre-existing behaviour, not a regression from this pass, and it is a
-genuine trade-off rather than an obvious bug: enforcing the floor would reject
-drafts the writer measurably struggles to reach (four measured attempts returned
-996–1,368 words), so it may be why nothing was being drafted before. It needs an
-owner decision.
+Per-section counts: **170, 192, 165, 214, 197** — every one inside the
+documented 170–250 band. The model obeyed to the letter. It wrote five sections
+because the outline it was told to use had **five headings**, and a five-heading
+plan at that per-section budget can only produce 850–1,250 words. The floor was
+unreachable by construction.
+
+Three defects allowed it:
+
+| Defect | Before | Now |
+|---|---|---|
+| Outline shorter than the floor | `fallbackOutline` 5, `defaultOutline` 6, floor 8 | 9 each |
+| Arithmetic only in the rewrite prompt | new-draft prompt was a bare one-line request | same per-section arithmetic in both |
+| No measurement on the draft path | one call, empty `demand`, saved whatever came back | retries on `articleGaps`, keeps the longest |
+
+A fourth followed from the first: `writeDiscoveryBriefs` only wrote
+`recommendedOutline` on create, so every brief stored before the fix kept its
+five-heading plan. It now refreshes any outline shorter than the floor. A short
+outline is a defect, not a style choice.
+
+**Proven live after deploying, same model, same code path:** keyword
+`bilingual insurance virtual assistant` produced **2,634 words, 9 sections
+(230–309 words each), 9 references, 5 images, 4 visual kinds, 8 citation
+anchors**. No retry was logged, so the outline alone cleared the contract on the
+first attempt.
 
 ## Not done
 
