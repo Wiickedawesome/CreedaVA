@@ -21,13 +21,8 @@
 
 import { db } from "../admin";
 import type { SeoAgentConfigDoc } from "./types";
-import { pickBodyImages, pickFeaturedImage } from "./thumbnails";
-import {
-  searchUnsplashPhotos,
-  trackUnsplashDownloads,
-  unsplashPhotoId,
-  type UnsplashPhoto,
-} from "./unsplash";
+import { pickBodyImages, pickFeaturedImage, creditForPhoto } from "./thumbnails";
+import { trackUnsplashDownloads, type UnsplashPhoto } from "./unsplash";
 import { isUsableTopic } from "./topic-quality";
 import {
   ARTICLE_FLOOR,
@@ -299,74 +294,34 @@ interface DraftImages {
 }
 
 /**
- * Choose the images for one post.
+ * Choose the images for one post — from the reviewed catalogue, never a search.
  *
- * Unsplash first, because the curated pool is twelve photos and the article
- * contract asks for 4–6 images per post: twelve photos cannot cover more than
- * two posts without repeating. One search returns the cover plus every body
- * slot, so the cover is guaranteed not to be one of the body images.
+ * This used to search Unsplash with the post's keyword. Measured 2026-12-12:
+ * that produced a green pencil photo for "virtual assistant" and a Hindu shrine
+ * with a Ganesha statue for "ready grow contact", because a business concept is
+ * not something a stock photo library indexes — it indexes visual subjects, and
+ * a truncated title is not even a subject.
  *
- * Falls back to the curated pool when the key is missing or the search fails —
- * a repeated cover is a cosmetic defect, a skipped draft is a lost week.
+ * The catalogue in `lib/constants/blog-images.ts` is 71 photos a human has
+ * looked at, each described in plain language. Choosing from it is the only way
+ * to guarantee a picture that belongs in an article about admin work. Search is
+ * left to the admin editor, where a person sees the result before saving it.
+ *
+ * Relevance is still used: `pickFeaturedImage` scores labels against the
+ * keyword, so an article about dashboards prefers a desk with monitors.
  */
 async function resolveImages(keyword: string, usedImages: string[]): Promise<DraftImages> {
-  const apiKey = process.env.UNSPLASH_ACCESS_KEY;
-  if (apiKey) {
-    const usedPhotoIds = usedImages
-      .map((url) => unsplashPhotoId(url))
-      .filter((id): id is string => Boolean(id));
-
-    const photos = await searchUnsplashPhotos(keyword, {
-      apiKey,
-      usedPhotoIds,
-      count: BODY_IMAGE_SLOTS + 1,
-    });
-
-    if (photos.length > 1) {
-      const [cover, ...body] = photos;
-      const coverUrl = cover!.url;
-      return {
-        cover: { url: coverUrl, credit: cover!.credit },
-        body: topUpBodyImages(
-          body.map((photo) => ({ url: photo.url, label: photo.credit.name })),
-          usedImages,
-          coverUrl,
-        ),
-        photos,
-        short: false,
-      };
-    }
-    console.warn(
-      "[seo-agent] unsplash returned no usable photos for",
-      keyword,
-      "— falling back to the curated pool.",
-    );
-  }
-
   const seeded = pickFeaturedImage(keyword, usedImages);
   const body = pickBodyImages(BODY_IMAGE_SLOTS, [...usedImages, seeded]);
+
   return {
-    cover: { url: seeded, credit: null },
+    cover: { url: seeded, credit: creditForPhoto(seeded) },
     body,
     photos: [],
     short: body.length < MIN_BODY_IMAGES,
   };
 }
 
-/** Fill the body up to the bottom of the 4–6 range from the curated pool. */
-function topUpBodyImages(
-  body: DraftImage[],
-  usedImages: string[],
-  coverUrl: string,
-): DraftImage[] {
-  if (body.length >= MIN_BODY_IMAGES) return body;
-  // The cover must be excluded too. `usedImages` only holds OTHER posts'
-  // images — this post's cover was chosen moments ago and is not in it, so
-  // without this the top-up could hand back the cover as a body image and the
-  // article would show the same picture twice.
-  const exclude = [...usedImages, coverUrl, ...body.map((image) => image.url)];
-  return [...body, ...pickBodyImages(MIN_BODY_IMAGES - body.length, exclude)];
-}
 
 /**
  * The image section of the prompt.

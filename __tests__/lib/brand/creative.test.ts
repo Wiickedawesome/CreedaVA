@@ -20,7 +20,9 @@ import {
   type Design,
 } from "@/lib/brand/creative";
 
-const KNOWN_PHOTO = "photo-1556745753-b2904692b3cd";
+// A photo that exists in the curated catalogue; the previous id was removed when
+// the catalogue was rebuilt from human-reviewed pictures.
+const KNOWN_PHOTO = "photo-1499914485622-a88fac536970";
 
 /** A complete design object, so each test overrides only what it cares about. */
 function design(overrides: Record<string, unknown> = {}) {

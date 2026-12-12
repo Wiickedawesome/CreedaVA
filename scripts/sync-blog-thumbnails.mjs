@@ -49,10 +49,13 @@ function parsePhotos(source) {
   const photos = objects.map((object, index) => {
     const id = object.match(/id:\s*"([^"]+)"/)?.[1];
     const label = object.match(/label:\s*"([^"]+)"/)?.[1];
+    const credit = object.match(/credit:\s*"([^"]+)"/)?.[1];
     const keywordBlock = object.match(/keywords:\s*\[([\s\S]*?)\]/)?.[1];
 
-    if (!id || !label || keywordBlock === undefined) {
-      throw new Error(`entry ${index + 1} is missing an id, label, or keywords`);
+    if (!id || !label || !credit || keywordBlock === undefined) {
+      throw new Error(
+        `entry ${index + 1} is missing an id, label, credit, or keywords`,
+      );
     }
 
     const keywords = keywordBlock
@@ -71,7 +74,7 @@ function parsePhotos(source) {
       throw new Error(`"${id}" lists "${duplicate}" more than once`);
     }
 
-    return { id, label, keywords };
+    return { id, label, credit, keywords };
   });
 
   const ids = photos.map((photo) => photo.id);
@@ -89,7 +92,7 @@ function renderModule(photos) {
   const entries = photos
     .map(
       (photo) =>
-        `  { id: ${JSON.stringify(photo.id)}, label: ${JSON.stringify(photo.label)}, keywords: [${photo.keywords
+        `  { id: ${JSON.stringify(photo.id)}, label: ${JSON.stringify(photo.label)}, credit: ${JSON.stringify(photo.credit)}, keywords: [${photo.keywords
           .map((keyword) => JSON.stringify(keyword))
           .join(", ")}] },`,
     )
@@ -112,6 +115,7 @@ function renderModule(photos) {
 export interface ThumbnailPhoto {
   id: string;
   label: string;
+  credit: string;
   keywords: string[];
 }
 
@@ -200,6 +204,27 @@ export function pickBodyImages(
 export function thumbnailPromptList(): string {
   return THUMBNAIL_PHOTOS.map((p) => \`- \${thumbnailUrl(p.id)}  (\${p.label})\`).join("\\n");
 }
+/** Unsplash attribution guidelines: link back with a referral tag. */
+const CREDIT_URL = "https://unsplash.com?utm_source=creedava&utm_medium=referral";
+
+/**
+ * Attribution for a curated photo, so a catalogue cover is never uncredited.
+ *
+ * The photographer profile is not stored here: it would be 71 hand-copied URLs
+ * the sync must keep correct. Unsplash requires a link back to Unsplash, which
+ * this satisfies without inventing a profile that may not exist.
+ */
+export function creditForPhoto(url: string): { name: string; url: string } | null {
+  const photo = THUMBNAIL_PHOTOS.find((candidate) => url.includes(candidate.id));
+  return photo ? { name: photo.credit, url: CREDIT_URL } : null;
+}
+
+/** The label a curated photo was reviewed under, for alt text and captions. */
+export function labelForPhoto(url: string): string | null {
+  const photo = THUMBNAIL_PHOTOS.find((candidate) => url.includes(candidate.id));
+  return photo?.label ?? null;
+}
+
 `;
 }
 

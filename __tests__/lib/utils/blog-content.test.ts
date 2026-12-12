@@ -120,8 +120,16 @@ describe("blog thumbnails", () => {
   });
 
   it("matches a topical keyword over the default", () => {
-    const customer = pickFeaturedImage("Improving customer support response times");
-    expect(customer).toBe(thumbnailUrl("photo-1556745753-b2904692b3cd"));
+    // Assert the behaviour, not a photo id: the catalogue is curated by hand and
+    // ids change when a picture is replaced. Pinning an id made this test fail
+    // for a reason that had nothing to do with topical matching.
+    const query = "Improving customer support response times";
+    const chosen = pickFeaturedImage(query);
+    const photo = THUMBNAIL_PHOTOS.find((candidate) => chosen === thumbnailUrl(candidate.id));
+
+    expect(photo).toBeDefined();
+    const words = query.toLowerCase();
+    expect(photo!.keywords.some((keyword) => words.includes(keyword))).toBe(true);
   });
 
   it("is deterministic for the same input", () => {
