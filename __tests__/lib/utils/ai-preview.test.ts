@@ -42,6 +42,34 @@ describe("buildSectionPreview — blog result", () => {
     expect(html).toContain("World Bank, 2025");
   });
 
+  it("gives each source an id so an inline citation can reach it", () => {
+    const html = buildSectionPreview(result, "Blog AI", STYLES);
+    expect(html).toContain('<li id="source-1">');
+  });
+
+  it("links a bare citation marker the same way the article route does", () => {
+    const withCitation = JSON.stringify({
+      title: "Boost Growth",
+      excerpt: "A summary.",
+      content: "<p>Small firms spend 41% of the week on admin [1].</p>",
+      references: [{ label: "World Bank data", url: "https://worldbank.org/x" }],
+    });
+    const html = buildSectionPreview(withCitation, "Blog AI", STYLES);
+    expect(html).toContain('<a href="#source-1">[1]</a>');
+  });
+
+  it("leaves a marker with no matching reference as plain text", () => {
+    const orphan = JSON.stringify({
+      title: "Boost Growth",
+      excerpt: "A summary.",
+      content: "<p>A claim [4].</p>",
+      references: [{ label: "Only source" }],
+    });
+    const html = buildSectionPreview(orphan, "Blog AI", STYLES);
+    expect(html).toContain("[4]");
+    expect(html).not.toContain('href="#source-4"');
+  });
+
   it("links the caller's stylesheets so the preview uses the real design system", () => {
     expect(buildSectionPreview(result, "Blog AI", STYLES)).toContain(
       '<link rel="stylesheet" href="https://creedava.com/_next/static/chunks/app.css" />',

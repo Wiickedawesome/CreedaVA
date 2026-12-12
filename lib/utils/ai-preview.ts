@@ -1,4 +1,5 @@
 import { rebuildArticleBody, stripDuplicateTitle } from "@/lib/utils/article-body";
+import { linkCitations } from "@/lib/utils/blog-citations";
 import { normalizeLegacyHtml } from "@/lib/utils/legacy-content";
 
 /**
@@ -51,14 +52,24 @@ function readResult(raw: string): PreviewableResult | null {
   );
   if (!field) return null;
 
+  const references = Array.isArray(record.references)
+    ? (record.references as PreviewableResult["references"])
+    : undefined;
+
+  // The article route links bare `[n]` markers to the Sources list. Doing the
+  // same here keeps the preview honest: an author who cannot see the citation
+  // is clickable would ship one believing it is.
+  const sourceHtml = record[field.key] as string;
+  const prepared = field.article
+    ? linkCitations(sourceHtml, (references ?? []).filter((entry) => entry?.label?.trim()).length)
+    : sourceHtml;
+
   return {
-    body: field.build(record[field.key] as string),
+    body: field.build(prepared),
     article: field.article,
     title: typeof record.title === "string" ? record.title : undefined,
     excerpt: typeof record.excerpt === "string" ? record.excerpt : undefined,
-    references: Array.isArray(record.references)
-      ? (record.references as PreviewableResult["references"])
-      : undefined,
+    references,
   };
 }
 
@@ -68,15 +79,15 @@ function escapeHtml(value: string): string {
 
 function renderSources(references: PreviewableResult["references"]): string {
   const items = (references ?? [])
-    .map((entry) => {
-      const label = (entry?.label ?? "").trim();
-      if (!label) return "";
-      const name = escapeHtml(label);
+    .filter((entry) => (entry?.label ?? "").trim())
+    .map((entry, index) => {
+      const name = escapeHtml((entry.label ?? "").trim());
       const text = entry?.url ? `<a href="${escapeHtml(entry.url)}">${name}</a>` : name;
       const meta = [entry?.source, entry?.year].filter(Boolean).join(", ");
-      return `<li>${text}${meta ? ` — ${escapeHtml(meta)}` : ""}</li>`;
-    })
-    .filter(Boolean);
+      // The id is what the body's `[n]` links resolve to; without it a preview
+      // citation scrolls nowhere.
+      return `<li id="source-${index + 1}">${text}${meta ? ` — ${escapeHtml(meta)}` : ""}</li>`;
+    });
 
   if (items.length === 0) return "";
   return `<section class="preview-sources"><h2>Sources</h2><ol>${items.join("")}</ol></section>`;
