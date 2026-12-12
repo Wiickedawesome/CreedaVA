@@ -290,15 +290,20 @@ anchor shape match, so the duplication cannot rot silently.
 
 # Still open — needs an owner decision
 
+> **Superseded.** Everything in this table except item 8 was closed later the same
+> day. Kept for the history; the measured state is in *Current open items* at the
+> end of this document.
+
 | # | Item | Status after the 2026-12-12 second pass |
 |---|---|---|
-| 1 | The 3 published posts still fail the contract | **OPEN** — needs the rewrite |
+| 1 | The 3 published posts still fail the contract | **FIXED** — all 8 rewritten to 1,511–2,158 words |
 | 2 | The live `ready-to-grow` post still shows 40% / 90% / 20+ | **FIXED** — the blocks were removed from storage and verified absent on the live page |
-| 3 | 5 drafts still under 1,500 words, none at 4 images | **OPEN** — needs the rewrite |
+| 3 | 5 drafts still under 1,500 words, none at 4 images | **FIXED** — 0 under the floor, 8 of 8 at 4 images |
 | 4 | 4 posts still lack a cover credit | **FIXED** — 8 of 8 credited, each with a unique photo |
 | 5 | 6 stored `metaDescription` values still exceed 170 | **FIXED** — 0 of 8 exceed it now |
-| 6 | 7 of 8 posts are English-only | **OPEN** — needs a translation backfill decision |
-| 7 | No such thing as "rewrite an existing post" | **OPEN** — still the blocker for items 1 and 3 |
+| 6 | 7 of 8 posts are English-only | **FIXED** — 8 of 8 carry `translations.es` |
+| 7 | No such thing as "rewrite an existing post" | **FIXED** — `rewriteBlogPost(slug)` |
+| 8 | 5 of 8 posts are still `draft`, so they 404 | **OPEN** — a publishing decision, not a defect |
 
 ## Corrections to the first pass
 
@@ -445,7 +450,25 @@ return 200.
 
 ## Still open
 
-7 of 8 posts are English-only. Translation backfill was not done.
+Nothing in the article contract is outstanding. Measured 2026-12-12 after the
+third, fourth and fifth passes:
+
+| Field | Measured |
+|---|---|
+| word count | 1,511–2,158 (en), floor 1,500 |
+| `<h2>` | 8–11 |
+| body images | 4 each, 32 distinct across 32 slots |
+| references | 5–12 |
+| citation anchors | present in all 8 |
+| `translations.es` | 8 of 8, structurally matched |
+| `metaDescription` | 135–160, ceiling 170 |
+| cover credit | 8 of 8 |
+| invented metric blocks | 0 in either language |
+| distinct visual signatures | 8 of 8 |
+
+The one thing still owed is a **publishing decision**, not a fix: 5 of the 8
+posts are `draft`, and a draft correctly 404s. Their content is finished.
+
 
 ---
 
