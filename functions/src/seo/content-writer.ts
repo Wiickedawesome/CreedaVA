@@ -434,7 +434,55 @@ async function composeBlogDraft(brief: BriefDoc, usedImages: string[]): Promise<
 
   try {
     const composition = compositionGuidance(await loadExistingSignatures());
-    return await tryGemini(apiKey, keyword, outline, usedImages, "new", "", composition);
+
+    // Ask until the body clears the measured contract.
+    //
+    // Measured 2026-12-12: this path called `tryGemini` once with an empty
+    // `demand` and accepted whatever came back, so a 1,089-word body was saved
+    // as a draft and its brief marked `draft-generated` — the floor could never
+    // be reached because nothing ever asked twice. `articleGaps` already existed
+    // and already words the shortfall as arithmetic; the rewrite path used it
+    // and this one did not.
+    //
+    // The longest attempt is kept rather than discarding all of them: a short
+    // draft is still worth an editor's time, and this writer has never been the
+    // thing that blocked publishing.
+    let best: BlogDraft | null = null;
+    let bestWords = -1;
+    let demand = "";
+
+    for (let attempt = 1; attempt <= REWRITE_ATTEMPTS; attempt++) {
+      const draft = await tryGemini(
+        apiKey,
+        keyword,
+        outline,
+        usedImages,
+        "new",
+        demand,
+        composition,
+      );
+      if (!draft) return best;
+
+      const gaps = articleGaps(draft.content, draft.references.length);
+      const words = countWords(draft.content);
+      if (words > bestWords) {
+        best = draft;
+        bestWords = words;
+      }
+      if (gaps.length === 0) return draft;
+
+      console.warn(
+        "[seo-agent] draft attempt",
+        attempt,
+        "for",
+        keyword,
+        "missed the contract:",
+        gaps.join("; "),
+      );
+      demand = gaps.join("; ");
+    }
+
+    return best;
   } catch (err) {
     console.warn("[seo-agent] Gemini draft failed for brief", brief.id, err);
     return null;
@@ -525,7 +573,15 @@ sections at that length is a 1,500–2,200 word body; the phrase "be concise" do
 not apply to this task. Measured reason: four attempts at this rewrite returned
 996–1,390 words against a 1,500 floor, so the per-section budget is stated as
 arithmetic rather than as a range to be interpreted.`
-    : `Write a blog post draft targeting the keyword: "${keyword}"`
+    : `Write a blog post draft targeting the keyword: "${keyword}"
+
+LENGTH IS A REQUIREMENT, NOT A PREFERENCE. Write 180–250 words under EVERY
+heading in the outline below. Nine headings at that length is a 1,600–2,200 word
+body. The outline is a SPINE, NOT A CEILING: split a heading when it covers two
+ideas and add sections where the argument needs one, so the body reaches 8–14
+<h2> sections. Measured reason this is stated as arithmetic: the same writer
+produced 1,089 words from a five-heading plan while obeying 170–250 words per
+section exactly, so the plan length — not the model — is what sets the total.`
 }
 
 Use this outline:
@@ -669,12 +725,19 @@ function clampDescription(text: string): string {
 }
 
 function defaultOutline(keyword: string): string[] {
+  // Nine headings, not six: this is the section plan the writer follows, and the
+  // article floor is eight. A six-heading plan cannot reach 1,500 words at the
+  // documented 170–250 words per section. See `fallbackOutline` for the measured
+  // failure this fixes.
   return [
     `What is ${keyword}?`,
     `When to invest in ${keyword}`,
     `How to evaluate providers`,
     `Cost & ROI`,
     `Common pitfalls`,
+    `Coverage across time zones`,
+    `What onboarding looks like`,
+    `How to measure whether it worked`,
     `FAQ`,
   ];
 }

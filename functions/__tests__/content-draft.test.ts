@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { chooseGap } from "../src/seo/content-draft";
 import { fallbackOutline } from "../src/seo/discovery-briefs";
+import { ARTICLE_FLOOR } from "../src/seo/blog-body";
 import { slugify } from "../src/seo/slug";
 import type { DiscoveryGapDoc } from "../src/seo/synthesizer";
 
@@ -86,5 +87,24 @@ describe("fallbackOutline", () => {
     expect(fallbackOutline("insurance virtual assistant")[0]).toContain(
       "insurance virtual assistant",
     );
+  });
+
+  it("plans at least as many sections as the article floor requires", () => {
+    // The bug this guards, measured 2026-12-12: the writer treats the outline as
+    // its section plan. A five-heading plan at the documented 170-250 words per
+    // section can only produce 850-1,250 words, so the model obeyed perfectly
+    // and still missed the 1,500-word floor — the post came out at 1,089 words
+    // with per-section counts of 170, 192, 165, 214 and 197.
+    //
+    // A short outline is therefore not a style choice. It makes the floor
+    // unreachable by construction.
+    expect(fallbackOutline("insurance virtual assistant").length).toBeGreaterThanOrEqual(
+      ARTICLE_FLOOR.sections,
+    );
+  });
+
+  it("gives every heading a distinct plan entry", () => {
+    const outline = fallbackOutline("bilingual virtual assistant services");
+    expect(new Set(outline).size).toBe(outline.length);
   });
 });
