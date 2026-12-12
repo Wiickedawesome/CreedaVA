@@ -30,6 +30,8 @@ import {
 } from "./unsplash";
 import { isUsableTopic } from "./topic-quality";
 import {
+  ARTICLE_FLOOR,
+  articleGaps,
   countUnsourcedBlocks,
   linkCitations,
   normalizeReferences,
@@ -57,9 +59,7 @@ interface BriefDoc {
 export interface ContentWriterResult {
   draftsWritten: number;
   skipped: number;
-}
-
-const MAX_BRIEFS_PER_RUN = 5;
+}const MAX_BRIEFS_PER_RUN = 5;
 
 /** Body images offered to the writer — the top of the 4–6 range the rules ask for. */
 const BODY_IMAGE_SLOTS = 6;
@@ -439,10 +439,19 @@ async function tryGemini(
   keyword: string,
   outline: string[],
   usedImages: string[],
+  mode: "new" | "rewrite" = "new",
+  demand = "",
 ): Promise<BlogDraft | null> {
   const mod = (await import("@google/generative-ai")) as unknown as {
     GoogleGenerativeAI: new (k: string) => {
-      getGenerativeModel: (o: { model: string }) => {
+      getGenerativeModel: (o: {
+        model: string;
+        generationConfig?: {
+          maxOutputTokens?: number;
+          temperature?: number;
+          thinkingConfig?: { thinkingBudget?: number };
+        };
+      }) => {
         generateContent: (p: string) => Promise<{
           response: { text: () => string };
         }>;
@@ -450,7 +459,20 @@ async function tryGemini(
     };
   };
   const genAI = new mod.GoogleGenerativeAI(apiKey);
-  const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+  // A 3,000-word body plus JSON quoting is ~6k tokens. Without an explicit
+  // budget, gemini-2.5-flash spends output tokens on thinking by default and
+  // the article is truncated mid-sentence — measured 2026-12-12: four attempts
+  // returned 996–1,368 words against a 1,500 floor no matter how the prompt was
+  // worded, and the truncated JSON also failed to parse. Thinking is off and
+  // the ceiling is raised, because the contract needs the whole body.
+  const model = genAI.getGenerativeModel({
+    model: "gemini-2.5-flash",
+    generationConfig: {
+      maxOutputTokens: 32768,
+      temperature: 0.7,
+      thinkingConfig: { thinkingBudget: 0 },
+    },
+  });
   const images = await resolveImages(keyword, usedImages);
   if (images.short) {
     console.warn(
@@ -462,7 +484,23 @@ async function tryGemini(
   }
   const prompt = `You are an SEO writer for CreedaVA, a bilingual (English/Spanish) virtual assistant agency in Belize serving US small businesses.
 
-Write a blog post draft targeting the keyword: "${keyword}"
+${
+  mode === "rewrite"
+    ? `Rewrite the existing article "${keyword}" to the contract below. Keep the
+argument and the headings listed in the outline — those are why it ranks — but
+the outline is a SPINE, NOT A CEILING: split a heading when it covers two
+ideas, and add sections where the argument needs one, so the body reaches 8–14
+<h2> sections. Replace the prose with a longer, more specific and properly
+sourced version. Do not write an article on a different topic and do not shrink
+it: the current body is too short and unsourced.
+
+LENGTH IS THE POINT OF THIS REWRITE. Write 170–250 words under EVERY <h2>. Nine
+sections at that length is a 1,500–2,200 word body; the phrase "be concise" does
+not apply to this task. Measured reason: four attempts at this rewrite returned
+996–1,390 words against a 1,500 floor, so the per-section budget is stated as
+arithmetic rather than as a range to be interpreted.`
+    : `Write a blog post draft targeting the keyword: "${keyword}"`
+}
 
 Use this outline:
 ${outline.map((s, i) => `${i + 1}. ${s}`).join("\n")}
@@ -493,15 +531,37 @@ to fill a references array that did not exist.
   marker. If you cannot cite a figure, do NOT put it in a metric strip, a bar
   chart or a table — write the sentence without the number instead.
 - A metric strip or bar chart whose figures carry no citation is deleted before
-  the draft is saved, so inventing one wastes the words around it.
-- Never invent a source. Three real references beat eight plausible ones.`;
+  the draft is saved, so inventing one wastes the words around it. Write MORE
+  prose to replace what is removed — the word floor is measured AFTER that
+  deletion, so a body that only just reaches 1,500 words will fail.
+${demand ? `\n- ALSO: ${demand}` : ""}
+- Never invent a source. Three real references beat eight plausible ones.${
+    demand ? `\n\nTHE PREVIOUS ATTEMPT WAS REJECTED. It failed these measurements:\n- ${demand}\nFix all of them. Do not shorten anything that already passed.` : ""
+  }`;
   const result = await model.generateContent(prompt);
   const raw = result.response.text();
   const json = raw
     .replace(/```(?:json)?\s*/g, "")
     .replace(/```\s*$/g, "")
     .trim();
-  const parsed = JSON.parse(json) as Partial<BlogDraft>;
+
+  // A malformed response is a failed attempt, not a crash.
+  //
+  // Measured 2026-12-12: a retry came back with an unescaped quote inside a
+  // string, and the bare `JSON.parse` threw out of the whole rewrite loop. One
+  // bad response should cost one attempt.
+  let parsed: Partial<BlogDraft>;
+  try {
+    parsed = JSON.parse(json) as Partial<BlogDraft>;
+  } catch (err) {
+    console.warn(
+      "[seo-agent] model returned invalid JSON for",
+      keyword,
+      "-",
+      err instanceof Error ? err.message : err,
+    );
+    return null;
+  }
   if (!parsed.title || !parsed.content) return null;
   const references = normalizeReferences(parsed.references);
   // Strip first, then de-duplicate, then link. A deleted figure cannot leave a
@@ -597,4 +657,250 @@ function slugify(s: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 80);
+}
+
+// ─── Rewriting an existing post ─────────────────────
+
+export interface RewriteResult {
+  slug: string;
+  written: boolean;
+  /** Why it was skipped, when `written` is false. */
+  reason?: string;
+  /** Contract items the final body still misses. Empty means it clears them. */
+  gaps?: string[];
+  words?: number;
+  sections?: number;
+  images?: number;
+  references?: number;
+}
+
+/** Body word count, using the same measure the contract is checked with. */
+function countWords(html: string): number {
+  return html
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .split(/\s+/)
+    .filter(Boolean).length;
+}
+
+/** How many times a rewrite is asked to clear the measured contract. */
+const REWRITE_ATTEMPTS = 4;
+
+/** The stored post a rewrite needs. Everything else is preserved untouched. */
+interface StoredPost {
+  title?: unknown;
+  slug?: unknown;
+  excerpt?: unknown;
+  content?: unknown;
+  tags?: unknown;
+  status?: unknown;
+  author?: unknown;
+  lang?: unknown;
+  featuredImage?: unknown;
+}
+
+/**
+ * Section titles from a stored body, for the rewrite to keep the argument.
+ *
+ * The spine of a published article is why it ranks; the prose around it is what
+ * the contract fails on. Handing the model the existing `<h2>`s as the outline
+ * rewrites the article rather than replacing it with a different one.
+ */
+function outlineFromBody(html: string): string[] {
+  const sections = [...html.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/gi)].map((match) =>
+    String(match[1])
+      .replace(/<[^>]*>/g, "")
+      .replace(/\s+/g, " ")
+      .trim(),
+  );
+  return sections.filter(Boolean).slice(0, 14);
+}
+
+/**
+ * The document that holds a post, by its public slug.
+ *
+ * Measured 2026-12-12: only the agent's own drafts use the slug as the document
+ * id. The seven hand-written and admin-created posts have auto-generated ids
+ * (`5wu7K0CnGT7QuevRYTCW`), so `doc(slug)` found nothing and a rewrite reported
+ * "post not found" for every one of them. Look the id up first, then fall back
+ * to `doc(slug)` for the agent's own rows.
+ */
+async function findPostBySlug(
+  slug: string,
+): Promise<FirebaseFirestore.DocumentReference | null> {
+  const byField = await db.collection("blog").where("slug", "==", slug).limit(1).get();
+  const found = byField.docs[0];
+  if (found) return found.ref;
+
+  const byId = db.collection("blog").doc(slug);
+  const snap = await byId.get();
+  return snap.exists ? byId : null;
+}
+
+/**
+ * Rewrite one stored post to the current article contract, in place.
+ *
+ * This did not exist, and its absence is why the blog could not be fixed: the
+ * only writer path was brief → new draft, and `PAGE_EXPANSION_BRIEF_TYPES`
+ * deliberately excludes thin-content briefs to stop duplicate pages
+ * cannibalising each other. So the 8 posts already published could be repaired
+ * around the edges but never brought up to the contract.
+ *
+ * What is preserved, deliberately:
+ * - `slug`     — it is the URL, and changing it breaks every existing link.
+ * - `title`    — it is the H1 and the thing already indexed and ranking.
+ * - `status`   — a published post stays published; this is a repair, not a launch.
+ * - `author`, `lang`, `createdAt`, `translations`.
+ *
+ * What is replaced: `content`, `images`, `references`, `featuredImage` and its
+ * credit (a new body needs new pictures), `metaDescription`, and the prompt
+ * stamps so the post records which rules produced it.
+ */
+export async function rewriteBlogPost(slug: string): Promise<RewriteResult> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return { slug, written: false, reason: "GEMINI_API_KEY missing" };
+
+  const ref = await findPostBySlug(slug);
+  if (!ref) return { slug, written: false, reason: "post not found" };
+
+  const snap = await ref.get().catch(() => null);
+  if (!snap?.exists) return { slug, written: false, reason: "post not found" };
+
+  const post = snap.data() as StoredPost;
+  const title = String(post.title ?? "").trim();
+  const oldBody = String(post.content ?? "");
+  if (!title) return { slug, written: false, reason: "post has no title" };
+
+  const outline = outlineFromBody(oldBody);
+  if (outline.length === 0) {
+    return { slug, written: false, reason: "post has no <h2> sections to preserve" };
+  }
+
+  // Exclude every image in use, this post's own included.
+  //
+  // Allowing a post to keep its own pictures looked harmless, but the stored
+  // rows already contained collisions, so "its own" image was often an image
+  // another post used too — and the rewrite reproduced it. Measured 2026-12-12:
+  // 2 collisions came back this way. Fresh pictures are the safe rule; the old
+  // ones are freed once the body no longer references them.
+  const usedImages = await loadUsedImages();
+
+  // Measure and retry rather than trust the prompt. The first attempt at this
+  // came back at 1,148 words and 2 images against a 1,500–3,000 / 4–6 contract,
+  // and saving that is how the blog got into this state.
+  let contractDemand = "";
+  let draft: BlogDraft | null = null;
+  let gaps: string[] = ["not attempted"];
+  const oldWords = countWords(oldBody);
+  // The stored post's own reference count, not zero: passing 0 added a
+  // "no references" gap to every post and made every rewrite look like an
+  // improvement, including the ones that were not.
+  const oldRefCount = Array.isArray((snap.data() as { references?: unknown }).references)
+    ? ((snap.data() as { references: unknown[] }).references.length)
+    : 0;
+  const oldGaps = articleGaps(oldBody, oldRefCount).length;
+
+  for (let attempt = 1; attempt <= REWRITE_ATTEMPTS; attempt++) {
+    // A malformed reply must not erase what the body still has to fix, so the
+    // two demands are joined rather than one replacing the other.
+    const demand = contractDemand;
+    const candidate = await tryGemini(apiKey, title, outline, usedImages, "rewrite", demand);
+
+    if (!candidate) {
+      contractDemand = demand;
+      continue;
+    }
+
+    const candidateGaps = articleGaps(candidate.content, candidate.references.length);
+    // Keep the closest attempt: a later one can be worse.
+    if (!draft || candidateGaps.length < gaps.length) {
+      draft = candidate;
+      gaps = candidateGaps;
+    }
+    if (candidateGaps.length === 0) break;
+
+    console.warn(
+      "[seo-agent] rewrite attempt",
+      attempt,
+      "for",
+      slug,
+      "missed:",
+      candidateGaps.join("; "),
+    );
+    contractDemand = candidateGaps.join("; ");
+  }
+
+  if (!draft) return { slug, written: false, reason: "generation failed" };
+
+  // Never replace a body with a worse one — judged by the contract, not by length.
+  //
+  // Measured 2026-12-12: the first version of this guard compared word counts, so
+  // it refused three rewrites that had ZERO contract gaps (1,723 / 1,501 / 1,750
+  // words) purely for being shorter than what was stored. Total length past the
+  // 1,500 floor is not the goal; clearing the gaps is. The one thing it still
+  // refuses is dropping a compliant body below the floor.
+  const newWords = countWords(draft.content);
+  const breaksFloor = newWords < ARTICLE_FLOOR.words && oldWords >= ARTICLE_FLOOR.words;
+  if (gaps.length > oldGaps || breaksFloor) {
+    return {
+      slug,
+      written: false,
+      reason: `kept the stored body: rewrite had ${gaps.length} contract gap(s) vs ${oldGaps} stored, ${newWords} words vs ${oldWords}${breaksFloor ? ", and would drop below the floor" : ""}`,
+      gaps,
+    };
+  }
+
+  const now = new Date();
+  const revisions = [
+    ...(Array.isArray((snap.data() as { revisions?: unknown }).revisions)
+      ? ((snap.data() as { revisions: unknown[] }).revisions as unknown[])
+      : []),
+    {
+      at: now,
+      action: "rewrite",
+      reason: "article contract: word count, sections, visuals, sources",
+      promptVersion: PROMPT_VERSION,
+    },
+  ].slice(-10);
+
+  await ref.set(
+    {
+      // Generated values.
+      content: draft.content,
+      images: draft.images,
+      references: draft.references,
+      metaDescription: draft.metaDescription,
+      featuredImage: draft.featuredImage,
+      featuredImageCredit: draft.featuredImageCredit,
+      excerpt: draft.excerpt,
+      tags: draft.tags.length > 0 ? draft.tags : post.tags,
+      // Provenance, so a post written before the contract can be told apart
+      // from one written after it.
+      promptVersion: PROMPT_VERSION,
+      promptFingerprint: promptFingerprint(),
+      rewriteCount: ((snap.data() as { rewriteCount?: number }).rewriteCount ?? 0) + 1,
+      revisedAt: now,
+      updatedAt: now,
+      revisions,
+      // Preserved on purpose. Restated so a partial update cannot drop them,
+      // but only when they hold a value: Firestore rejects `undefined`, and a
+      // post whose `author` was never set would fail the whole write.
+      ...(title ? { title } : {}),
+      slug: typeof post.slug === "string" ? post.slug : slug,
+      ...(post.status !== undefined ? { status: post.status } : {}),
+      ...(post.author !== undefined ? { author: post.author } : {}),
+      ...(post.lang !== undefined ? { lang: post.lang } : {}),
+    },
+    { merge: true },
+  );
+
+  return {
+    slug,
+    written: true,
+    gaps,
+    words: draft.content.replace(/<[^>]*>/g, " ").split(/\s+/).filter(Boolean).length,
+    sections: (draft.content.match(/<h2[\s>]/gi) ?? []).length,
+    images: (draft.content.match(/<img[\s>]/gi) ?? []).length,
+    references: draft.references.length,
+  };
 }

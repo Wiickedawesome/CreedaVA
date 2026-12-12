@@ -156,6 +156,68 @@ function isStripCited(inner: string): boolean {
   return items.every((item) => hasCitation(item));
 }
 
+/**
+ * The article contract, as numbers.
+ *
+ * Mirrors `lib/utils/article-visuals.ts`; `functions/` cannot import from `lib/`
+ * (separate TS project), so the floors are restated here and a test pins them.
+ * A prompt is a request — measured 2026-12-12, a rewrite returned 1,148 words
+ * and 2 images while the rules asked for 1,500–3,000 and 4–6, so the output has
+ * to be measured rather than trusted.
+ */
+export const ARTICLE_FLOOR = {
+  words: 1500,
+  maxWords: 3000,
+  sections: 8,
+  /** Matches `MIN_FIGURES` in lib/utils/article-visuals.ts — the app's own gate. */
+  figures: 3,
+  kinds: 4,
+} as const;
+
+/** Visual kinds present, so a body of five metric strips still fails. */
+function visualKinds(html: string): number {
+  return [
+    /<img[\s>]/i,
+    /<table[\s>]/i,
+    /class="mk-stats"/,
+    /class="mk-bars"/,
+    /class="mk-flow"/,
+    /class="mk-mockup"/,
+  ].filter((pattern) => pattern.test(html)).length;
+}
+
+/**
+ * What a body still lacks, in the words needed to ask for it again.
+ *
+ * Empty means the body clears the contract. Ordered so a truncated retry
+ * instruction keeps the most important demand.
+ */
+export function articleGaps(html: string, referenceCount: number): string[] {
+  const text = html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]*>/g, " ");
+  const words = text.split(/\s+/).filter(Boolean).length;
+  const sections = (html.match(/<h2[\s>]/gi) ?? []).length;
+  const figures = (html.match(/<img[\s>]/gi) ?? []).length;
+  const gaps: string[] = [];
+
+  if (words < ARTICLE_FLOOR.words) {
+    // Give the arithmetic, not the target. "Need 1,500–3,000" produced bodies
+    // of 1,129–1,154 words across four attempts; naming the shortfall and how
+    // much of it each section owes is an instruction a model can follow.
+    const short = ARTICLE_FLOOR.words - words;
+    const perSection = sections > 0 ? Math.ceil(short / sections) : short;
+    gaps.push(
+      `only ${words} words — add at least ${short} more, about ${perSection} per section`,
+    );
+  }
+  if (words > ARTICLE_FLOOR.maxWords) gaps.push(`${words} words, over the ${ARTICLE_FLOOR.maxWords} ceiling`);
+  if (sections < ARTICLE_FLOOR.sections) gaps.push(`only ${sections} <h2> sections, need 8–14`);
+  if (figures < ARTICLE_FLOOR.figures) gaps.push(`only ${figures} images, need 4–6`);
+  if (referenceCount === 0) gaps.push("no references at all — every figure and claim needs a source");
+  if (visualKinds(html) < ARTICLE_FLOOR.kinds) gaps.push("fewer than four kinds of visual");
+
+  return gaps;
+}
+
 /** How many metric blocks a body would lose, for logging without mutating. */
 export function countUnsourcedBlocks(html: string): number {
   const before = (html.match(/<div class="mk-(?:stats|bars)">/g) ?? []).length;
