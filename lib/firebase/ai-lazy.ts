@@ -21,13 +21,6 @@ export async function lazyGenerateBlogPost(
   return generateBlogPost(...args);
 }
 
-export async function lazySuggestKeywords(
-  ...args: Parameters<typeof import("./ai").suggestKeywords>
-) {
-  const { suggestKeywords } = await import("./ai");
-  return suggestKeywords(...args);
-}
-
 export async function lazyGenerateEmail(
   ...args: Parameters<typeof import("./ai").generateEmail>
 ) {

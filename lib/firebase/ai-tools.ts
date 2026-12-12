@@ -604,22 +604,26 @@ const seoTools: FunctionDeclaration[] = [
     },
   },
   {
-    name: "suggest_keywords",
+    name: "get_keyword_opportunities",
     description:
-      "Use AI to suggest target keywords for a topic or page. Returns keyword ideas with search intent and difficulty.",
+      "The single source of keyword opportunities. Every row is measured — Search Console positions, real SERP composition, and monthly volume when a source answered — and is ranked by winnability first, then volume, then the agent's priority. Terms sharing a SERP are merged so you never recommend two articles that compete with each other. Volume is `null` when no source has measured it; say so rather than estimating. An empty result means the store has not been populated yet — report that, never propose invented keywords.",
     parameters: {
       type: SchemaType.OBJECT,
       properties: {
         topic: {
           type: SchemaType.STRING,
-          description: "Topic or seed keyword to generate suggestions for",
+          description:
+            "Topic or seed to rank against, e.g. 'real estate' or 'bilingual'. Omit to rank the whole store.",
         },
-        count: {
+        type: {
+          type: SchemaType.STRING,
+          description: "striking-distance, discovery, competitor-only, low-ctr, or all (default: all)",
+        },
+        limit: {
           type: SchemaType.INTEGER,
-          description: "Number of keywords to suggest (default: 10)",
+          description: "Maximum opportunities to return (default: 15, max: 50)",
         },
       },
-      required: ["topic"],
     },
   },
   {
@@ -640,25 +644,6 @@ const seoTools: FunctionDeclaration[] = [
         limit: {
           type: SchemaType.INTEGER,
           description: "Maximum findings to return (default: 20, max: 50)",
-        },
-      },
-    },
-  },
-  {
-    name: "get_keyword_opportunities",
-    description:
-      "Read keyword opportunities from the SEO agent. Includes striking-distance terms (Search Console, already ranking) and discovered terms (zero-impression long tail that does not rank yet), each with position, impressions, winnability band, monthly volume when available, and cluster.",
-    parameters: {
-      type: SchemaType.OBJECT,
-      properties: {
-        type: {
-          type: SchemaType.STRING,
-          description:
-            "striking-distance, discovery, or all (default: all)",
-        },
-        limit: {
-          type: SchemaType.INTEGER,
-          description: "Maximum opportunities to return (default: 15, max: 50)",
         },
       },
     },
@@ -695,7 +680,6 @@ const seoTools: FunctionDeclaration[] = [
 registerTool("run_seo_audit", "seo", "draft");
 registerTool("generate_page_seo", "seo", "draft");
 registerTool("fetch_search_console_data", "seo", "read-only");
-registerTool("suggest_keywords", "seo", "read-only");
 registerTool("get_seo_findings", "seo", "read-only");
 registerTool("get_keyword_opportunities", "seo", "read-only");
 registerTool("get_seo_lessons", "seo", "read-only");

@@ -200,33 +200,6 @@ Return ONLY valid JSON, no markdown fences.`,
   }>(trained);
 }
 
-/** Generate SEO keyword suggestions for a topic */
-export async function suggestKeywords(topic: string, count = 15) {
-  return generateJSON<{
-    keywords: {
-      keyword: string;
-      searchIntent: "informational" | "commercial" | "transactional" | "navigational";
-      /**
-       * Always `unverified`: a suggestion is an idea, not a measurement. Real
-       * difficulty comes from the SEO agent's Search Console position.
-       */
-      difficulty: "unverified";
-      suggestedTitle: string;
-    }[];
-  }>(`
-You are an SEO expert for CreedaVA, a virtual assistant services company.
-Suggest ${count} SEO keywords related to: "${topic}"
-
-For each keyword provide:
-- keyword: the search term
-- searchIntent: one of informational, commercial, transactional, navigational
-- difficulty: always "unverified" — you are proposing an idea, not a measured estimate
-- suggestedTitle: a blog/page title that targets this keyword
-
-Return JSON with a "keywords" array.
-  `);
-}
-
 /** Generate an email draft */
 export async function generateEmail(
   purpose: string,

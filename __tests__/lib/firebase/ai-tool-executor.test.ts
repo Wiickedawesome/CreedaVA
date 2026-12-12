@@ -118,8 +118,13 @@ describe("AI Tool Executor", () => {
         args: { limit: 5 },
       });
       expect(result.requiresConfirmation).toBe(false);
-      expect(result.response).toHaveProperty("success", true);
+      // `success` reports whether a measured row came back, not whether the call
+      // completed — an empty store must not look like a successful answer, which
+      // is exactly how invented keywords used to get in.
       expect(result.response).toHaveProperty("opportunities");
+      expect(result.response).toHaveProperty("considered");
+      expect(result.response.considered).toBe(0);
+      expect(result.response).toHaveProperty("success", false);
     });
 
     it("reads SEO outcome lessons without confirmation", async () => {

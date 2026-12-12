@@ -13,8 +13,15 @@
  *   opportunities, recent runs, and the weekly digest. This is what makes the
  *   assistant aware of current audits instead of only published copy.
  *
- * Retrieval is keyword overlap, not embeddings: the corpus is small, and a
- * shared keyword score keeps the answer grounded without another API call.
+ * Retrieval is semantic: passages are chunked and embedded, and `/api/knowledge`
+ * ranks them by cosine similarity. The keyword scorer below is kept as the
+ * fallback for when that route is unavailable or the corpus has not been
+ * embedded yet — it is not the primary path.
+ *
+ * Why the change: the keyword scorer is synonym-blind. Measured 2026-12-12,
+ * "cheap offshore helper" scored 0 against "virtual assistant" because the two
+ * share no tokens, and a whole 2,000-word post scored on a single matching word.
+ * Chunking + embeddings fixes both.
  */
 
 import { fetchAll, where, limit } from "@/lib/firebase/firestore";
@@ -215,6 +222,11 @@ export async function retrieveKnowledge(
   query: string,
   maxResults = DEFAULT_RESULT_COUNT,
 ): Promise<KnowledgeSource[]> {
+  const semantic = await semanticKnowledge(query, maxResults);
+  if (semantic) return semantic;
+
+  // Fallback: local lexical ranking over the freshly-read sources. Reached when
+  // the route fails, the user is not signed in, or the corpus has no vectors.
   const [postSources, seoSources] = await Promise.all([
     loadPostSources(),
     loadSeoInsightSources(),
@@ -224,6 +236,39 @@ export async function retrieveKnowledge(
     query,
     maxResults,
   );
+}
+
+/**
+ * Ask the server to embed the query and return the nearest chunks.
+ *
+ * `null` means "could not answer semantically, use the fallback" — never an
+ * empty array, because an empty result from a working search is a real answer
+ * (nothing in the corpus matches) and must not be silently replaced.
+ */
+async function semanticKnowledge(
+  query: string,
+  maxResults: number,
+): Promise<KnowledgeSource[] | null> {
+  try {
+    const res = await fetch("/api/knowledge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query, maxResults }),
+    });
+    if (!res.ok) return null;
+
+    const body = (await res.json()) as {
+      sources?: KnowledgeSource[];
+      chunkCount?: number;
+    };
+
+    // A zero-chunk corpus means the backfill has not run — that is a fallback
+    // case, not an answer.
+    if (!body.chunkCount) return null;
+    return body.sources ?? [];
+  } catch {
+    return null;
+  }
 }
 
 /** Format passages as a numbered block the model can cite as [1], [2]… */

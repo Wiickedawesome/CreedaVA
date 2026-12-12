@@ -483,15 +483,6 @@ registerHandler("fetch_search_console_data", async (args) => {
   return result as unknown as Record<string, unknown>;
 });
 
-registerHandler("suggest_keywords", async (args) => {
-  const { suggestKeywords } = await import("./ai");
-  const keywords = await suggestKeywords(
-    args.topic as string,
-    (args.count as number) ?? 10,
-  );
-  return { success: true, keywords, topic: args.topic };
-});
-
 /** Firestore timestamps → ISO strings so tool output stays JSON-friendly. */
 function timestampToIso(value: unknown): string | null {
   if (!value) return null;
@@ -514,7 +505,6 @@ function severityWeight(value: unknown): number {
 }
 
 /** Keyword-gap documents that are opportunities rather than defects. */
-const OPPORTUNITY_TYPES = new Set<unknown>(["striking-distance", "discovery"]);
 
 registerHandler("get_seo_findings", async (args) => {
   const { fetchAll } = await import("./firestore");
@@ -557,43 +547,75 @@ registerHandler("get_seo_findings", async (args) => {
 
 registerHandler("get_keyword_opportunities", async (args) => {
   const { fetchAll } = await import("./firestore");
-  const { orderBy, limit: limitFn } = await import("firebase/firestore");
+  const { rankOpportunities } = await import("@/lib/utils/keyword-intelligence");
 
   const max = Math.min(Math.max((args.limit as number) ?? 15, 1), 50);
   const wantedType = (args.type as string) ?? "all";
+  const topic = typeof args.topic === "string" ? args.topic : "";
 
-  // One ordered read, filtered in memory: two equality filters plus an orderBy
-  // would need a composite index that is not deployed.
-  const gaps = await fetchAll(
-    "keyword-gaps",
-    orderBy("priority", "desc"),
-    limitFn(60),
+  // One unordered read, ranked in memory. A `where` + `orderBy` pair would need
+  // a composite index that is not deployed, and the collection is small.
+  const gaps = await fetchAll<Record<string, unknown>>("keyword-gaps").catch(() => []);
+
+  const typed = (gaps as Array<Record<string, unknown>>).filter(
+    (gap) => wantedType === "all" || gap.type === wantedType,
   );
 
-  const opportunities = gaps
-    .filter((gap) =>
-      wantedType === "all" ? OPPORTUNITY_TYPES.has(gap.type) : gap.type === wantedType,
-    )
-    .slice(0, max)
-    .map((gap) => ({
-      keyword: gap.keyword,
-      type: gap.type ?? null,
-      currentPosition: gap.currentPosition ?? null,
-      impressions: gap.impressions ?? 0,
-      clicks: gap.clicks ?? 0,
-      ctr: gap.ctr ?? null,
-      rankingPage: gap.rankingPage ?? null,
-      // Discovery-only signals. Null on a striking-distance doc, which is
-      // correct: Search Console already measured that one.
-      winnability: gap.winnability ?? null,
-      volume: gap.volume ?? null,
-      volumeSource: gap.volumeSource ?? null,
-      cluster: gap.cluster ?? null,
-      serpFeatures: gap.serpFeatures ?? null,
-      priority: gap.priority ?? 50,
-    }));
+  // `rankOpportunities` dedupes by SERP cluster and returns a checkable reason,
+  // so the assistant can explain why a term is worth writing instead of
+  // restating a score.
+  const { opportunities, considered, merged } = rankOpportunities(
+    typed.map((gap) => ({
+      id: typeof gap.id === "string" ? gap.id : undefined,
+      keyword: typeof gap.keyword === "string" ? gap.keyword : "",
+      type: (gap.type ?? "competitor-only") as never,
+      priority: typeof gap.priority === "number" ? gap.priority : null,
+      volume: typeof gap.volume === "number" ? gap.volume : null,
+      volumeSource: typeof gap.volumeSource === "string" ? gap.volumeSource : null,
+      winnability: (gap.winnability ?? null) as never,
+      serpFeatures: (gap.serpFeatures ?? null) as never,
+      cluster: typeof gap.cluster === "string" ? gap.cluster : null,
+      seed: typeof gap.seed === "string" ? gap.seed : null,
+      modifier: typeof gap.modifier === "string" ? gap.modifier : null,
+      status: typeof gap.status === "string" ? gap.status : null,
+      currentPosition:
+        typeof gap.currentPosition === "number" ? gap.currentPosition : null,
+    })),
+    topic,
+    max,
+  );
 
-  return { success: true, count: opportunities.length, opportunities };
+  // Raw Search Console numbers are not part of the ranking but are the evidence
+  // behind a striking-distance row, so carry them through.
+  const byKeyword = new Map(
+    typed.map((gap) => [String(gap.keyword ?? "").toLowerCase(), gap]),
+  );
+  const enriched = opportunities.map((opportunity) => {
+    const raw = byKeyword.get(opportunity.keyword.toLowerCase()) ?? {};
+    return {
+      ...opportunity,
+      impressions: typeof raw.impressions === "number" ? raw.impressions : null,
+      clicks: typeof raw.clicks === "number" ? raw.clicks : null,
+      ctr: typeof raw.ctr === "number" ? raw.ctr : null,
+      rankingPage: typeof raw.rankingPage === "string" ? raw.rankingPage : null,
+      competitorPages: Array.isArray(raw.competitorPages) ? raw.competitorPages : null,
+    };
+  });
+
+  return {
+    success: enriched.length > 0,
+    count: enriched.length,
+    /** Rows the ranking chose from. 0 means the agent has not populated the store. */
+    considered,
+    /** Terms dropped because they share a SERP with a better-ranked one. */
+    mergedAsSameSerp: merged,
+    opportunities: enriched,
+    ...(enriched.length === 0
+      ? {
+          note: "No keyword opportunities are stored. The SEO agent writes these from Search Console and live SERPs; nothing was invented to fill the gap.",
+        }
+      : {}),
+  };
 });
 
 registerHandler("get_seo_lessons", async (args) => {
