@@ -88,15 +88,6 @@ export async function lazyRunSEOAnalysis() {
   return runSEOAnalysis();
 }
 
-/** Generate and auto-save blog post to Firestore */
-export async function lazyGenerateAndSaveBlogPost(
-  topic: string,
-  targetKeyword?: string,
-) {
-  const { generateAndSaveBlogPost } = await import("./ai-engine");
-  return generateAndSaveBlogPost(topic, targetKeyword);
-}
-
 /** Analyze sales pipeline with AI */
 export async function lazyAnalyzePipeline() {
   const { analyzePipeline } = await import("./ai-engine");

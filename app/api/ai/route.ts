@@ -29,7 +29,7 @@ import {
   GoogleGenerativeAI,
   FunctionCallingMode,
 } from "@google/generative-ai";
-import type { Content, Part } from "@google/generative-ai";
+import type { Content, GenerationConfig, Part } from "@google/generative-ai";
 import {
   MAX_CONVERSATION_PARTS,
   MAX_SYSTEM_INSTRUCTION_LENGTH,
@@ -151,8 +151,18 @@ export async function POST(req: NextRequest) {
   }
   const genAI = new GoogleGenerativeAI(apiKey);
 
-  const PRIMARY_MODEL = "gemini-2.5-flash";
-  const FALLBACK_MODEL = "gemini-2.0-flash";
+  const PRIMARY_MODEL = "gemini-3.8-flash";
+  const FALLBACK_MODEL = "gemini-3.5-flash";
+
+  /**
+   * Gemini 3.x spends output tokens on thinking unless told not to.
+   *
+   * Measured 2026-12-12: a 23-token JSON reply came back truncated (MAX_TOKENS)
+   * at 256 output tokens with the default budget, and complete with the budget at
+   * zero. `@google/generative-ai` 0.24.1 predates the field, so it is attached
+   * here and passed to the REST body unchanged rather than dropped by its types.
+   */
+  const THINKING_OFF = { thinkingConfig: { thinkingBudget: 0 } } as GenerationConfig;
 
   // Server-side requests have no Referer by default.
   // If the API key has HTTP referrer restrictions set in Google Cloud Console,
@@ -166,7 +176,10 @@ export async function POST(req: NextRequest) {
   try {
     // ── "generate": single text generation ──
     if (type === "generate") {
-      const model = genAI.getGenerativeModel({ model: PRIMARY_MODEL }, geminiRequestOptions);
+      const model = genAI.getGenerativeModel(
+        { model: PRIMARY_MODEL, generationConfig: THINKING_OFF },
+        geminiRequestOptions,
+      );
       const request =
         systemInstruction && userContent
           ? {
@@ -186,7 +199,10 @@ export async function POST(req: NextRequest) {
 
     // ── "stream": streaming text generation ──
     if (type === "stream") {
-      const model = genAI.getGenerativeModel({ model: PRIMARY_MODEL }, geminiRequestOptions);
+      const model = genAI.getGenerativeModel(
+        { model: PRIMARY_MODEL, generationConfig: THINKING_OFF },
+        geminiRequestOptions,
+      );
       const request =
         systemInstruction && userContent
           ? {
@@ -224,7 +240,10 @@ export async function POST(req: NextRequest) {
           { status: 429, headers: { "X-RateLimit-Remaining": "0" } },
         );
       }
-      const model = genAI.getGenerativeModel({ model: PRIMARY_MODEL }, geminiRequestOptions);
+      const model = genAI.getGenerativeModel(
+        { model: PRIMARY_MODEL, generationConfig: THINKING_OFF },
+        geminiRequestOptions,
+      );
       const groundingRequest =
         systemInstruction && userContent
           ? {
@@ -276,6 +295,7 @@ export async function POST(req: NextRequest) {
         toolConfig: {
           functionCallingConfig: { mode: FunctionCallingMode.AUTO },
         },
+        generationConfig: THINKING_OFF,
       }, geminiRequestOptions);
       const result = await model.generateContent({
         systemInstruction,
@@ -305,6 +325,7 @@ export async function POST(req: NextRequest) {
         toolConfig: {
           functionCallingConfig: { mode: FunctionCallingMode.AUTO },
         },
+        generationConfig: THINKING_OFF,
       };
 
       let streamResult;
@@ -385,7 +406,7 @@ export async function POST(req: NextRequest) {
         console.log(`[/api/ai] Retrying with fallback model: ${FALLBACK_MODEL}`);
         if (type === "generate") {
           const fallbackModel = genAI.getGenerativeModel(
-            { model: FALLBACK_MODEL },
+            { model: FALLBACK_MODEL, generationConfig: THINKING_OFF },
             geminiRequestOptions,
           );
           const request =
@@ -412,6 +433,7 @@ export async function POST(req: NextRequest) {
               toolConfig: {
                 functionCallingConfig: { mode: FunctionCallingMode.AUTO },
               },
+              generationConfig: THINKING_OFF,
             },
             geminiRequestOptions,
           );

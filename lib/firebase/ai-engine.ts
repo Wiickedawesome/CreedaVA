@@ -291,89 +291,6 @@ export interface GeneratedBlogPost {
   seoScore: number;
 }
 
-/**
- * Generate an SEO-optimized blog post that is engineered to outrank
- * competitors for the target keyword. Uses full business context +
- * SEO algorithms to produce content designed for page 1.
- */
-export async function generateSEOBlogPost(
-  topic: string,
-  targetKeyword?: string,
-): Promise<GeneratedBlogPost> {
-  // Fetch real-time search data for the topic to ground the content
-  const searchQueries = [
-    `${targetKeyword || topic} best practices 2025`,
-    `${topic} virtual assistant outsourcing`,
-  ];
-  const webData = await fetchWebContext(searchQueries);
-
-  return analyzeAndRespondJSON<GeneratedBlogPost>(
-    "/admin/blog",
-    `Write an SEO-optimized blog post about: "${topic}"
-${targetKeyword ? `Target keyword: "${targetKeyword}"` : "Suggest the best target keyword based on our keyword gap analysis."}
-
-Follow BLOG BODY RULES — they are injected into this prompt and are the only
-source of truth for word count, section count, image count, visual variety and
-citation style. Do not restate or override them from memory.
-
-The article renderer rebuilds the body from a fixed whitelist, so anything
-outside it is deleted rather than styled. Beyond the rules, this post also needs:
-- One <blockquote> for the sentence worth remembering.
-- An FAQ section of 3-5 <details>/<summary> pairs.
-- No <style> blocks, no <script>, no inline styling, no SVG, no h1 in the body.
-
-Return JSON:
-{
-  "title": "SEO-optimized title (under 60 chars, includes primary keyword)",
-  "slug": "url-friendly-slug",
-  "excerpt": "1-2 sentence summary",
-  "content": "Full article body as semantic HTML per BLOG BODY RULES, with figures, tables and metric strips",
-  "references": [{ "label": "…", "url": "https://…", "source": "…", "year": "2025" }],
-  "tags": ["3-5 relevant tags"],
-  "metaDescription": "Meta description under 160 chars with CTA",
-  "targetKeyword": "the primary keyword targeted",
-  "secondaryKeywords": ["3-5 secondary keywords covered"],
-  "internalLinks": ["suggested internal links to our existing content"],
-  "seoScore": number (0-100, based on the SEO scoring rubric)
-}`,
-    {
-      includeSEOAlgorithms: true,
-      includeCompetitors: true,
-      includeDesignSystem: true,
-      includeBlogRules: true,
-      includeAIO: true,
-      includeGEO: true,
-      includeSERP: true,
-      webSearchResults: webData,
-    },
-  );
-}
-
-// ─── Auto-Write: Save AI outputs to Firestore ───────
-
-/**
- * Generate and automatically save a blog post to Firestore.
- * Returns the created document ID.
- */
-export async function generateAndSaveBlogPost(
-  topic: string,
-  targetKeyword?: string,
-): Promise<{ id: string; post: GeneratedBlogPost }> {
-  const post = await generateSEOBlogPost(topic, targetKeyword);
-
-  const id = await create("blog", {
-    title: post.title,
-    slug: post.slug,
-    excerpt: post.excerpt,
-    content: post.content,
-    tags: post.tags,
-    metaDescription: post.metaDescription,
-    status: "draft",
-    author: "CreedaVA AI",
-  });
-
-  return { id, post };
-}
 
 /**
  * Generate and save an AI report to Firestore.
@@ -732,8 +649,6 @@ export const aiEngine = {
   generateMarketIntelReport,
 
   // Content
-  generateSEOBlogPost,
-  generateAndSaveBlogPost,
   generateContentStrategy,
 
   // Sales

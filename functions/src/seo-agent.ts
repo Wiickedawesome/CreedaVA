@@ -151,7 +151,19 @@ export async function runSeoAgent(opts: RunOptions): Promise<RunOutcome> {
 
   await runRef.set(
     {
-      status: result.status === "error" ? "error" : result.status === "partial" ? "partial" : "completed",
+      // `skipped` is preserved, not folded into `completed`. A skill that could
+      // not run has to look different from one that ran and found nothing, or an
+      // empty input store hides behind a green tick for weeks — measured
+      // 2026-12-12: two Wednesday SERP runs reported `completed` with zero
+      // keywords analysed. The admin dashboard already renders this status.
+      status:
+        result.status === "error"
+          ? "error"
+          : result.status === "partial"
+            ? "partial"
+            : result.status === "skipped"
+              ? "skipped"
+              : "completed",
       queriesUsed: result.queriesUsed,
       cursor: result.cursor ?? null,
       summary: result.summary ?? null,

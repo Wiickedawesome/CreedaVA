@@ -15,6 +15,13 @@
  * support `embedContent`, not `batchEmbedContents`, so this loops instead of
  * batching, with bounded concurrency so a 400-chunk backfill does not open 400
  * sockets at once.
+ *
+ * `gemini-embedding-002` is listed but DOES NOT WORK: measured the same day, it
+ * answers `404 models/gemini-embedding-002 is not found for API version v1beta,
+ * or is not supported for embedContent`. The list endpoint is not evidence that
+ * a model is callable. Do not "upgrade" this constant on the strength of it —
+ * a swap would also invalidate every stored vector, since vectors from two
+ * models are not comparable.
  */
 
 const EMBED_MODEL = "gemini-embedding-001";

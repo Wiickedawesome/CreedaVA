@@ -42,7 +42,6 @@ vi.mock("@/lib/utils/ai-page-context", () => ({
 import {
   analyzeAndRespond,
   analyzeAndRespondJSON,
-  generateAndSaveBlogPost,
   generateAndSaveReport,
   generatePageSEO,
   aiEngine,
@@ -130,36 +129,6 @@ describe("analyzeAndRespondJSON", () => {
   });
 });
 
-// ─── generateAndSaveBlogPost ─────────────────────────
-
-describe("generateAndSaveBlogPost", () => {
-  it("saves generated post to Firestore", async () => {
-    mockGenerateText.mockResolvedValueOnce(
-      JSON.stringify({
-        title: "Test Post",
-        slug: "test-post",
-        excerpt: "A test",
-        content: "<p>Hello</p>",
-        tags: ["test"],
-        metaDescription: "A test post",
-        targetKeyword: "test",
-        secondaryKeywords: [],
-        internalLinks: [],
-        seoScore: 80,
-      }),
-    );
-    mockCreate.mockResolvedValueOnce("blog-123");
-
-    const result = await generateAndSaveBlogPost("Test topic");
-    expect(result.id).toBe("blog-123");
-    expect(result.post.title).toBe("Test Post");
-    expect(mockCreate).toHaveBeenCalledWith(
-      "blog",
-      expect.objectContaining({ title: "Test Post", status: "draft" }),
-    );
-  });
-});
-
 // ─── generateAndSaveReport ──────────────────────────
 
 describe("generateAndSaveReport", () => {
@@ -234,8 +203,6 @@ describe("aiEngine namespace", () => {
     expect(aiEngine.runSEOAnalysis).toBeDefined();
     expect(aiEngine.generatePageSEO).toBeDefined();
     expect(aiEngine.generateMarketIntelReport).toBeDefined();
-    expect(aiEngine.generateSEOBlogPost).toBeDefined();
-    expect(aiEngine.generateAndSaveBlogPost).toBeDefined();
     expect(aiEngine.generateContentStrategy).toBeDefined();
     expect(aiEngine.analyzePipeline).toBeDefined();
     expect(aiEngine.analyzeCustomerHealth).toBeDefined();

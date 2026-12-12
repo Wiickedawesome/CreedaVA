@@ -19,6 +19,39 @@ import type { SkillContext, SkillResult } from "./types";
 const OUR_DOMAIN = "creedava.com";
 const FETCH_TIMEOUT_MS = 12_000;
 const MAX_KEYWORDS_PER_RUN = 20;
+/** Read cap for the tracked list. It is a personal keyword set, not a corpus. */
+const KEYWORD_READ_CAP = 300;
+
+/**
+ * Our own page and traffic per keyword, from the measured rank history.
+ *
+ * `keywords` documents carry neither field: measured 2026-12-12, all 30 held
+ * only keyword, searchIntent, tracked, difficulty and timestamps. `rank-history`
+ * is written by the Search Console skill and carries both, newest row per
+ * keyword wins.
+ */
+async function loadRankContext(): Promise<
+  Map<string, { page?: string; impressions: number }>
+> {
+  const context = new Map<string, { page?: string; impressions: number }>();
+  const snap = await db
+    .collection("rank-history")
+    .orderBy("capturedAt", "desc")
+    .limit(500)
+    .get()
+    .catch(() => null);
+
+  for (const doc of snap?.docs ?? []) {
+    const data = doc.data();
+    const key = String(data.keyword ?? "").toLowerCase();
+    if (!key || context.has(key)) continue;
+    context.set(key, {
+      page: typeof data.page === "string" && data.page ? data.page : undefined,
+      impressions: Number(data.impressions ?? 0),
+    });
+  }
+  return context;
+}
 
 interface PageMetrics {
   url: string;
@@ -71,18 +104,38 @@ function extractMetrics(url: string, html: string): PageMetrics {
 }
 
 export async function runSerpAnalysis(ctx: SkillContext): Promise<SkillResult> {
-  // Load tracked keywords, ordered by priority/impressions.
-  let trackedKeywords: { keyword: string; rankingPage?: string }[] = [];
+  // Load tracked keywords, highest-traffic first.
+  //
+  // The ordering happens in memory, not in the query. Firestore silently
+  // EXCLUDES documents that are missing the field named in `orderBy`, so
+  // `orderBy("impressions")` over a collection where no document carries that
+  // field returns zero rows — which this skill then reported as
+  // `no-tracked-keywords` inside a run marked `completed`. Measured 2026-12-12:
+  // 0 of 30 `keywords` docs had the field. Sorting an unfiltered read cannot
+  // drop a keyword for lacking a number.
+  let trackedKeywords: { keyword: string; rankingPage?: string; impressions: number }[] = [];
   try {
-    const snap = await db
-      .collection("keywords")
-      .orderBy("impressions", "desc")
-      .limit(MAX_KEYWORDS_PER_RUN)
-      .get();
-    trackedKeywords = snap.docs.map((d) => ({
-      keyword: (d.data().keyword as string) ?? "",
-      rankingPage: d.data().rankingPage as string | undefined,
-    })).filter((k) => k.keyword);
+    const [snap, rankContext] = await Promise.all([
+      db.collection("keywords").limit(KEYWORD_READ_CAP).get(),
+      loadRankContext(),
+    ]);
+    trackedKeywords = snap.docs
+      .map((d) => {
+        const data = d.data();
+        const keyword = (data.keyword as string) ?? "";
+        const measured = rankContext.get(keyword.toLowerCase());
+        return {
+          keyword,
+          // Neither field is guaranteed on the keyword doc; the measured rank
+          // history is the fallback, without which every competitor comparison
+          // was made against a word count of zero.
+          rankingPage: (data.rankingPage as string | undefined) ?? measured?.page,
+          impressions: Number(data.impressions ?? measured?.impressions ?? 0),
+        };
+      })
+      .filter((k) => k.keyword)
+      .sort((a, b) => b.impressions - a.impressions)
+      .slice(0, MAX_KEYWORDS_PER_RUN);
   } catch (err) {
     return {
       status: "error",

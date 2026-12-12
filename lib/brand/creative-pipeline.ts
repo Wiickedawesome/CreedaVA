@@ -27,10 +27,10 @@ import {
 } from "./creative";
 
 /** Writes the design. Text only, so cost is noise next to an image. */
-export const PLANNER_MODEL = "gemini-3.1-flash-lite";
+export const PLANNER_MODEL = "gemini-3.5-flash-lite";
 
 /** Draws a custom photo slot, in order of preference. */
-const IMAGE_MODELS = ["gemini-nano-banana-2.1", "gemini-3.1-flash-image"];
+const IMAGE_MODELS = ["gemini-nano-banana-3", "gemini-3.1-flash-image"];
 
 export type PlanResult =
   | { ok: true; plan: CreativePlan }

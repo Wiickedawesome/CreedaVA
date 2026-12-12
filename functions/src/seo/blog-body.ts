@@ -237,6 +237,22 @@ export function articleGaps(html: string, referenceCount: number): string[] {
 }
 
 /**
+ * Does the body reference this image URL?
+ *
+ * Measured 2026-12-12: the writer emits `&amp;` inside `src` attributes, because
+ * the body is HTML. A resolved URL holds a bare `&`, so `content.includes(url)`
+ * was false for every image the model actually used — which silently emptied the
+ * `images` array (breaking the next post's de-duplication list) and skipped
+ * every Unsplash download report. Browsers decode `&amp;` back to `&`, so the
+ * image itself renders fine and nothing looked broken.
+ */
+export function bodyReferencesUrl(content: string, url: string): boolean {
+  if (!url) return false;
+  if (content.includes(url)) return true;
+  return content.includes(url.replace(/&/g, "&amp;"));
+}
+
+/**
  * The kinds of visual a body uses, in the order a reader meets them.
  *
  * Ordered, not sorted, and repeats kept: `img,tbl,flow,img,mock` and

@@ -27,6 +27,7 @@ import { isUsableTopic } from "./topic-quality";
 import {
   ARTICLE_FLOOR,
   articleGaps,
+  bodyReferencesUrl,
   compositionClashes,
   countUnsourcedBlocks,
   FIGURE_KINDS,
@@ -461,7 +462,14 @@ async function composeBlogDraft(brief: BriefDoc, usedImages: string[]): Promise<
         demand,
         composition,
       );
-      if (!draft) return best;
+      if (!draft) {
+        // A malformed response is one bad attempt, not the end of the run.
+        // Measured 2026-12-12: the first 3.8-flash call returned unparseable
+        // JSON and this line returned early, so a recoverable parse error cost
+        // the whole draft. Retrying is cheap; the model is stochastic.
+        demand = "";
+        continue;
+      }
 
       const gaps = articleGaps(draft.content, draft.references.length);
       const words = countWords(draft.content);
@@ -502,7 +510,7 @@ async function trackUsedPhotos(
 ): Promise<void> {
   if (images.photos.length === 0) return;
   const used = images.photos.filter(
-    (photo) => photo.url === images.cover.url || content.includes(photo.url),
+    (photo) => photo.url === images.cover.url || bodyReferencesUrl(content, photo.url),
   );
   await trackUnsplashDownloads(used, apiKey);
 }
@@ -524,6 +532,8 @@ async function tryGemini(
           maxOutputTokens?: number;
           temperature?: number;
           thinkingConfig?: { thinkingBudget?: number };
+          /** Forces syntactically valid JSON; see the note on the call below. */
+          responseMimeType?: string;
         };
       }) => {
         generateContent: (p: string) => Promise<{
@@ -533,18 +543,23 @@ async function tryGemini(
     };
   };
   const genAI = new mod.GoogleGenerativeAI(apiKey);
-  // A 3,000-word body plus JSON quoting is ~6k tokens. Without an explicit
-  // budget, gemini-2.5-flash spends output tokens on thinking by default and
-  // the article is truncated mid-sentence — measured 2026-12-12: four attempts
-  // returned 996–1,368 words against a 1,500 floor no matter how the prompt was
-  // worded, and the truncated JSON also failed to parse. Thinking is off and
-  // the ceiling is raised, because the contract needs the whole body.
+  // Measured 2026-12-12 against the live model list: `gemini-3.8-flash` is the
+  // newest text model that answers a JSON request cleanly, and it only does so
+  // with thinking disabled — with the default budget it hit MAX_TOKENS at 256
+  // output tokens on a 23-token reply. The explicit ceiling and zero budget are
+  // both load-bearing, not caution.
+  //
+  // `responseMimeType: "application/json"` is likewise load-bearing: the same
+  // model produced invalid JSON at character 8,506 of a long article (an
+  // unescaped quote inside the body HTML), and a prompt that asks politely for
+  // JSON does not prevent that. The API does.
   const model = genAI.getGenerativeModel({
-    model: "gemini-2.5-flash",
+    model: "gemini-3.8-flash",
     generationConfig: {
       maxOutputTokens: 32768,
       temperature: 0.7,
       thinkingConfig: { thinkingBudget: 0 },
+      responseMimeType: "application/json",
     },
   });
   const images = await resolveImages(keyword, usedImages);
@@ -706,7 +721,7 @@ ${demand ? `\n- ALSO: ${demand}` : ""}
     // Only the images that actually reached the body, so the next brief's
     // exclusion list reflects the blog's real contents.
     images: images.body
-      .filter((image) => content.includes(image.url))
+      .filter((image) => bodyReferencesUrl(content, image.url))
       .map((image) => image.url),
     references,
   };
