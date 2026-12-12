@@ -913,6 +913,7 @@ wired to `blog/{postId}`.
 | body becomes embeddable | 4,550-char body | 6 chunks written, `postDocId`/`lang`/`kind: post`/768 dims, correct URL |
 | delete | removed the probe doc | all 6 chunks gone (404) |
 | corpus migration | `--apply --force` | 389 chunks, 0 bad dimensions, 0 missing vectors, 0 empty text |
+| after two drafts written | trigger fired on each save | 435 chunks, 427 owned, 0 duplicates, 0 unowned |
 
 `content-draft` proven through the real queue: a `queued` `agent-run-requests`
 row ran to `completed` in 11s with `gapsConsidered: 70`, `briefsWritten: 1`,
@@ -950,8 +951,20 @@ outline is a defect, not a style choice.
 anchors**. No retry was logged, so the outline alone cleared the contract on the
 first attempt.
 
+**The stored-brief refresh was proven the same way.** The one existing
+`draft-generated` brief built from the old five-heading outline was put back in
+the queue and re-run. Its outline refreshed from 5 to 9 headings and the
+regenerated article measured **2,242 words, 9 sections (178–298 each), 6
+references, 4 images, 5 visual kinds, 6 anchors** — also on the first attempt,
+with no retry. The original 1,089-word draft was deleted first, so the short
+article no longer exists.
+
 ## Not done
 
 - **The curated passages still need the script.** `STATIC_SOURCES` in
   `scripts/backfill-embeddings.mjs` have no document to watch.
+- **New drafts are English-only.** Nothing writes `translations.es` on the agent
+  path; the eight existing Spanish bodies came from
+  `scripts/fill-blog-faq-and-spanish.mjs`, which is manual. A draft written today
+  publishes monolingual unless someone remembers to run it.
 
