@@ -48,14 +48,14 @@ series below.
 
 | Doc | Covers |
 |---|---|
-| [`BLOG_AUDIT_2026-12-12.md`](dev/BLOG_AUDIT_2026-12-12.md) | Six passes over the blog: citations, image identity, invented figures, composition variety, and the one-keyword-source + semantic-retrieval change. **Start here.** |
+| [`BLOG_AUDIT_2026-12-12.md`](dev/BLOG_AUDIT_2026-12-12.md) | Seven passes over the blog: citations, image identity, invented figures, composition variety, the one-keyword-source + semantic-retrieval change, and the freshness trigger + on-demand drafting. **Start here.** |
 | [`ONE_SEO_SYSTEM_2026-12-11.md`](dev/ONE_SEO_SYSTEM_2026-12-11.md) | Why there is one audit, one prompt source, and one metadata generator |
 | [`KEYWORD_INTELLIGENCE_2026-12-11.md`](dev/KEYWORD_INTELLIGENCE_2026-12-11.md) | Keyword discovery, winnability, volume. Its "One keyword pipeline" section is **superseded** — the AI suggestion paths were deleted on 12-12 |
 | [`ARTICLE_CONTRACT_AND_IMAGES_2026-12-11.md`](dev/ARTICLE_CONTRACT_AND_IMAGES_2026-12-11.md) | Word floor, visual floors, image uniqueness, prompt provenance |
 
-Current AI and keyword architecture is summarised in
-[`ARCHITECTURE.md`](dev/ARCHITECTURE.md) under *AI (Gemini)* — retrieval and
-keyword intelligence each have a table there.
+Current AI and keyword architecture — including what keeps the vector corpus
+fresh and how a measured gap becomes a draft — is summarised in
+[`ARCHITECTURE.md`](dev/ARCHITECTURE.md) under *AI (Gemini)*.
 
 ## Audit series — 2026-11-29/30 (current, findings applied)
 

@@ -805,3 +805,87 @@ Until then every `volume` field is `null` and the ranker says so.
 | `npm run build` | clean, `/api/knowledge` registered |
 | live discovery | 48 of 48 candidates probed, 19 winnable |
 | live vectors | 382 chunks embedded |
+
+# Seventh pass — closing the two holes the sixth pass left open
+
+The sixth pass built the pieces but left the loop unrun. Two gaps, both measured
+on 2026-12-12.
+
+## 1. The corpus went stale the moment anyone edited a post
+
+`ai-embeddings` was populated once by `scripts/backfill-embeddings.mjs`. Nothing
+watched `blog`, so an edit changed the live page and left the vectors on the old
+text. Chat would cite the previous version of a post indefinitely. The only
+repair was re-running the script by hand.
+
+`functions/src/blog-embeddings.ts` — `syncBlogEmbeddings`, an `onDocumentWritten`
+trigger on `blog/{postId}`:
+
+| Case | Behaviour |
+|---|---|
+| Body text changed | re-chunk, re-embed **only** the chunks whose text differs |
+| Status toggle / tag edit | nothing — text is unchanged, zero embedding calls |
+| Body shortened | prune the now-orphaned chunks |
+| Post deleted, or no body left | delete every chunk of that post |
+
+It embeds **before** it writes, so a failure mid-embed cannot leave the corpus
+with deletions and no replacements. `MAX_CHUNKS_PER_POST = 60` bounds the timeout.
+
+The backfill script now writes `postDocId` and `lang` on post chunks, and the
+trigger queries `where("postDocId", "==", postId)`. Without that field the trigger
+could not find the chunks it owns.
+
+## 2. A winnable keyword found on Tuesday waited until Sunday
+
+`writeDiscoveryBriefs` only existed inline in the Sunday synthesizer, in the same
+run that then called the writer. One failure cost a week, and there was no way to
+ask for an article about a term you already knew was winnable.
+
+Extracted to `functions/src/seo/discovery-briefs.ts`, so both callers share it. The
+new **`content-draft`** skill does the same two steps on demand:
+
+`chooseGap` → `writeDiscoveryBriefs` → `writeBlogDraftsFromBriefs`
+
+- **Zero search queries.** It reads `keyword-gaps`, spends Gemini tokens only on
+  drafting, which the writer already owned.
+- **A requested keyword no gap covers returns `null`.** Drafting something else
+  instead would silently answer a different question — the exact failure this
+  pipeline exists to remove. A test caught the first version doing that.
+- **A consumed brief is never resurrected.** `writeDiscoveryBriefs` reads the
+  existing doc and only sets `status: "draft"` when there is nothing there.
+- Drafts land as `status: "draft"` and 404 until an admin publishes them.
+
+Reachable three ways: the `content-draft` skill on `seoAgentRun`, the
+`seoAgentRequestRun` queue, and the `write_blog_draft` chat tool.
+
+### The duplicate that could not be avoided
+
+`functions/` is a separate TypeScript project and cannot import from `lib/`, so
+the chunker exists twice: `lib/utils/text-chunks.ts` and
+`functions/src/seo/text-chunks.ts`. `text-chunks-parity.test.ts` reads the app copy
+with `readFileSync` and fails if `CHUNK_SIZE`, `CHUNK_OVERLAP`, the id format, or
+the chunking behaviour drift. Same pattern as `thumbnails.ts` and `blog-body.ts`.
+
+## Verification
+
+| Gate | Result |
+|---|---|
+| `npx tsc --noEmit` | clean |
+| `npx tsc -p functions/tsconfig.json --noEmit` | clean |
+| app tests | **726 passed / 63 files** |
+| functions tests | **282 passed / 20 files** (was 259/18) |
+| `npx eslint` on every touched file | clean |
+| `npm run build` | clean |
+| `npm --prefix functions run build` | `syncBlogEmbeddings` and `runContentDraft` present in `lib/` |
+
+## Not done
+
+- **Not deployed.** The functions build and typecheck, but `firebase deploy` needs
+  a reauthenticated gcloud session; `gcloud auth print-access-token` currently
+  fails with `Reauthentication failed`. Until it is deployed, neither the trigger
+  nor the skill exists in production.
+- **The trigger is unproven live.** No post has been edited since the code was
+  written, so "an edit refreshes the corpus" is verified by reading the logic, not
+  by watching a document change.
+- **The curated passages still need the script.** `STATIC_SOURCES` in
+  `scripts/backfill-embeddings.mjs` have no document to watch.

@@ -183,11 +183,24 @@ using semantic search, not keyword matching:
 | embeddings (`gemini-embedding-001`, 768 dims) | `lib/server/embeddings.ts` |
 | exact kNN over stored vectors | `app/api/knowledge/route.ts` |
 | vectors | `ai-embeddings` (default-deny in rules; admin SDK only) |
-| backfill | `scripts/backfill-embeddings.mjs --apply` |
+| freshness | `syncBlogEmbeddings` (`functions/src/blog-embeddings.ts`) |
+| curated passages | `scripts/backfill-embeddings.mjs --apply` |
 
 Exact kNN, deliberately: at a few thousand chunks it beats an ANN index and
 needs no index to exist. Past ~10k chunks, swap in `findNearest`; the vectors are
 already the right shape. Keyword ranking remains as an explicit fallback.
+
+The corpus maintains itself for blog content: an `onDocumentWritten` trigger on
+`blog/{postId}` re-chunks both languages and rewrites only the chunks whose text
+changed, so a status toggle costs no embedding calls and a deleted post's chunks
+are pruned. It embeds before it writes, so a mid-embed failure cannot leave
+deletions without replacements. The curated company passages have no document to
+watch and still need the script.
+
+The chunker is duplicated into `functions/src/seo/text-chunks.ts` because
+`functions/` is a separate TypeScript project and cannot import from `lib/`.
+`functions/__tests__/text-chunks-parity.test.ts` reads the app copy and fails on
+drift — the same guard used for `thumbnails.ts` and `blog-body.ts`.
 
 **Keyword intelligence** — one source, and it is measured:
 
@@ -196,6 +209,14 @@ ranked by `lib/utils/keyword-intelligence.ts`. Both the chat tool
 `get_keyword_opportunities` and the admin Keywords page read that one ranker.
 Nothing generates keywords, and a term with no volume says "volume not measured"
 rather than showing a zero.
+
+The **`content-draft`** skill closes the loop from a measured gap to a written
+draft without waiting for the Sunday synthesizer: `chooseGap` →
+`writeDiscoveryBriefs` (`functions/src/seo/discovery-briefs.ts`) →
+`writeBlogDraftsFromBriefs`. It spends zero search queries. A requested keyword
+that no gap covers returns null rather than drafting something else, and a
+consumed brief is never resurrected into the queue. Drafts land as
+`status: "draft"` and 404 until an admin publishes them.
 
 ---
 
