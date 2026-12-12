@@ -387,12 +387,66 @@ gate independent of surrounding markup.
 Gates after the change: `tsc` clean in both projects, eslint clean, **700 app
 tests / 61 files**, **242 functions tests / 17 files**.
 
-## What is still not fixed
+# Third pass — the rewrite that was actually asked for
 
-The **article bodies themselves** still miss the contract: 5 of 8 are under
-1,500 words, 5 have no FAQ block, and the 3 published posts store **zero
-references** — so the citation fix still has nothing to render. Reaching the
-contract needs `rewriteBlogPost(slug)`, which does not exist yet (item 7).
+The first two passes repaired everything *around* the posts and left the
+articles themselves untouched. That was not the request. `rewriteBlogPost(slug)`
+now exists, and all 8 posts were rewritten with it.
+
+## What it preserves and what it replaces
+
+| Preserved | Replaced |
+|---|---|
+| `slug` (the URL) | `content` |
+| `title` (the H1, already indexed) | `images`, `references` |
+| `status` (published stays published) | `featuredImage` + credit |
+| `author`, `lang`, `translations`, `createdAt` | `metaDescription`, prompt stamps |
+
+Every original is backed up in `docs/dev/backups/` before it is overwritten.
+
+## Measured, before → after
+
+| Property | Before | After |
+|---|---|---|
+| Posts under 1,500 words | 5 / 8 | **0 / 8** |
+| Posts with 8+ `<h2>` sections | 3 / 8 | **8 / 8** |
+| Posts with 3+ images | 5 / 8 | **8 / 8** |
+| Posts storing references | 3 / 8 | **8 / 8** |
+| Posts with citation anchors in the body | 0 / 8 | **8 / 8** |
+| Colliding image URLs | 4 | **0** |
+
+Live on creedava.com, verified after cache expiry:
+
+| Page | Citation links | Source anchors |
+|---|---|---|
+| `creedava-right-choice` | 48 | 12 |
+| `boost-growth-integrate-bi-daily-va-dashboard` | 6 | 6 |
+| `ready-to-grow-contact-creedava-virtual-assistants-today` | 14 | 8 |
+
+## Three defects found while making the rewrite work
+
+1. **`gemini-2.5-flash` had no `maxOutputTokens` and no thinking budget.**
+   Thinking tokens consumed the output window, truncating the article *and* the
+   JSON. Four attempts returned 996–1,368 words against a 1,500 floor no matter
+   how the prompt was worded, and truncated replies failed to parse. This is the
+   most likely reason every earlier generated post was thin. Now 32k tokens with
+   thinking disabled.
+2. **A malformed reply threw out of the whole loop.** It is one failed attempt.
+3. **The no-regression guard judged by word count.** It rejected three rewrites
+   that had **zero** contract gaps purely for being shorter than what was
+   stored — but length past the floor is not the goal, clearing the gaps is.
+
+## One defect this pass introduced, and fixed
+
+Storing revision timestamps as `Date` produced Firestore `Timestamp` objects,
+which cannot cross the server→client boundary. **Two published pages returned
+HTTP 500** until they were rewritten as ISO strings. Verified restored: all three
+return 200.
+
+## Still open
+
+7 of 8 posts are English-only. Translation backfill was not done.
+
 
 
 ## The citation fix is deployed but cannot be seen live yet
