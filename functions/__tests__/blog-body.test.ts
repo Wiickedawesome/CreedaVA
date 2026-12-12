@@ -101,12 +101,17 @@ describe("stripUnsourcedFigures", () => {
     expect(stripUnsourcedFigures(uncited)).not.toContain("mk-bars");
   });
 
-  test("leaves a mockup alone — it is a frame, not a performance claim", () => {
+  test("a mockup is a claim like any other, so an unlabelled one goes", () => {
+    // This test used to assert the opposite: mockups were exempt from the gate
+    // as "a frame, not a performance claim". That exemption is what let eight
+    // posts ship invented dashboards — "$4,250 pipeline velocity", "98.4% SLA" —
+    // straight past it. A figure is a claim; the label is what makes an invented
+    // one honest, so the label decides.
     const html =
       '<div class="mk-mockup"><div class="mk-mockup-title">Bookings</div>' +
       STAT("12", "confirmed") +
       "</div>";
-    expect(stripUnsourcedFigures(html)).toBe(html);
+    expect(stripUnsourcedFigures(html)).toBe("");
   });
 
   test("does not leave a dangling empty wrapper behind", () => {
@@ -202,5 +207,62 @@ describe("stripRepeatedImages", () => {
 
   test("reports nothing dropped for an empty body", () => {
     expect(stripRepeatedImages("", [url("photo-aaa")])).toEqual({ html: "", dropped: 0 });
+  });
+});
+
+describe("illustrative figures are allowed, unlabelled ones are not", () => {
+  /**
+   * The policy: an invented number is honest when the figure says it is an
+   * example, and a false claim when it does not. Prior to this, `mk-mockup` was
+   * exempt from the gate entirely — which is how eight posts shipped invented
+   * dashboards ("$4,250 pipeline velocity", "98.4% SLA compliance") unchallenged.
+   */
+  const mockup = (title: string, body: string) =>
+    `<div class="mk-mockup"><div class="mk-mockup-title">${title}</div>${body}</div>`;
+  const stat = (value: string, label: string) =>
+    `<div class="mk-stat"><strong>${value}</strong><span>${label}</span></div>`;
+  const survives = (block: string) => stripUnsourcedFigures(`<p>x</p>${block}<p>y</p>`).includes("mk-");
+
+  test("keeps a mockup labelled as an illustrative example", () => {
+    expect(survives(mockup("Illustrative example · daily BI panel", stat("42", "enquiries")))).toBe(
+      true,
+    );
+  });
+
+  test("removes a mockup that presents invented numbers as real", () => {
+    expect(survives(mockup("CreedaVA Operations · Daily BI Panel", stat("$4,250", "pipeline")))).toBe(
+      false,
+    );
+  });
+
+  test("keeps a strip labelled as an example", () => {
+    expect(
+      survives(
+        `<div class="mk-stats"><div class="mk-mockup-title">Example figures</div>${stat("12", "tasks")}</div>`,
+      ),
+    ).toBe(true);
+  });
+
+  test("removes an unlabelled and uncited strip", () => {
+    expect(survives(`<div class="mk-stats">${stat("40%", "savings")}</div>`)).toBe(false);
+  });
+
+  test("removes unlabelled and uncited bars", () => {
+    expect(
+      survives(`<div class="mk-bars"><div class="mk-bar"><span>A</span><strong>78%</strong></div></div>`),
+    ).toBe(false);
+  });
+
+  test("keeps a mockup whose figures carry a citation", () => {
+    expect(
+      survives(mockup("Panel", stat("4", 'churn <a href="#source-1">[1]</a>'))),
+    ).toBe(true);
+  });
+
+  test("does not treat an unrelated use of the word as a label", () => {
+    // The label must be the figure's own title line, not a passing mention.
+    expect(
+      survives(mockup("CreedaVA Operations", stat("98.4%", "SLA compliance"))),
+    ).toBe(false);
   });
 });

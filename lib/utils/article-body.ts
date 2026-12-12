@@ -280,13 +280,30 @@ function childrenWithClass(node: Node, className: string): Node[] {
   return node.children.filter((child) => child.name === "div" && classNameOf(child) === className);
 }
 
+/**
+ * The optional label line of a figure — `<div class="mk-mockup-title">`.
+ *
+ * The class name predates strips and bars carrying one, and it is kept so that
+ * markup already in the database keeps rendering. Semantically it is the
+ * figure's label, which is where an illustrative figure says so: the caption
+ * is what makes an invented number honest instead of a false claim.
+ */
+function renderFigureTitle(node: Node): string {
+  const titleNode = node.children.find(
+    (child) => child.name !== "#text" && classNameOf(child) === MOCKUP_TITLE_CLASS,
+  );
+  if (!titleNode) return "";
+  const title = renderInline(titleNode.children).trim();
+  return title ? `<span class="${MOCKUP_TITLE_CLASS}">${title}</span>` : "";
+}
+
 function renderStats(node: Node): string | null {
   const stats = childrenWithClass(node, STAT_CLASS)
     .map(renderStat)
     .filter((stat): stat is string => Boolean(stat));
 
   if (stats.length === 0) return null;
-  return `<div class="${STATS_CLASS}">${stats.join("")}</div>`;
+  return `<div class="${STATS_CLASS}">${renderFigureTitle(node)}${stats.join("")}</div>`;
 }
 
 /**
@@ -336,7 +353,7 @@ function renderBars(node: Node): string | null {
     );
   });
 
-  return `<div class="${BARS_CLASS}">${rows.join("")}</div>`;
+  return `<div class="${BARS_CLASS}">${renderFigureTitle(node)}${rows.join("")}</div>`;
 }
 
 /**
@@ -379,13 +396,7 @@ function renderMockup(node: Node): string | null {
 
   if (stats.length === 0) return null;
 
-  const titleNode = node.children.find(
-    (child) => child.name !== "#text" && classNameOf(child) === MOCKUP_TITLE_CLASS,
-  );
-  const title = titleNode ? renderInline(titleNode.children).trim() : "";
-  const heading = title ? `<span class="${MOCKUP_TITLE_CLASS}">${title}</span>` : "";
-
-  return `<div class="${MOCKUP_CLASS}">${heading}${stats.join("")}</div>`;
+  return `<div class="${MOCKUP_CLASS}">${renderFigureTitle(node)}${stats.join("")}</div>`;
 }
 
 const SANCTIONED_RENDERERS: Record<string, (node: Node) => string | null> = {

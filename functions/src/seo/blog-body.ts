@@ -89,18 +89,17 @@ export function linkCitations(html: string, referenceCount: number): string {
 export function stripUnsourcedFigures(html: string): string {
   if (!html) return "";
 
-  // Only the two wrapper classes are targets. A mockup wraps dark `mk-stat`
-  // items in `mk-mockup`, never in `mk-stats`, so it is never reached here —
-  // which is correct: a mockup is a frame for the reader's own numbers, not a
-  // measured claim of ours.
+  // All three figure wrappers are gated.
   //
-  // The previous version matched `<div class="mk-stats">…</div></div>` plus a
-  // lookahead for the next block tag, so the result depended on what came AFTER
-  // the strip: a metric strip closing inside a wrapper was left in place and the
-  // gate silently passed figures it exists to remove. Walking the tags finds the
-  // real end of the block and does not care what follows.
+  // `mk-mockup` used to be exempt: it was described as "a frame for the reader's
+  // own numbers", so it was never treated as a claim. Measured 2026-12-12, that
+  // exemption is exactly what let eight posts ship invented dashboards —
+  // "$4,250 pipeline velocity", "98.4% SLA compliance" — straight through the
+  // gate. A mockup holds figures like any other block, so it is checked like
+  // one: cited, or labelled illustrative, or removed.
   let body = removeUncitedBlocks(html, "mk-stats");
   body = removeUncitedBlocks(body, "mk-bars");
+  body = removeUncitedBlocks(body, "mk-mockup");
   return body;
 }
 
@@ -119,7 +118,10 @@ function removeUncitedBlocks(html: string, className: string): string {
 
     out += html.slice(cursor, start);
     const inner = html.slice(start + open.length, end);
-    if (isStripCited(inner)) out += html.slice(start, end);
+    // Cited figures are measured data. A figure labelled as an example is a
+    // demonstration, which the rules allow. Everything else is a claim we cannot
+    // support and is removed.
+    if (isStripCited(inner) || isIllustrative(inner)) out += html.slice(start, end);
     cursor = end;
   }
 
@@ -154,6 +156,22 @@ function isStripCited(inner: string): boolean {
   const items = inner.match(/<div class="mk-(?:stat|bar)">[\s\S]*?<\/div>/g) ?? [];
   if (items.length === 0) return false;
   return items.every((item) => hasCitation(item));
+}
+
+/**
+ * Words that mark a figure as an example rather than a measurement.
+ *
+ * A figure that says "illustrative example" is honest: the reader knows the
+ * number is a demonstration. A figure with no label and no source is a claim,
+ * and a claim we cannot support. This is the entire difference, so it is matched
+ * explicitly rather than inferred from context.
+ */
+const ILLUSTRATIVE_LABEL = /\b(illustrative|example|sample|for illustration)\b/i;
+
+/** True when the figure's label line marks its numbers as illustrative. */
+function isIllustrative(inner: string): boolean {
+  const label = inner.match(/<div class="mk-mockup-title">([\s\S]*?)<\/div>/);
+  return label ? ILLUSTRATIVE_LABEL.test(label[1] ?? "") : false;
 }
 
 /**
