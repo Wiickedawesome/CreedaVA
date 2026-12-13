@@ -7,11 +7,11 @@
  */
 
 import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { LinkChecker, LinkState } from "linkinator";
 import { checkAiDiscovery } from "./check-ai-discovery.mjs";
+import { killTree as killProcessTree } from "./lib/kill-process-tree.mjs";
 
 const PORT = process.env.QUALITY_PORT || "3100";
 const BASE_URL = `http://localhost:${PORT}`;
@@ -31,16 +31,6 @@ function logServerOutput() {
   for (const line of serverOutput.slice(-40)) console.error(line);
 }
 
-function killTree(child, signal = "SIGKILL") {
-  if (!child.pid) return;
-  try {
-    if (process.platform === "win32") child.kill(signal);
-    else process.kill(-child.pid, signal);
-  } catch {
-    // Already gone.
-  }
-}
-
 function runCommand(command, args, options = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
@@ -52,8 +42,11 @@ function runCommand(command, args, options = {}) {
       ...options.spawn,
     });
     activeChild = child;
-    const timer = setTimeout(() => {
-      killTree(child);
+    const timer = setTimeout(async () => {
+      // Signal the group AND every descendant: Chrome can leave the group, and
+      // a group-only kill leaves Lighthouse running past its own budget.
+      const dead = await killProcessTree(child);
+      if (!dead) console.error(`warning: ${command} left processes alive after SIGKILL`);
       reject(new Error(`${command} ${args.join(" ")} timed out`));
     }, options.timeoutMs ?? LHCI_TIMEOUT_MS);
 
@@ -98,29 +91,10 @@ async function stopServer(server) {
   if (!server || isServerDead(server)) return;
 
   // `npm run start` spawns `next start` as a grandchild. Killing only npm
-  // leaves next-server holding the output pipes, which keeps this script
-  // alive after all checks pass. Kill the whole process group instead.
-  if (process.platform === "win32") server.kill("SIGTERM");
-  else {
-    try {
-      process.kill(-server.pid, "SIGTERM");
-    } catch {
-      server.kill("SIGTERM");
-    }
-  }
-
-  await Promise.race([once(server, "exit"), delay(5_000)]);
-
-  if (!isServerDead(server)) {
-    if (process.platform === "win32") server.kill("SIGKILL");
-    else {
-      try {
-        process.kill(-server.pid, "SIGKILL");
-      } catch {
-        server.kill("SIGKILL");
-      }
-    }
-  }
+  // leaves next-server holding the output pipes and port, which keeps this
+  // script alive after all checks pass and blocks the next run.
+  const dead = await killProcessTree(server);
+  if (!dead) console.error("warning: next-server survived shutdown");
 
   server.stdout?.destroy();
   server.stderr?.destroy();
@@ -189,9 +163,9 @@ async function main() {
     }
   });
 
-  const shutdown = () => {
-    if (activeChild) killTree(activeChild);
-    void stopServer(server);
+  const shutdown = async () => {
+    if (activeChild) await killProcessTree(activeChild);
+    await stopServer(server);
   };
   process.once("SIGINT", shutdown);
   process.once("SIGTERM", shutdown);

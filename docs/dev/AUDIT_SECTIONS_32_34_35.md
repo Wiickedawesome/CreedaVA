@@ -19,7 +19,7 @@
 
 **Status: ✅ PASS**
 
-[app/sitemap.ts](app/sitemap.ts) defines 11 static routes (lines 13–82):
+[app/sitemap.ts](../../app/sitemap.ts) defines 11 static routes (lines 13–82):
 
 | # | URL path | Priority | changeFrequency |
 |---|----------|----------|-----------------|
@@ -44,7 +44,7 @@ Every route group `(marketing)` page has a corresponding sitemap entry.
 
 **Status: ✅ PASS**
 
-Lines 87–138 of [app/sitemap.ts](app/sitemap.ts) query three Firestore collections:
+Lines 87–138 of [app/sitemap.ts](../../app/sitemap.ts) query three Firestore collections:
 
 | Collection | Filter | URL pattern |
 |------------|--------|-------------|
@@ -60,7 +60,7 @@ Uses `adminDb` (Firebase Admin) for server-side Firestore access. Errors are sil
 
 **Status: ✅ PASS**
 
-[app/robots.ts](app/robots.ts) (16 lines):
+[app/robots.ts](../../app/robots.ts) (16 lines):
 
 - **Allow:** `/`, `/services`, `/about`, `/pricing`, `/news`, `/contact`, `/faq`, `/forum`, `/join`, `/lp/`
 - **Disallow:** `/admin`, `/admin/*`, `/login`, `/api/*`
@@ -74,7 +74,7 @@ All admin, API, and auth routes are blocked. Marketing routes are explicitly all
 
 **Status: ✅ PASS**
 
-[app/manifest.ts](app/manifest.ts) (30 lines) exports:
+[app/manifest.ts](../../app/manifest.ts) (30 lines) exports:
 
 ```
 name: "CreedaVA — Virtual Assistant Agency"
@@ -95,7 +95,7 @@ All required PWA fields present. Icons reference `/icon-192.webp` and `/icon-512
 
 **Status: ✅ PASS**
 
-[app/layout.tsx](app/layout.tsx) lines 19–53:
+[app/layout.tsx](../../app/layout.tsx) lines 19–53:
 
 - **Title template:** `"%s | CreedaVA"` with default `"CreedaVA — Professional Virtual Assistant Services"`
 - **Description:** Present (160-char summary)
@@ -150,7 +150,7 @@ All three set `title`, `description`, and `canonical` from Firestore document da
 
 **Status: ✅ PASS**
 
-[app/(marketing)/page.tsx](app/(marketing)/page.tsx) line 26 injects:
+[app/(marketing)/page.tsx](../../app/(marketing)/page.tsx) line 26 injects:
 
 ```tsx
 <script type="application/ld+json"
@@ -158,7 +158,7 @@ All three set `title`, `description`, and `canonical` from Firestore document da
 />
 ```
 
-`websiteJsonLd()` in [lib/utils/structured-data.ts](lib/utils/structured-data.ts) generates a `WebSite` schema with:
+`websiteJsonLd()` in [lib/utils/structured-data.ts](../../lib/utils/structured-data.ts) generates a `WebSite` schema with:
 - `@type: "WebSite"`
 - `name: "CreedaVA"`
 - `url: "https://creedava.com"`
@@ -172,10 +172,10 @@ Organization data is embedded inside the WebSite publisher — adequate for stru
 
 **Status: ❌ FAIL**
 
-`blogPostingJsonLd()` exists in [lib/utils/structured-data.ts](lib/utils/structured-data.ts) but is **never imported or rendered** in:
+`blogPostingJsonLd()` exists in [lib/utils/structured-data.ts](../../lib/utils/structured-data.ts) but is **never imported or rendered** in:
 
-- [app/(marketing)/news/[slug]/page.tsx](app/(marketing)/news/[slug]/page.tsx) — server component, no JSON-LD script tag
-- [app/(marketing)/news/[slug]/blog-post-content.tsx](app/(marketing)/news/[slug]/blog-post-content.tsx) — client component, no JSON-LD script tag
+- [app/(marketing)/news/[slug]/page.tsx](../../app/(marketing)/news/[slug]/page.tsx) — server component, no JSON-LD script tag
+- [app/(marketing)/news/[slug]/blog-post-content.tsx](../../app/(marketing)/news/[slug]/blog-post-content.tsx) — client component, no JSON-LD script tag
 
 **Evidence:** `grep -r "blogPostingJsonLd" app/` returns zero matches.
 
@@ -187,9 +187,9 @@ Organization data is embedded inside the WebSite publisher — adequate for stru
 
 **Status: ❌ FAIL**
 
-`faqJsonLd()` exists in [lib/utils/structured-data.ts](lib/utils/structured-data.ts) but is **never imported or rendered** in:
+`faqJsonLd()` exists in [lib/utils/structured-data.ts](../../lib/utils/structured-data.ts) but is **never imported or rendered** in:
 
-- [app/(marketing)/faq/page.tsx](app/(marketing)/faq/page.tsx) — no JSON-LD script tag
+- [app/(marketing)/faq/page.tsx](../../app/(marketing)/faq/page.tsx) — no JSON-LD script tag
 - `app/(marketing)/faq/faq-content.tsx` — client component with FAQ rendering, no JSON-LD
 
 **Evidence:** `grep -r "faqJsonLd" app/` returns zero matches.
@@ -204,8 +204,8 @@ Organization data is embedded inside the WebSite publisher — adequate for stru
 
 **Status: ✅ PASS**
 
-- [app/opengraph-image.tsx](app/opengraph-image.tsx) (75 lines) — Edge runtime, 1200×630 PNG, gradient background with "CreedaVA" branding and tagline.
-- [app/twitter-image.tsx](app/twitter-image.tsx) (75 lines) — Edge runtime, 1200×630 PNG, identical design.
+- [app/opengraph-image.tsx](../../app/opengraph-image.tsx) (75 lines) — Edge runtime, 1200×630 PNG, gradient background with "CreedaVA" branding and tagline.
+- [app/twitter-image.tsx](../../app/twitter-image.tsx) (75 lines) — Edge runtime, 1200×630 PNG, identical design.
 
 Both use `ImageResponse` from `next/og`. Metadata exports: `alt`, `size`, `contentType`.
 
@@ -215,8 +215,8 @@ Both use `ImageResponse` from `next/og`. Metadata exports: `alt`, `size`, `conte
 
 **Status: ✅ PASS**
 
-- Root layout sets `metadataBase: new URL("https://creedava.com")` and `alternates.canonical: "/"` → [app/layout.tsx](app/layout.tsx) line 34.
-- `getPageSEO()` in [lib/firebase/seo.ts](lib/firebase/seo.ts) line 44 sets `alternates.canonical` to the page path for every marketing page.
+- Root layout sets `metadataBase: new URL("https://creedava.com")` and `alternates.canonical: "/"` → [app/layout.tsx](../../app/layout.tsx) line 34.
+- `getPageSEO()` in [lib/firebase/seo.ts](../../lib/firebase/seo.ts) line 44 sets `alternates.canonical` to the page path for every marketing page.
 - Dynamic pages set canonical via `generateMetadata` to their full path (e.g., `/news/${slug}`).
 
 ---
@@ -225,7 +225,7 @@ Both use `ImageResponse` from `next/og`. Metadata exports: `alt`, `size`, `conte
 
 **Status: ✅ PASS**
 
-[lib/firebase/seo.ts](lib/firebase/seo.ts):
+[lib/firebase/seo.ts](../../lib/firebase/seo.ts):
 
 - `_getPageSEO(path, fallback)` queries `page-seo` collection by `path` field (line 22).
 - Returns merged metadata: Firestore overrides + fallback defaults.
@@ -241,8 +241,8 @@ Both use `ImageResponse` from `next/og`. Metadata exports: `alt`, `size`, `conte
 
 Neither admin layout exports metadata with `robots: { index: false }`:
 
-- [app/(admin)/layout.tsx](app/(admin)/layout.tsx) — Only exports `dynamic = "force-dynamic"`, renders `AdminThemeProvider`. **No `metadata` export.**
-- [app/(admin)/admin/layout.tsx](app/(admin)/admin/layout.tsx) — `"use client"` component with auth guard. **Cannot export metadata** (client components can't export `metadata`).
+- [app/(admin)/layout.tsx](../../app/(admin)/layout.tsx) — Only exports `dynamic = "force-dynamic"`, renders `AdminThemeProvider`. **No `metadata` export.**
+- [app/(admin)/admin/layout.tsx](../../app/(admin)/admin/layout.tsx) — `"use client"` component with auth guard. **Cannot export metadata** (client components can't export `metadata`).
 
 **Impact:** Search engines could theoretically index admin URLs if they discover them (despite `robots.txt` disallow — not all crawlers respect it).
 
@@ -259,7 +259,7 @@ export const metadata: Metadata = {
 
 **Status: ✅ PASS**
 
-[app/(marketing)/layout.tsx](app/(marketing)/layout.tsx) lines 21–29:
+[app/(marketing)/layout.tsx](../../app/(marketing)/layout.tsx) lines 21–29:
 
 ```ts
 export const metadata: Metadata = {
@@ -285,7 +285,7 @@ Bilingual hreflang tags are set at the marketing layout level, covering all mark
 
 **Status: ✅ PASS**
 
-Sidebar links in [components/admin/sidebar.tsx](components/admin/sidebar.tsx) vs. existing `page.tsx` files:
+Sidebar links in [components/admin/sidebar.tsx](../../components/admin/sidebar.tsx) vs. existing `page.tsx` files:
 
 | Sidebar link | page.tsx exists? |
 |-------------|-----------------|
@@ -315,7 +315,7 @@ All 17 sidebar routes resolve to existing page files.
 
 **Status: ✅ PASS**
 
-[components/layout/navbar.tsx](components/layout/navbar.tsx) links:
+[components/layout/navbar.tsx](../../components/layout/navbar.tsx) links:
 
 | Link | Target | Exists? |
 |------|--------|---------|
@@ -334,7 +334,7 @@ All 17 sidebar routes resolve to existing page files.
 
 **Status: ✅ PASS**
 
-[components/layout/footer.tsx](components/layout/footer.tsx):
+[components/layout/footer.tsx](../../components/layout/footer.tsx):
 
 - **Service anchors:** 9 links to `/services#administrative`, `/services#customer`, etc. — all point to the services page with hash anchors for category sections.
 - **Company links:** `/about`, `/news`, `/pricing`, `/contact` — all exist.
@@ -371,7 +371,7 @@ Admin directories with `page.tsx` files that have **no sidebar entry**:
 
 | File | Line | Comment | Severity |
 |------|------|---------|----------|
-| [lib/types/schema.ts](lib/types/schema.ts) | 153 | `"campaigns": "Campaign /* TODO: confirm distinct from email-campaigns */"` | Low — naming clarification needed |
+| [lib/types/schema.ts](../../lib/types/schema.ts) | 153 | `"campaigns": "Campaign /* TODO: confirm distinct from email-campaigns */"` | Low — naming clarification needed |
 
 All other matches are false positives:
 - `TaskStatus` type values containing the word "todo" (e.g., `status: "todo"`)
@@ -401,7 +401,7 @@ All other matches are false positives:
 `grep -rn "=> {}" and "{ }"` patterns in source code:
 
 All matches are intentional patterns:
-- `() => {}` — React context default values (e.g., [lib/i18n/context.tsx](lib/i18n/context.tsx) line 20: `setLocale: () => {}`)
+- `() => {}` — React context default values (e.g., [lib/i18n/context.tsx](../../lib/i18n/context.tsx) line 20: `setLocale: () => {}`)
 - `.catch(() => {})` — Fire-and-forget promise handling for non-critical ops (audit logging, cache clearing)
 - `return () => {}` — useEffect cleanup no-ops (e.g., Firestore subscription return)
 - Test mocks (e.g., `vi.fn().mockReturnValue(() => {})`)
@@ -414,7 +414,7 @@ No function declarations with empty bodies found. No stub implementations that n
 
 **Status: ❌ FAIL**
 
-[app/not-found.tsx](app/not-found.tsx) (34 lines) has **all text hardcoded in English**:
+[app/not-found.tsx](../../app/not-found.tsx) (34 lines) has **all text hardcoded in English**:
 
 ```tsx
 <h1>Page Not Found</h1>
@@ -435,7 +435,7 @@ The component does not import `useTranslation()` and has no Spanish translations
 
 **Status: ⚠️ CONCERN**
 
-[app/(marketing)/error.tsx](app/(marketing)/error.tsx) exists but was not fully inspected in this audit. Given the pattern observed in `not-found.tsx`, it likely has hardcoded English text as well. Error boundaries in Next.js must be client components (`"use client"`), so they *can* use `useTranslation()`.
+[app/(marketing)/error.tsx](../../app/(marketing)/error.tsx) exists but was not fully inspected in this audit. Given the pattern observed in `not-found.tsx`, it likely has hardcoded English text as well. Error boundaries in Next.js must be client components (`"use client"`), so they *can* use `useTranslation()`.
 
 **Recommendation:** Verify error.tsx uses `useTranslation()` for all user-facing strings.
 
@@ -445,7 +445,7 @@ The component does not import `useTranslation()` and has no Spanish translations
 
 **Status: ❌ FAIL**
 
-[lib/utils/structured-data.ts](lib/utils/structured-data.ts) exports 8 JSON-LD generators. Usage:
+[lib/utils/structured-data.ts](../../lib/utils/structured-data.ts) exports 8 JSON-LD generators. Usage:
 
 | Generator | Used? | Where |
 |-----------|-------|-------|
@@ -468,7 +468,7 @@ The component does not import `useTranslation()` and has no Spanish translations
 
 **Status: ✅ PASS**
 
-Both [lib/i18n/en.ts](lib/i18n/en.ts) (796 lines) and [lib/i18n/es.ts](lib/i18n/es.ts) (784 lines) have:
+Both [lib/i18n/en.ts](../../lib/i18n/en.ts) (796 lines) and [lib/i18n/es.ts](../../lib/i18n/es.ts) (784 lines) have:
 
 - **14 identical section headers** in the same order:
   ```
@@ -490,9 +490,9 @@ Most pages correctly use translation keys, but exceptions found:
 
 | File | Line | Issue |
 |------|------|-------|
-| [app/(marketing)/contact/page.tsx](app/(marketing)/contact/page.tsx) | 110 | `label="Phone"` — hardcoded English instead of `t.contact.phone` or similar |
-| [app/(marketing)/contact/page.tsx](app/(marketing)/contact/page.tsx) | 113 | `placeholder="+1 (555) 123-4567"` — hardcoded placeholder (acceptable for phone format, but other placeholders use `t.*`) |
-| [app/not-found.tsx](app/not-found.tsx) | all | All text hardcoded in English (see 34.8) |
+| [app/(marketing)/contact/page.tsx](../../app/(marketing)/contact/page.tsx) | 110 | `label="Phone"` — hardcoded English instead of `t.contact.phone` or similar |
+| [app/(marketing)/contact/page.tsx](../../app/(marketing)/contact/page.tsx) | 113 | `placeholder="+1 (555) 123-4567"` — hardcoded placeholder (acceptable for phone format, but other placeholders use `t.*`) |
+| [app/not-found.tsx](../../app/not-found.tsx) | all | All text hardcoded in English (see 34.8) |
 
 **Note:** The contact page sidebar correctly uses `t.contact.phoneLabel` and `t.contact.phoneValue` (lines 178, 180, 183) for the contact info display section, but the form input `label` prop on line 110 is hardcoded.
 
@@ -502,7 +502,7 @@ Most pages correctly use translation keys, but exceptions found:
 
 **Status: ✅ PASS**
 
-[components/layout/navbar.tsx](components/layout/navbar.tsx) includes a language toggle button that:
+[components/layout/navbar.tsx](../../components/layout/navbar.tsx) includes a language toggle button that:
 - Displays current locale (EN/ES)
 - Calls `setLocale()` from `useTranslation()` hook
 - Toggles between `"en"` and `"es"`
@@ -513,7 +513,7 @@ Most pages correctly use translation keys, but exceptions found:
 
 **Status: ✅ PASS**
 
-[lib/i18n/context.tsx](lib/i18n/context.tsx) (57 lines):
+[lib/i18n/context.tsx](../../lib/i18n/context.tsx) (57 lines):
 
 - `LanguageContext` created with `createContext` (line 17)
 - `LanguageProvider` maintains `locale` state, initializes from `localStorage` key `"creedava-lang"`
@@ -529,7 +529,7 @@ Most pages correctly use translation keys, but exceptions found:
 
 **Status: ✅ PASS**
 
-[lib/i18n/en.ts](lib/i18n/en.ts) lines 789–796:
+[lib/i18n/en.ts](../../lib/i18n/en.ts) lines 789–796:
 
 ```ts
 export default en;
@@ -538,7 +538,7 @@ export type Dictionary = Widen<typeof en>;
 
 The `Widen<T>` utility type recursively widens literal string types to `string` while preserving object structure. This allows `es.ts` to satisfy the `Dictionary` type with different string values but identical shape.
 
-[lib/i18n/es.ts](lib/i18n/es.ts) line 3:
+[lib/i18n/es.ts](../../lib/i18n/es.ts) line 3:
 ```ts
 import type { Dictionary } from "./en";
 const es: Dictionary = { ... } as const;
@@ -577,13 +577,13 @@ Verified all 14 sections present in both files with matching content:
 
 **Status: ✅ PASS**
 
-[lib/i18n/context.tsx](lib/i18n/context.tsx) line 36:
+[lib/i18n/context.tsx](../../lib/i18n/context.tsx) line 36:
 
 ```ts
 document.documentElement.lang = newLocale;
 ```
 
-Called inside `setLocale()`, which fires whenever the user toggles language. The root layout hardcodes `lang="en"` on initial SSR (line 63 of [app/layout.tsx](app/layout.tsx)), and the client-side `setLocale` updates it reactively.
+Called inside `setLocale()`, which fires whenever the user toggles language. The root layout hardcodes `lang="en"` on initial SSR (line 63 of [app/layout.tsx](../../app/layout.tsx)), and the client-side `setLocale` updates it reactively.
 
 ---
 
@@ -591,7 +591,7 @@ Called inside `setLocale()`, which fires whenever the user toggles language. The
 
 **Status: ⚠️ CONCERN**
 
-[app/(marketing)/contact/page.tsx](app/(marketing)/contact/page.tsx) form field labels:
+[app/(marketing)/contact/page.tsx](../../app/(marketing)/contact/page.tsx) form field labels:
 
 | Field | Label source | Translated? |
 |-------|-------------|-------------|
@@ -614,7 +614,7 @@ Called inside `setLocale()`, which fires whenever the user toggles language. The
 
 **Status: ✅ PASS**
 
-Locale is stored in `localStorage` under key `"creedava-lang"` ([lib/i18n/context.tsx](lib/i18n/context.tsx) line 28). On mount, `LanguageProvider` reads from localStorage (line 25):
+Locale is stored in `localStorage` under key `"creedava-lang"` ([lib/i18n/context.tsx](../../lib/i18n/context.tsx) line 28). On mount, `LanguageProvider` reads from localStorage (line 25):
 
 ```ts
 useEffect(() => {
@@ -633,7 +633,7 @@ Uses `startTransition` to avoid blocking the UI during rehydration. Locale survi
 
 **Status: ✅ PASS**
 
-[components/survey/satisfaction-survey.tsx](components/survey/satisfaction-survey.tsx) implements bilingual support independently from the main i18n system:
+[components/survey/satisfaction-survey.tsx](../../components/survey/satisfaction-survey.tsx) implements bilingual support independently from the main i18n system:
 
 - **Questions** (line 35–46): Each question has `en` and `es` properties — 10 questions × 2 languages.
 - **Ratings** (line 48–54): Each rating has `en` and `es` labels — 5 levels × 2 languages.
@@ -657,12 +657,12 @@ Admin pages are internal CRM tools used by `@creedava.com` staff. They use hardc
 
 **Status: ✅ PASS**
 
-[app/(marketing)/news/[slug]/blog-post-content.tsx](app/(marketing)/news/[slug]/blog-post-content.tsx) lines 47–71:
+[app/(marketing)/news/[slug]/blog-post-content.tsx](../../app/(marketing)/news/[slug]/blog-post-content.tsx) lines 47–71:
 
 The client component:
 1. Detects current locale via `useTranslation()`
 2. Checks if `post.translations?.[locale]` exists
-3. If translation is missing, calls `ensureBlogTranslated(post, locale)` from [lib/firebase/translate.ts](lib/firebase/translate.ts)
+3. If translation is missing, calls `ensureBlogTranslated(post, locale)` from [lib/firebase/translate.ts](../../lib/firebase/translate.ts)
 4. Updates local state with the translated post
 
 This lazy-translation pattern means blog posts are translated on first view in a non-source language, then cached in Firestore for subsequent loads.
