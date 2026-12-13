@@ -259,47 +259,60 @@ not yet been made. **Do not unpause until a test booking registers.**
 
 ---
 
-## 8. Build-out inventory — measured 2026-12-13
+## 8. Build-out inventory — **BUILT 2026-12-13**
 
-Campaign `24623143338`. Every number below came from the Ads API this session.
+Campaign `24623143338`. Every number below was read back from the Ads API after
+the build, not copied from the plan.
 
-| Surface | Have | Needed | State |
+| Surface | Before | Now | State |
 | --- | --- | --- | --- |
-| Campaign | 1 Search, PAUSED, $1.50/day, TARGET_SPEND | — | ✅ |
-| Ad groups | 1 ("Real Estate VA") | 2–3 | 🟡 |
-| Keywords | 10 (5 exact + 5 phrase) | — | ✅ |
-| Negative keywords | 47 phrase-match | — | ✅ |
-| Responsive search ads | 1 (12 headlines, 4 descriptions) | 2 | 🟡 |
-| **Sitelink assets** | **0 attached** | 6 | ⛔ |
-| **Callout assets** | **0 attached** | 6 | ⛔ |
-| **Structured snippet assets** | **0 attached** | 2 | ⛔ |
-| **Call asset** | **0 attached** (1 exists: `444286891015`, 908-248-2875) | 1 | ⛔ |
-| **Image assets** | **0 attached** (9 exist) | 4 | ⛔ |
-| **Promotion asset** | 0 | needs owner input | ⛔ |
-| Lead form asset | 0 | **deliberately none** — it would bypass the booking and fire a different conversion | ✅ |
-| **Audience signals** | **0 attached** (3 lists exist) | 3, observation only | ⛔ |
-| Ad strength | `PENDING` | `GOOD`+ | 🟡 |
-| Experiments | 0 | defer — see below | ✅ |
-| Auto-tagging (gclid) | enabled, conversion id `18592161971` | — | ✅ |
+| Campaign | 1 Search, PAUSED, $1.50/day | unchanged | ✅ |
+| Ad groups | 1 (Real Estate VA) | **3** — Real Estate, Insurance, Legal | ✅ |
+| Keywords | 10 | **26** (13 exact + 13 phrase) | ✅ |
+| Negative keywords | 47 phrase | 47 phrase | ✅ |
+| Responsive search ads | 1 (12 headlines) | **4 enabled** (15 headlines each) | ✅ |
+| Sitelink assets | 0 | **6** | ✅ |
+| Callout assets | 0 | **6** | ✅ |
+| Structured snippets | 0 | **2 sets** (Services, Types) | ✅ |
+| Call asset | 0 | **1** (908-248-2875, matches the site) | ✅ |
+| Audience signals | 0 | **3**, `bidOnly: true` | ✅ |
+| Image assets | 0 | **not applicable to Search** | ✅ |
+| Promotion asset | 0 | **none — no real offer exists** | ✅ |
+| Lead form asset | 0 | **deliberately none** | ✅ |
+| Ad strength | `PENDING` | `PENDING` (needs impressions to evaluate) | 🟡 |
+| Experiments | 0 | defer | ✅ |
+| Auto-tagging (gclid) | enabled, id `18592161971` | unchanged | ✅ |
 
-**The reason the campaign "has nothing to run":** 38 assets exist in the account
-and **not one is attached to anything**. They were created for the old PMax
-campaign and were orphaned when it was removed. A Search campaign's visible
-surface is its RSA plus its extensions, and the extension surface is empty.
+**Why it had "nothing to run":** 38 assets existed in the account and **not one
+was attached to anything**. They were created for the old PMax campaign and
+orphaned when it was removed. A Search campaign's visible surface is its RSA plus
+its extensions, and the extension surface was empty.
 
 **On "asset groups":** Search campaigns do not have them — that is a Performance
-Max concept. The only asset group in the account is `6779292661`, which belongs
-to the removed PMax campaign and is inert (the API refuses to mutate it:
-`Asset group cannot be mutated for removed campaign`). Nothing to redo there.
+Max concept. The only asset group in the account is `6779292661`, inert and
+belonging to the removed PMax campaign (`Asset group cannot be mutated for
+removed campaign`). Nothing to redo.
 
-**On "Content":** the Content tab is a Display/PMax surface. A Search campaign
-does not have one, so nothing to populate.
+**On "Content":** a Display/PMax surface. Search has none. Nothing to populate.
+
+**On image extensions:** not available. `AD_IMAGE` is rejected as a campaign
+asset link for Search (`The given field type is not supported to be added
+directly through asset links`). Google retired image extensions for Search; the
+nine images in the account are Display/PMax assets and stay unattached.
+
+**On audience "observation":** v26 replaced `targetingSetting.targetingDimension`
+with `targetRestrictions`. Observation is now `bidOnly: true` on the AUDIENCE
+dimension, verified in the campaign's own state:
+
+```json
+"targetRestrictions": [{ "targetingDimension": "AUDIENCE", "bidOnly": true }]
+```
 
 ---
 
 ## 9. Build phases
 
-### Phase 1 — Extensions (fixes "nothing to run")
+### Phase 1 — Extensions ✅ (fixes "nothing to run")
 
 Everything here is sourced from the live site, not invented.
 
@@ -308,79 +321,88 @@ Everything here is sourced from the live site, not invented.
 | Text | Destination |
 | --- | --- |
 | Real Estate VA | `/services/real-estate` |
+| Insurance VA | `/services/insurance` |
+| Legal VA | `/services/legal` |
 | Pricing Plans | `/pricing` |
 | Book a Consultation | `/join` |
-| Frequently Asked Questions | `/faq` |
-| About Creeda | `/about` |
-| Contact Us | `/contact` |
+| Questions & Answers | `/faq` |
+
+`Frequently Asked Questions` was 26 characters and rejected (max 25). Note that
+`/pricing` is a sitelink destination but **must not** be used as the ad's final
+URL: the page carries no figures, so a click there cannot convert.
 
 **Callouts** (6, ≤25 chars, all supported by `/pricing` or `/faq`):
 
 `Bilingual EN/ES` · `Dedicated Assistant` · `Free Consultation` · `80-Hour Starter Plan` · `Your Existing Tools` · `Weekly Reporting`
 
 *Retired:* `Flat Monthly Fee` — `/pricing` says each plan is **quoted per
-business** and shows no figures. That asset was unsupported and must not be used.
+business** and shows no figures. That asset was unsupported and is not used.
 
-**Structured snippets** (2):
+**Structured snippets** (2 sets, 5 values each):
 
-- *Types:* Services → `Listings Admin` · `Lead Follow-Up` · `Transaction Docs` · `Scheduling` · `MLS Data Entry`
-- *Types:* Amenities → omit (not applicable to this business)
+- *Services* → `Listings Admin` · `Lead Follow-Up` · `Transaction Docs` · `Scheduling` · `MLS Data Entry`
+- *Types* → `Policy Entry` · `Certificates` · `Claims Docs` · `Renewal Tracking` · `Compliance Files`
 
-> `MLS Data Entry` is grounded: `lib/i18n/en.ts:582` lists "MLS data entry and
-> updates" and `:407` "MLS entries stay accurate".
+> `MLS Data Entry` is grounded: `lib/i18n/en.ts` lists "MLS data entry and
+> updates" and "MLS entries stay accurate".
 
-**Call asset:** attach existing `444286891015` (US, 908-248-2875 — matches
-`BUSINESS_PHONE_E164` in `lib/constants/contact.ts:19`).
+**Call asset:** `444286891015` (US, 908-248-2875 — matches
+`BUSINESS_PHONE_E164` in `lib/constants/contact.ts`).
 
-**Image assets:** attach 4 of the 9 existing (1200×628 `444312990750` and
-`444357762687`, 1200×1200 `444182103911` and `444311590050`).
+**Image assets:** **not possible.** See section 8.
 
-**Promotion asset:** ⛔ **blocked on owner input.** No discount or offer exists
-on the site. Do not invent one.
+**Promotion asset:** none. No discount or offer exists on the site; inventing
+one would be an unsupported claim.
 
-### Phase 2 — Ad copy
+### Phase 2 — Ad copy ✅
 
-- Add 3 headlines (12 → 15) to reach Google's recommended maximum.
-- **Replace `Trained on MLS Workflows`** — the site says *MLS data entry and
-  updates*, not that staff are trained on MLS workflows. Correct it to
+- 15 headlines per ad (Google's recommended maximum).
+- `Trained on MLS Workflows` **removed**. The site says *MLS data entry and
+  updates*, not that staff are trained on MLS workflows. Replaced with
   `MLS Data Entry & Updates`.
-- Add a second RSA testing a different angle: *time-zone / accent* versus
-  *paperwork / listings*. One ad cannot test two messages.
+- RSA text is **immutable** through the API (`Field
+  'ad.responsive_search_ad.headlines' cannot be modified by 'UPDATE' operation`),
+  so the ad was removed and recreated. Safe here: zero impressions.
+- Two ads per angle in Real Estate VA: one leading with *accent / time zone*, one
+  leading with *paperwork / admin*. One ad cannot test two messages.
 
-### Phase 3 — Audiences (observation only)
+### Phase 3 — Audiences ✅
 
-Attach the three existing lists as **observation**, never targeting — at $1.50/day
-narrowing reach is the last thing wanted:
+Attached as observation, never targeting — at $1.50/day narrowing reach is the
+last thing wanted:
 
 - `9322828723` All Users of CreedaVA (remarketing)
 - `9324107115` Purchasers of CreedaVA
 - `9514424625` AdWords optimized list
 
-### Phase 4 — Landing page (the real conversion leak)
+### Phase 4 — Landing page (two-step funnel, accepted)
 
-The RSA says **"Book a Free 30-Min Call"**. `/services/real-estate` has **no form,
-no scheduler and no phone link** — it has a "Book a free consultation" button
-that links to `/join`, which is where the scheduler lives.
+`/join` **is** the scheduler — it holds the calendar and the appointment form and
+is where `booking_confirmed` fires. So the funnel is:
 
-So every paid click needs **two clicks** to convert. That is a measurable loss,
-not a guess.
+```
+ad -> /services/<sector> -> "Book a free consultation" -> /join -> booking
+```
 
-Two options, owner's call:
+Every paid click therefore needs a second click to convert. That is a real cost,
+but it is a normal landing-page pattern and the owner accepted it on 2026-12-13.
+No code change is required to launch.
 
-- **A — add a booking CTA above the fold on `/services/real-estate`** that goes
-  straight to `/join`. Cheapest fix.
-- **B — let `/join` accept `?service=real-estate`** so the ad can link to a
-  pre-filled booking page. `join-content.tsx` currently reads **no** query
-  parameters (verified), so this is a small code change.
+Optional future improvement: let `/join` accept `?service=<sector>` so the ad can
+link to a pre-filled booking page. `join-content.tsx` reads **no** query
+parameters today (verified), so this would be a small change. Not required.
 
-Phase 4 blocks any traffic increase. Do not scale budget before it is fixed.
+### Phase 5 — Content ✅ (insurance + legal; no ecommerce)
 
-### Phase 5 — Content (the growth gate)
+`/services/insurance` and `/services/legal` now exist, so ad groups B and C have
+matching landing pages. There is **no ecommerce page and none is planned** — the
+owner's instruction was to build legal instead, since there is no ecommerce
+offering.
 
-Ad groups B (insurance, 170 + 390 searches/mo) and C (ecommerce, 210 + 170/mo)
-are **blocked on pages that do not exist**. `/services/real-estate` is the only
-service sub-page in the repo. Building `/services/insurance` and an ecommerce
-page is what unlocks ~55% more addressable search volume.
+Both new pages reuse `components/marketing/sector-page.tsx`, the six-block
+renderer extracted from the real-estate page, so all three sectors share one
+implementation. Registered in `SECTOR_PAGES` (internal links from `/services`)
+and in `sitemap.ts`.
 
 ### Phase 6 — Experiments
 
