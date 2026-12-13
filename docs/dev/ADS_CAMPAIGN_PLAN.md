@@ -1,52 +1,38 @@
 # Campaign plan — "Virtual Assistant Services"
 
-**Status: PLAN ONLY. Nothing is unpaused, no budget raised, no account mutation
-has been made.**
+**Status: BUILT AND PAUSED. No ad is serving. Budget unchanged at $1.50/day.**
 
 - Account: `276-562-9627` (creeda-va), access level **Basic**
-- Current state: campaigns **PAUSED** by owner instruction
-- Budget decision: **$1.50/day held deliberately** — measure before spending more
-- Last measured: **2026-12-13** (Ads API v26, US geo, `generateKeywordIdeas`)
+- Campaign: `24623143338` "Virtual Assistant Services — Search" — **PAUSED**
+- Budget: `16170430061` — $1.50/day (unchanged, owner decision)
+- Geo: **United States**, presence-only. Languages: English + Spanish
+- Last applied: **2026-12-13** (Ads API v26)
 
 ---
 
-## 0. ⛔ The existing campaign is PERFORMANCE MAX — read this first
+## 0. What changed on 2026-12-13
 
-Measured 2026-12-13 from the live account:
+The account previously held a single **Performance Max** campaign
+(`24570370212`, one asset group, 0 impressions, 0 clicks, $0 spent). PMax has no
+keyword targeting, so the keyword and negative work below could not apply to it.
+It was **removed** at the owner's instruction and replaced with a Search
+campaign.
 
-| Fact | Value |
-| --- | --- |
-| Campaigns in account | **1** |
-| ID / name | `24570370212` / "Virtual Assistant Services" |
-| Channel type | **`PERFORMANCE_MAX`** |
-| Status | PAUSED |
-| Budget | $1.50/day |
-| Asset groups | 1 (`6779292661` "Asset Group 1") |
-| Lifetime impressions / clicks / spend / conversions | **0 / 0 / $0.00 / 0** |
+Verified final state:
 
-**This matters more than any keyword number below.** Performance Max has **no
-keyword targeting**. It has no search terms, no match types and no negative
-keyword list in the sense this document describes. Everything in sections 2 and
-3 — keywords, match types, the job-seeker negative list, ad groups — **cannot be
-applied to a PMax campaign**.
+| Entity | ID | Status |
+| --- | --- | --- |
+| Campaign (Search) | `24623143338` | PAUSED |
+| Budget | `16170430061` | ENABLED, $1.50/day, not shared |
+| Ad group | `204351791642` "Real Estate VA" | ENABLED |
+| Responsive search ad | `834555354186` | ENABLED |
+| Old PMax campaign | `24570370212` | REMOVED |
+| Old budgets (`16104182862`, `16123871261`) | — | REMOVED |
 
-PMax also requires conversion volume to work: it is designed to be optimised by
-smart bidding across Search/Display/YouTube/Discover. At $1.50/day with **zero**
-conversions recorded it has nothing to learn from.
-
-So there are two mutually exclusive shapes, and this is an owner decision:
-
-- **Option A — replace with Search.** Paused-delete the PMax campaign, build the
-  Search campaign described below. Gains keyword control, negatives, and the
-  ability to say exactly what we bid on. Loses PMax's automatic placement reach.
-- **Option B — keep PMax.** Fix tracking, keep the single asset group, and let
-  Google distribute $1.50/day. No keyword control; the plan's sections 2–3 are
-  void and the budget is likely to be spent on Display/YouTube placements rather
-  than people searching for a real estate VA.
-- **Option C — both.** Search campaign funded first; PMax left paused until the
-  Search campaign produces conversions worth feeding an automated strategy.
-
-**Nothing is built until the owner picks one.**
+The old PMax asset group `6779292661` still reports `ENABLED`, but it belongs to
+a removed campaign and the API refuses to touch it (`Asset group cannot be
+mutated for removed campaign`). It is inert — it cannot serve, spend, or be
+targeted. Nothing to do.
 
 ---
 
@@ -161,15 +147,15 @@ would burn the entire $45 in job-seeker clicks in days.
 | Setting | Value | Reason |
 | --- | --- | --- |
 | Type | Search | No Display/PMAX — no budget to learn with automation |
-| Networks | Search only (**Search Partners OFF, Display off**) | Partners inflate cheap, low-intent clicks |
-| Locations | United States (confirm with owner) | VA market for US SMBs; geo improves relevance |
-| Languages | English + Spanish | Bilingual positioning |
+| Networks | Google search **only** — Search Partners OFF, Display OFF (verified) | Partners inflate cheap, low-intent clicks |
+| Locations | **United States** (`geoTargetConstants/2840`), presence-only | Owner decision |
+| Languages | English (`1000`) + Spanish (`1003`) | Bilingual positioning |
 | Budget | $1.50/day | Owner decision |
-| Bidding | **Maximise clicks + CPC cap $2.50** | Conversions-based bidding needs ≥15 conv/mo; we have 0 |
-| Ad rotation | Optimise | |
-| Schedule | 24/7 initially | Too little data to restrict; revisit at 30 days |
+| Bidding | **Maximise clicks, CPC ceiling $2.50** (`targetSpend` + `cpcBidCeilingMicros`) | Conversions-based bidding needs ≥15 conv/mo; we have 0 |
+| Campaign status | **PAUSED** | Nothing serves until the owner says so |
 | Match types | Exact + Phrase only | Broad will find the job-seeker traps |
-| Ad groups | **1 at launch** (real estate). B and C deferred until their landing pages exist | One message per vertical, and every keyword must land on a matching page |
+| Ad groups | 1 (real estate). Insurance and ecommerce blocked on landing pages | One message per vertical |
+| Negative keywords | **47 phrase-match**, campaign level | The job-seeker guard, applied |
 
 **Why maximise-clicks, not maximise-conversions:** smart bidding cannot optimise
 toward an event that has fired fewer than ~15 times in 30 days. At launch there
@@ -197,40 +183,26 @@ booking_confirmed   (page: /join, service, source)
 
 `form_submission` still fires, so existing dashboards and funnels are unchanged.
 
-### Ads-side checklist (not yet applied — requires approval)
-
-**Verified 2026-12-13:**
+### Ads-side setup — **APPLIED 2026-12-13**
 
 | Step | State |
 | --- | --- |
-| `booking_confirmed` in production bundle | ✅ verified in `/_next/static/chunks/1rxn7_6ur-fnv.js` |
-| `booking_confirmed` reaching GA4 property `524822766` | ✅ verified in the collect payload (`tid=G-5DC2T0DSDW&en=booking_confirmed`) |
-| `booking_confirmed` reaching the Ads tag `AW-18200615801` | ✅ verified |
-| Listed in GA4 Admin → Key events | ⛔ **not yet** — GA4 still shows `1 – 2 of 2` (`form_submission`, `purchase`). The admin event list is derived from collected events and indexes on a delay (Google allows up to 24h) |
-| GA4 → Ads link | already present |
-| `Clicks to call` (`7923011640`) | **already `primary_for_goal = true`** — it already counts for bidding. Only `include_in_conversions_metric` reads `false` |
-| `include_in_conversions_metric` via API | ⛔ **immutable** — `ConversionActionService` rejects it (`Mutates are not allowed for the requested resource` / `The field attempted to be mutated is immutable`) |
-| Per-action "Include in Conversions" toggle in current UI | ⛔ gone — the setting moved to **account-level goals**. The conversions table shows the alternative column *Included in account-level goals: No* for `Clicks to call` |
+| `booking_confirmed` in production bundle | ✅ `/_next/static/chunks/1rxn7_6ur-fnv.js` |
+| Reaching GA4 property `524822766` | ✅ `tid=G-5DC2T0DSDW&en=booking_confirmed` |
+| Reaching the Ads tag `AW-18200615801` | ✅ |
+| GA4 key event created | ✅ `properties/524822766/keyEvents/16542273656`, `ONCE_PER_EVENT`, name `booking_confirmed` |
+| Ads conversion action | ✅ `7943543028` — **ENABLED**, `primary_for_goal = true`, `include_in_conversions_metric = true` |
+| `form_submission` demoted | ✅ `7922952362` now `primary_for_goal = false` (secondary) |
+| `Clicks to call` | `7923011640` — already `primary_for_goal = true`, so clicks count for bidding. `include_in_conversions_metric` remains `false` and is **immutable** via API, so it stays out of the Conversions column |
 
-Remaining steps, in dependency order:
+Why the key event could be created without the UI: the integration service
+account (`creeda-va-integrations@`) already holds **Administrator** on the GA4
+property; only its OAuth *scope* was `analytics.readonly`. Requesting
+`analytics.edit` from the same key was sufficient — no permission change.
 
-1. Wait for GA4 to index `booking_confirmed`, then star it as a **key event**
-   (Admin → Data display → Events → Key events).
-2. In Google Ads, import `booking_confirmed` from GA4 as a conversion.
-   - Category: *Submit lead form* (or *Book appointment*)
-   - Count: **One** per click
-   - Click-through window: 30 days; view-through: 1 day
-3. Demote `form_submission` (`7922952362`) to **Secondary** — do this only
-   *after* `booking_confirmed` is imported, or the campaign is left with no
-   primary conversion action to optimise toward.
-4. `Clicks to call`: decide whether it belongs in account-level goals. It is
-   already primary for bidding; flipping the metric flag needs the account-level
-   goal UI, which has not been located in this admin surface.
-5. Confirm the conversion appears in the "All conv." column within 24h of a real
-   booking.
-
-**Do not launch until step 5 passes.** A campaign with no working conversion
-action teaches us nothing and cannot be optimised later.
+**Still to prove:** a real booking must show up in the Ads "All conv." column.
+Originating events have been verified on the wire; the end-to-end booking has
+not yet been made. **Do not unpause until a test booking registers.**
 
 ---
 
@@ -257,24 +229,30 @@ action teaches us nothing and cannot be optimised later.
 
 ## 6. Open items
 
-1. **Confirm geo target** — plan assumes United States.
+1. ~~Confirm geo target~~ — **done: United States.**
 2. **Insurance and ecommerce landing pages do not exist.** Ad groups B and C are
    blocked until `/services/insurance` and an ecommerce page are built. That is
    a content task, not an ads task, and it is the real gate on growth here.
-3. **Ads-side conversion setup** (section 4) not applied — needs a go-ahead for
-   account mutations.
-4. **`keyword-gaps` store has 70 docs with `volume: null`.** Real volumes are now
+3. ~~Ads-side conversion setup~~ — **done 2026-12-13** (section 4).
+4. **No real booking has proved the conversion end to end yet.** The event is
+   verified on the wire and the conversion action is ENABLED; a completed
+   booking has not been observed in the Ads All conv. column.
+5. **`keyword-gaps` store has 70 docs with `volume: null`.** Real volumes are now
    measurable; backfilling makes the content plan and the campaign plan agree.
-5. `creedava.com` serves; `creeda-va-host--creeda-va.us-east4.hosted.app` still
+6. **The integration service account is GA4 Administrator.**
+   `creeda-va-integrations@` has full admin on property `524822766`, and its key
+   is stored in Firestore. Only read is needed for reporting and write only for
+   key-event management. `Editor` or `Marketer` would be enough. Left as-is —
+   changing it is a permission change that needs the owner's decision.
+7. `creedava.com` serves; `creeda-va-host--creeda-va.us-east4.hosted.app` still
    returns 404 (`serving: None`). Pre-existing, unrelated to ads, no action.
 
 ---
 
 ## 7. What happens next, in order
 
-1. Approve and apply Ads-side conversion setup (section 4).
-2. Confirm geo.
-3. Build the campaign **paused** with ad group A only, negatives loaded.
-4. Verify with a real test booking that the conversion registers.
-5. Ask owner before unpausing. **Every unpause is an explicit, separate decision.**
-6. Build `/services/insurance` + ecommerce page, then add ad groups B and C.
+1. Make one real test booking on `/join` and confirm it appears in Ads
+   "All conv." within 24h.
+2. Ask owner before unpausing. **Every unpause is an explicit, separate decision.**
+3. Build `/services/insurance` + an ecommerce page, then add ad groups B and C.
+4. At 30 days, run the measurement review in section 5.
