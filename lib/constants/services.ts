@@ -95,4 +95,6 @@ export type ServiceAnchor = (typeof SERVICE_ANCHORS)[number];
  */
 export const SECTOR_PAGES: Partial<Record<IndustryId, string>> = {
   "real-estate": "/services/real-estate",
+  insurance: "/services/insurance",
+  legal: "/services/legal",
 };

@@ -796,6 +796,264 @@ const es: Dictionary = {
     relatedLabel: "Otros sectores",
   },
 
+  // ─── Services: Insurance ───────────────────
+  //
+  // Mirror of the English block; see lib/i18n/en.ts for the scope notes. No
+  // licensed adjusting, underwriting, or coverage advice is claimed.
+  insurance: {
+    eyebrow: "Seguros",
+    heroTitle: "P\u00f3lizas registradas, certificados emitidos,",
+    heroTitleHighlight: "renovaciones antes de vencer.",
+    heroDesc:
+      "Corredur\u00edas y agencias funcionan con papeleo que tiene fechas l\u00edmite. Un certificado solicitado un viernes por la tarde, una renovaci\u00f3n que vence en silencio, un expediente de siniestro al que le falta un documento en la auditor\u00eda: un asistente biling\u00fce dedicado evita que eso se convierta en tu problema.",
+
+    heroCtaPrimary: "Agenda una consulta gratuita",
+    heroCtaSecondary: "Ver cu\u00e1nto cuesta",
+
+    workEyebrow: "El trabajo",
+    workTitle: "Tres lugares donde falla la administraci\u00f3n de seguros.",
+    workDesc:
+      "El apoyo se limita al trabajo administrativo sobre registros que ya existen. Tu asistente no asesora sobre cobertura, no emite p\u00f3lizas ni realiza nada que requiera licencia.",
+
+    workAreas: [
+      {
+        title: "P\u00f3lizas y certificados",
+        desc: "Las solicitudes que llegan sin aviso y se necesitan el mismo d\u00eda.",
+        items: [
+          "Datos de p\u00f3lizas y endosos ingresados y actualizados",
+          "Certificados de seguro emitidos el d\u00eda en que se solicitan",
+          "Datos del asegurado adicional verificados contra la solicitud",
+          "Fechas de renovaci\u00f3n y vencimiento registradas con recordatorios",
+          "Seguimiento al cliente cuando falta devolver un documento",
+        ],
+      },
+      {
+        title: "Documentaci\u00f3n de siniestros",
+        desc: "Apoyo al expediente, no decisiones sobre el siniestro.",
+        items: [
+          "Documentos del siniestro recopilados, nombrados y archivados",
+          "Correspondencia con ajustadores y clientes registrada en un solo lugar",
+          "Listas de documentos faltantes gestionadas hasta completarse",
+          "Actualizaciones de estado redactadas desde tus notas para tu revisi\u00f3n",
+          "Fotos, presupuestos e informes adjuntados al siniestro correcto",
+        ],
+      },
+      {
+        title: "Cumplimiento y registros",
+        desc: "El trabajo que solo importa cuando alguien pide verlo.",
+        items: [
+          "Expedientes de cumplimiento armados y completos para auditor\u00eda",
+          "Fechas de licencias y nombramientos con recordatorios",
+          "Registros de clientes actualizados tras cada cambio de p\u00f3liza",
+          "Canal de renovaciones resumido semanalmente para que nada se pierda",
+          "Retenci\u00f3n de documentos organizada por a\u00f1o de p\u00f3liza",
+        ],
+      },
+    ],
+
+    weekEyebrow: "C\u00f3mo funciona",
+    weekTitle: "Una semana predecible, con las fechas a la vista.",
+    weekDesc:
+      "El arreglo es el mismo que se usa en todos los sectores: un asistente con nombre, un proceso documentado y una revisi\u00f3n que puedes leer en pocos minutos.",
+
+    weekSteps: [
+      {
+        title: "Una incorporaci\u00f3n breve",
+        desc: "Tus aseguradoras, tus plantillas de certificados, tus convenciones de archivo y qui\u00e9n aprueba qu\u00e9. Documentado una vez para no explicarlo de nuevo.",
+      },
+      {
+        title: "Un asistente con nombre",
+        desc: "Una persona biling\u00fce dedicada que aprende tu cartera en lugar de empezar de cero en cada solicitud.",
+      },
+      {
+        title: "Horario que coincide con el tuyo",
+        desc: "Tu asistente est\u00e1 en l\u00ednea durante tu horario de oficina, as\u00ed que un certificado pedido en la ma\u00f1ana sale en la ma\u00f1ana.",
+      },
+      {
+        title: "Una revisi\u00f3n semanal",
+        desc: "Qu\u00e9 se emiti\u00f3, qu\u00e9 espera a un cliente o a una aseguradora y qu\u00e9 renovaciones vienen. Corta para leer, concreta para actuar.",
+      },
+    ],
+
+    includesEyebrow: "Incluido",
+    includesTitle: "Lo que incluye cada contrataci\u00f3n.",
+    includes: [
+      "Un asistente biling\u00fce dedicado, no una cola compartida",
+      "Procesos documentados, para que la calidad no dependa de la memoria",
+      "Reportes semanales que puedes leer en pocos minutos",
+      "Cobertura biling\u00fce ingl\u00e9s y espa\u00f1ol para clientes y documentos",
+      "Soporte para las herramientas que ya usas, sin migraciones forzadas",
+      "Sin cuota de instalaci\u00f3n ni cargo de incorporaci\u00f3n",
+    ],
+    includesNote:
+      "Las horas las define el plan que elijas y se cotizan para tu negocio. Los planes se pueden cambiar seg\u00fan tu volumen.",
+
+    faqEyebrow: "Preguntas",
+    faqTitle: "Lo que las agencias preguntan primero.",
+    faqItems: [
+      {
+        question: "\u00bfEl asistente es un agente o ajustador con licencia?",
+        answer:
+          "No. Los asistentes hacen trabajo administrativo \u2014 ingreso de datos, emisi\u00f3n de certificados, recolecci\u00f3n de documentos y seguimiento de renovaciones. El asesoramiento de cobertura, la emisi\u00f3n de p\u00f3lizas, las decisiones de suscripci\u00f3n y el ajuste de siniestros quedan con tu personal con licencia.",
+      },
+      {
+        question: "\u00bfPueden emitir certificados de seguro?",
+        answer:
+          "Pueden preparar y emitir certificados desde tus plantillas y datos existentes, y verificar los datos del titular contra la solicitud. La redacci\u00f3n del certificado y cualquier determinaci\u00f3n de cobertura siguen siendo tuyas.",
+      },
+      {
+        question: "\u00bfC\u00f3mo se rastrean las renovaciones?",
+        answer:
+          "Las fechas de vencimiento se registran al ingresar la p\u00f3liza y los recordatorios se generan con antelaci\u00f3n suficiente para que una renovaci\u00f3n sea una tarea y no una emergencia. La revisi\u00f3n semanal muestra lo que viene.",
+      },
+      {
+        question: "\u00bfTrabajar\u00e1n dentro de nuestro sistema de gesti\u00f3n?",
+        answer:
+          "S\u00ed, usando el sistema que ya tienes. El acceso se limita a lo que el trabajo requiere, y la incorporaci\u00f3n documenta exactamente qu\u00e9 pantallas usa el asistente y qu\u00e9 puede cambiar.",
+      },
+      {
+        question: "\u00bfQu\u00e9 pasa con la confidencialidad del cliente?",
+        answer:
+          "Los asistentes trabajan bajo un acuerdo de confidencialidad y el acceso se limita a los registros que requiere el trabajo asignado. Nada sobre una p\u00f3liza o un siniestro se comenta fuera de la contrataci\u00f3n.",
+      },
+    ],
+
+    closingTitle: "\u00bfQuieres verlo con tu propia cartera?",
+    closingDesc:
+      "Trae una solicitud de certificado y un ciclo de renovaci\u00f3n. Revisaremos c\u00f3mo se dividir\u00eda el trabajo antes de que te comprometas a nada.",
+    closingCta: "Agenda una consulta gratuita",
+    relatedLabel: "Otros sectores",
+  },
+
+  // ─── Services: Legal ───────────────────────
+  //
+  // Mirror of the English block; see lib/i18n/en.ts for the scope notes. No
+  // legal advice, court appearance, or paralegal judgement is claimed.
+  legal: {
+    eyebrow: "Legal",
+    heroTitle: "Expedientes organizados, plazos controlados,",
+    heroTitleHighlight: "tiempo del abogado protegido.",
+    heroDesc:
+      "Los despachos individuales y las firmas peque\u00f1as pierden horas facturables en archivo, control de plazos y formato de documentos que ya estaban redactados. Un asistente biling\u00fce dedicado asume la carga administrativa, para que el tiempo que facturas se dedique a ejercer.",
+
+    heroCtaPrimary: "Agenda una consulta gratuita",
+    heroCtaSecondary: "Ver cu\u00e1nto cuesta",
+
+    workEyebrow: "El trabajo",
+    workTitle: "Tres \u00e1reas donde una firma peque\u00f1a pierde horas.",
+    workDesc:
+      "El apoyo se limita al trabajo administrativo y de documentos. Tu asistente no da asesor\u00eda legal, no comparece en tribunal ni toma decisiones que corresponden a un abogado.",
+
+    workAreas: [
+      {
+        title: "Expedientes y archivo",
+        desc: "Todo en su lugar, y localizable cuando importa.",
+        items: [
+          "Expedientes abiertos, nombrados y organizados seg\u00fan tu convenci\u00f3n",
+          "Documentos convertidos, formateados y preparados para revisi\u00f3n",
+          "Presentaciones ante tribunal y registro armadas y enviadas por tu instrucci\u00f3n",
+          "Anexos indexados y separados de forma consistente",
+          "Listas de cierre y archivo completadas al terminar el asunto",
+        ],
+      },
+      {
+        title: "Plazos y control de fechas",
+        desc: "La parte donde una fecha perdida no se recupera.",
+        items: [
+          "Cada plazo ingresado en un solo calendario con recordatorios previos",
+          "Fechas legales y contractuales rastreadas desde el documento fuente",
+          "Revisi\u00f3n semanal del calendario mostrando lo que viene",
+          "Fechas de notificaci\u00f3n y respuesta gestionadas hasta confirmarse",
+          "Fechas de conflicto y prescripci\u00f3n se\u00f1aladas para revisi\u00f3n del abogado",
+        ],
+      },
+      {
+        title: "Producci\u00f3n de documentos",
+        desc: "Apoyo de redacci\u00f3n, no decisiones de redacci\u00f3n.",
+        items: [
+          "Cartas y formularios est\u00e1ndar generados desde tus plantillas",
+          "Documentos de admisi\u00f3n de clientes recopilados y completados",
+          "Documentos de descubrimiento organizados y numerados a un est\u00e1ndar",
+          "Correspondencia registrada y acusada de recibo por tu instrucci\u00f3n",
+          "Documentos y comunicaci\u00f3n biling\u00fce en ingl\u00e9s o espa\u00f1ol",
+        ],
+      },
+    ],
+
+    weekEyebrow: "C\u00f3mo funciona",
+    weekTitle: "Una semana predecible, con el calendario a la vista.",
+    weekDesc:
+      "El arreglo es el mismo que se usa en todos los sectores: un asistente con nombre, un proceso documentado y una revisi\u00f3n que puedes leer en pocos minutos.",
+
+    weekSteps: [
+      {
+        title: "Una incorporaci\u00f3n breve",
+        desc: "Tus tipos de asunto, tu nomenclatura de archivos, tus plantillas y qui\u00e9n aprueba qu\u00e9. Documentado una vez para no explicarlo de nuevo.",
+      },
+      {
+        title: "Un asistente con nombre",
+        desc: "Una persona biling\u00fce dedicada que aprende tu pr\u00e1ctica en lugar de empezar de cero en cada asunto.",
+      },
+      {
+        title: "Horario que coincide con el tuyo",
+        desc: "Tu asistente est\u00e1 en l\u00ednea durante tu horario de oficina, as\u00ed que una presentaci\u00f3n que vence hoy se prepara hoy.",
+      },
+      {
+        title: "Una revisi\u00f3n semanal",
+        desc: "Qu\u00e9 se present\u00f3, qu\u00e9 espera a un cliente o a un tribunal y qu\u00e9 plazos vienen. Corta para leer, concreta para actuar.",
+      },
+    ],
+
+    includesEyebrow: "Incluido",
+    includesTitle: "Lo que incluye cada contrataci\u00f3n.",
+    includes: [
+      "Un asistente biling\u00fce dedicado, no una cola compartida",
+      "Procesos documentados, para que la calidad no dependa de la memoria",
+      "Reportes semanales que puedes leer en pocos minutos",
+      "Apoyo biling\u00fce ingl\u00e9s y espa\u00f1ol para documentos y clientes",
+      "Soporte para las herramientas que ya usas, sin migraciones forzadas",
+      "Sin cuota de instalaci\u00f3n ni cargo de incorporaci\u00f3n",
+    ],
+    includesNote:
+      "Las horas las define el plan que elijas y se cotizan para tu negocio. Los planes se pueden cambiar seg\u00fan tu volumen.",
+
+    faqEyebrow: "Preguntas",
+    faqTitle: "Lo que las firmas preguntan primero.",
+    faqItems: [
+      {
+        question: "\u00bfEl asistente es paralegal o abogado?",
+        answer:
+          "Ninguno. Los asistentes brindan apoyo administrativo y de documentos \u2014 archivo, control de plazos, formato y registros. El asesoramiento legal, la estrategia y todo lo reservado a un abogado con licencia quedan contigo.",
+      },
+      {
+        question: "\u00bfSe encargar\u00e1n de las presentaciones judiciales?",
+        answer:
+          "Arman y preparan las presentaciones seg\u00fan tu instrucci\u00f3n, y las env\u00edan donde el proceso lo permite. La decisi\u00f3n de presentar y el contenido de la presentaci\u00f3n siguen siendo tuyos.",
+      },
+      {
+        question: "\u00bfC\u00f3mo funciona el control de plazos?",
+        answer:
+          "Los plazos se registran desde el documento fuente con recordatorios anticipados, y una revisi\u00f3n semanal muestra lo que viene. Cualquier ambig\u00fcedad se se\u00f1ala para revisi\u00f3n del abogado en lugar de resolverse por el asistente.",
+      },
+      {
+        question: "\u00bfQu\u00e9 pasa con la confidencialidad del cliente?",
+        answer:
+          "Los asistentes trabajan bajo un acuerdo de confidencialidad y el acceso se limita a los asuntos asignados. Ninguna informaci\u00f3n del cliente se comenta fuera de la contrataci\u00f3n.",
+      },
+      {
+        question: "\u00bfPueden trabajar en espa\u00f1ol?",
+        answer:
+          "S\u00ed. Los asistentes son biling\u00fces, lo que importa para la admisi\u00f3n de clientes, la correspondencia y los documentos donde un seguimiento traducido se lee distinto al escrito en el idioma del cliente.",
+      },
+    ],
+
+    closingTitle: "\u00bfQuieres verlo con tu propio calendario?",
+    closingDesc:
+      "Trae un asunto activo y una semana de plazos. Revisaremos c\u00f3mo se dividir\u00eda el trabajo antes de que te comprometas a nada.",
+    closingCta: "Agenda una consulta gratuita",
+    relatedLabel: "Otros sectores",
+  },
+
   // ─── Pricing ───────────────────────────────
   pricing: {
     eyebrow: "Precios",

@@ -805,6 +805,265 @@ const en = {
     relatedLabel: "Other sectors",
   },
 
+  // ─── Services: Insurance ───────────────────
+  //
+  // Sector landing page at /services/insurance. Copy mirrors the claims already
+  // made in `services.items.insurance`: policy entry, certificates, claims
+  // documentation, renewals, compliance files. Nothing here claims licensed
+  // adjusting, underwriting, or coverage advice.
+  insurance: {
+    eyebrow: "Insurance",
+    heroTitle: "Policies entered, certificates out,",
+    heroTitleHighlight: "renewals before they lapse.",
+    heroDesc:
+      "Brokers and agencies run on paperwork with deadlines attached. A certificate requested on a Friday afternoon, a renewal that quietly expires, a claims file that is missing one document at audit — a dedicated bilingual assistant keeps those from becoming your problem.",
+
+    heroCtaPrimary: "Book a free consultation",
+    heroCtaSecondary: "See what it costs",
+    workEyebrow: "The work",
+    workTitle: "Three places where insurance admin breaks.",
+    workDesc:
+      "Support is scoped to clerical work on records that already exist. Your assistant does not advise on coverage, bind policies, or handle anything a licence is required for.",
+
+    workAreas: [
+      {
+        title: "Policies and certificates",
+        desc: "The requests that arrive without warning and are needed the same day.",
+        items: [
+          "Policy and endorsement details entered and kept current",
+          "Certificates of insurance issued the day they are requested",
+          "Additional-insured and holder details checked against the request",
+          "Renewal and expiration dates logged with reminders ahead of time",
+          "Client follow-up when a required document has not come back",
+        ],
+      },
+      {
+        title: "Claims documentation",
+        desc: "Support for the file, not decisions about the claim.",
+        items: [
+          "Claim documents collected, named, and filed consistently",
+          "Adjuster and client correspondence logged in one place",
+          "Missing-document checklists chased until complete",
+          "Status updates drafted from your notes for your review",
+          "Photos, estimates, and reports attached to the right claim",
+        ],
+      },
+      {
+        title: "Compliance and records",
+        desc: "The work that only matters when someone asks to see it.",
+        items: [
+          "Compliance files assembled and kept complete for audit",
+          "Licence and appointment dates tracked with reminders",
+          "Client records updated after every policy change",
+          "Renewal pipeline summarised weekly so nothing slips",
+          "Document retention organised by policy year",
+        ],
+      },
+    ],
+
+    weekEyebrow: "How it runs",
+    weekTitle: "A predictable week, with the deadlines visible.",
+    weekDesc:
+      "The arrangement is the same one used across every sector: a named assistant, a documented process, and a review you can read in a few minutes.",
+
+    weekSteps: [
+      {
+        title: "A short onboarding",
+        desc: "Your carriers, your certificate templates, your filing conventions, and who approves what. Documented once so it does not have to be explained again.",
+      },
+      {
+        title: "A named assistant",
+        desc: "One dedicated bilingual person who learns your book of business instead of starting cold on every request.",
+      },
+      {
+        title: "Working hours that match yours",
+        desc: "Your assistant is online during your office hours, so a certificate requested in the morning goes out in the morning.",
+      },
+      {
+        title: "A weekly review",
+        desc: "What was issued, what is waiting on a client or a carrier, and which renewals come due next. Short enough to read, specific enough to act on.",
+      },
+    ],
+
+    includesEyebrow: "Included",
+    includesTitle: "What every engagement includes.",
+    includes: [
+      "A dedicated bilingual assistant, not a shared queue",
+      "Documented processes, so quality does not depend on memory",
+      "Weekly reporting you can read in a few minutes",
+      "Bilingual English and Spanish coverage for clients and documents",
+      "Support for the tools you already use, not a forced migration",
+      "No setup fee and no onboarding charge",
+    ],
+    includesNote:
+      "Hours are set by the plan you choose and quoted for your business. Plans can be changed as your volume changes.",
+
+    faqEyebrow: "Questions",
+    faqTitle: "What agencies ask first.",
+    faqItems: [
+      {
+        question: "Is the assistant a licensed insurance agent or adjuster?",
+        answer:
+          "No. Assistants handle clerical work — data entry, certificate issuance, document collection, and renewal tracking. Coverage advice, binding, underwriting decisions, and claims adjustment stay with your licensed staff.",
+      },
+      {
+        question: "Can they issue certificates of insurance?",
+        answer:
+          "They can prepare and issue certificates from your existing templates and data, and check holder details against the request. The certificate wording and any coverage determination remain yours.",
+      },
+      {
+        question: "How do renewals get tracked?",
+        answer:
+          "Expiration dates are logged when a policy is entered, and reminders are raised far enough ahead that a renewal is a task rather than an emergency. The weekly review shows what is coming due.",
+      },
+      {
+        question: "Will they work inside our agency management system?",
+        answer:
+          "Yes, using the system you already have. Access is scoped to what the work requires, and onboarding documents exactly which screens the assistant uses and what they may change.",
+      },
+      {
+        question: "What about client confidentiality?",
+        answer:
+          "Assistants work under a confidentiality agreement, and access is limited to the records the assigned work requires. Nothing about a policy or a claim is discussed outside the engagement.",
+      },
+    ],
+
+    closingTitle: "Want to see it against your own book?",
+    closingDesc:
+      "Bring one certificate request and one renewal cycle. We will walk through how the work would be split before you commit to anything.",
+    closingCta: "Book a free consultation",
+    relatedLabel: "Other sectors",
+  },
+
+  // ─── Services: Legal ───────────────────────
+  //
+  // Sector landing page at /services/legal. Copy mirrors `services.items.legal`:
+  // filing, docketing, document preparation for review. Nothing here offers
+  // legal advice or implies paralegal judgement — those are reserved acts.
+  legal: {
+    eyebrow: "Legal",
+    heroTitle: "Files organised, deadlines tracked,",
+    heroTitleHighlight: "attorney time protected.",
+    heroDesc:
+      "Solo practitioners and small firms lose billable hours to filing, docketing, and formatting documents that were already drafted. A dedicated bilingual assistant takes the clerical load, so the time you bill goes to lawyering.",
+
+    heroCtaPrimary: "Book a free consultation",
+    heroCtaSecondary: "See what it costs",
+    workEyebrow: "The work",
+    workTitle: "Three areas where a small firm loses hours.",
+    workDesc:
+      "Support is scoped to clerical and document work. Your assistant does not give legal advice, appear in court, or make judgement calls that belong to an attorney.",
+
+    workAreas: [
+      {
+        title: "Files and filing",
+        desc: "Everything in its place, and findable when it matters.",
+        items: [
+          "Matter files opened, named, and organised to your convention",
+          "Documents converted, formatted, and prepared for review",
+          "Court and registry filings assembled and submitted on your instruction",
+          "Exhibits indexed and tabbed consistently",
+          "Closing and archive checklists completed at matter end",
+        ],
+      },
+      {
+        title: "Deadlines and docketing",
+        desc: "The part where a missed date is not recoverable.",
+        items: [
+          "Every deadline entered into one calendar with reminders ahead of time",
+          "Statutory and contractual dates tracked from the source document",
+          "Weekly docket review showing what falls due next",
+          "Service and response dates chased until confirmed",
+          "Conflict and limitation dates flagged for attorney review",
+        ],
+      },
+      {
+        title: "Document production",
+        desc: "Drafting support, not drafting decisions.",
+        items: [
+          "Standard letters and forms generated from your templates",
+          "Client intake documents collected and completed",
+          "Discovery documents organised and numbered to a standard",
+          "Correspondence logged and acknowledged on your instruction",
+          "Bilingual documents and client communication in English or Spanish",
+        ],
+      },
+    ],
+
+    weekEyebrow: "How it runs",
+    weekTitle: "A predictable week, with the docket in front of you.",
+    weekDesc:
+      "The arrangement is the same one used across every sector: a named assistant, a documented process, and a review you can read in a few minutes.",
+
+    weekSteps: [
+      {
+        title: "A short onboarding",
+        desc: "Your matter types, your file naming, your templates, and who approves what. Documented once so it does not have to be explained again.",
+      },
+      {
+        title: "A named assistant",
+        desc: "One dedicated bilingual person who learns your practice instead of starting cold on every matter.",
+      },
+      {
+        title: "Working hours that match yours",
+        desc: "Your assistant is online during your office hours, so a filing due today is prepared today.",
+      },
+      {
+        title: "A weekly review",
+        desc: "What was filed, what is waiting on a client or a court, and which deadlines fall next. Short enough to read, specific enough to act on.",
+      },
+    ],
+
+    includesEyebrow: "Included",
+    includesTitle: "What every engagement includes.",
+    includes: [
+      "A dedicated bilingual assistant, not a shared queue",
+      "Documented processes, so quality does not depend on memory",
+      "Weekly reporting you can read in a few minutes",
+      "Bilingual English and Spanish document and client support",
+      "Support for the tools you already use, not a forced migration",
+      "No setup fee and no onboarding charge",
+    ],
+    includesNote:
+      "Hours are set by the plan you choose and quoted for your business. Plans can be changed as your volume changes.",
+
+    faqEyebrow: "Questions",
+    faqTitle: "What firms ask first.",
+    faqItems: [
+      {
+        question: "Is the assistant a paralegal or a lawyer?",
+        answer:
+          "Neither. Assistants provide clerical and document support — filing, docketing, formatting, and records. Legal advice, strategy, and anything reserved to a licensed attorney stay with you.",
+      },
+      {
+        question: "Will they handle court filings?",
+        answer:
+          "They assemble and prepare filings to your instruction, and submit them where the process allows. The decision to file, and the content of the filing, remain yours.",
+      },
+      {
+        question: "How does docketing work?",
+        answer:
+          "Deadlines are entered from the source document with reminders set ahead of time, and a weekly docket review shows what falls due. Anything ambiguous is flagged for attorney review rather than resolved by the assistant.",
+      },
+      {
+        question: "What about client confidentiality?",
+        answer:
+          "Assistants work under a confidentiality agreement, and access is limited to the matters assigned. No client information is discussed outside the engagement.",
+      },
+      {
+        question: "Can they work in Spanish?",
+        answer:
+          "Yes. Assistants are bilingual, which matters for client intake, correspondence, and documents where a translated follow-up reads differently from one written in the client's language.",
+      },
+    ],
+
+    closingTitle: "Want to see it against your own docket?",
+    closingDesc:
+      "Bring one active matter and one week of deadlines. We will walk through how the work would be split before you commit to anything.",
+    closingCta: "Book a free consultation",
+    relatedLabel: "Other sectors",
+  },
+
   // ─── Pricing ───────────────────────────────
   //
   // Every claim below is traceable to copy that already existed: the package
