@@ -256,3 +256,148 @@ not yet been made. **Do not unpause until a test booking registers.**
 2. Ask owner before unpausing. **Every unpause is an explicit, separate decision.**
 3. Build `/services/insurance` + an ecommerce page, then add ad groups B and C.
 4. At 30 days, run the measurement review in section 5.
+
+---
+
+## 8. Build-out inventory — measured 2026-12-13
+
+Campaign `24623143338`. Every number below came from the Ads API this session.
+
+| Surface | Have | Needed | State |
+| --- | --- | --- | --- |
+| Campaign | 1 Search, PAUSED, $1.50/day, TARGET_SPEND | — | ✅ |
+| Ad groups | 1 ("Real Estate VA") | 2–3 | 🟡 |
+| Keywords | 10 (5 exact + 5 phrase) | — | ✅ |
+| Negative keywords | 47 phrase-match | — | ✅ |
+| Responsive search ads | 1 (12 headlines, 4 descriptions) | 2 | 🟡 |
+| **Sitelink assets** | **0 attached** | 6 | ⛔ |
+| **Callout assets** | **0 attached** | 6 | ⛔ |
+| **Structured snippet assets** | **0 attached** | 2 | ⛔ |
+| **Call asset** | **0 attached** (1 exists: `444286891015`, 908-248-2875) | 1 | ⛔ |
+| **Image assets** | **0 attached** (9 exist) | 4 | ⛔ |
+| **Promotion asset** | 0 | needs owner input | ⛔ |
+| Lead form asset | 0 | **deliberately none** — it would bypass the booking and fire a different conversion | ✅ |
+| **Audience signals** | **0 attached** (3 lists exist) | 3, observation only | ⛔ |
+| Ad strength | `PENDING` | `GOOD`+ | 🟡 |
+| Experiments | 0 | defer — see below | ✅ |
+| Auto-tagging (gclid) | enabled, conversion id `18592161971` | — | ✅ |
+
+**The reason the campaign "has nothing to run":** 38 assets exist in the account
+and **not one is attached to anything**. They were created for the old PMax
+campaign and were orphaned when it was removed. A Search campaign's visible
+surface is its RSA plus its extensions, and the extension surface is empty.
+
+**On "asset groups":** Search campaigns do not have them — that is a Performance
+Max concept. The only asset group in the account is `6779292661`, which belongs
+to the removed PMax campaign and is inert (the API refuses to mutate it:
+`Asset group cannot be mutated for removed campaign`). Nothing to redo there.
+
+**On "Content":** the Content tab is a Display/PMax surface. A Search campaign
+does not have one, so nothing to populate.
+
+---
+
+## 9. Build phases
+
+### Phase 1 — Extensions (fixes "nothing to run")
+
+Everything here is sourced from the live site, not invented.
+
+**Sitelinks** (6, campaign level):
+
+| Text | Destination |
+| --- | --- |
+| Real Estate VA | `/services/real-estate` |
+| Pricing Plans | `/pricing` |
+| Book a Consultation | `/join` |
+| Frequently Asked Questions | `/faq` |
+| About Creeda | `/about` |
+| Contact Us | `/contact` |
+
+**Callouts** (6, ≤25 chars, all supported by `/pricing` or `/faq`):
+
+`Bilingual EN/ES` · `Dedicated Assistant` · `Free Consultation` · `80-Hour Starter Plan` · `Your Existing Tools` · `Weekly Reporting`
+
+*Retired:* `Flat Monthly Fee` — `/pricing` says each plan is **quoted per
+business** and shows no figures. That asset was unsupported and must not be used.
+
+**Structured snippets** (2):
+
+- *Types:* Services → `Listings Admin` · `Lead Follow-Up` · `Transaction Docs` · `Scheduling` · `MLS Data Entry`
+- *Types:* Amenities → omit (not applicable to this business)
+
+> `MLS Data Entry` is grounded: `lib/i18n/en.ts:582` lists "MLS data entry and
+> updates" and `:407` "MLS entries stay accurate".
+
+**Call asset:** attach existing `444286891015` (US, 908-248-2875 — matches
+`BUSINESS_PHONE_E164` in `lib/constants/contact.ts:19`).
+
+**Image assets:** attach 4 of the 9 existing (1200×628 `444312990750` and
+`444357762687`, 1200×1200 `444182103911` and `444311590050`).
+
+**Promotion asset:** ⛔ **blocked on owner input.** No discount or offer exists
+on the site. Do not invent one.
+
+### Phase 2 — Ad copy
+
+- Add 3 headlines (12 → 15) to reach Google's recommended maximum.
+- **Replace `Trained on MLS Workflows`** — the site says *MLS data entry and
+  updates*, not that staff are trained on MLS workflows. Correct it to
+  `MLS Data Entry & Updates`.
+- Add a second RSA testing a different angle: *time-zone / accent* versus
+  *paperwork / listings*. One ad cannot test two messages.
+
+### Phase 3 — Audiences (observation only)
+
+Attach the three existing lists as **observation**, never targeting — at $1.50/day
+narrowing reach is the last thing wanted:
+
+- `9322828723` All Users of CreedaVA (remarketing)
+- `9324107115` Purchasers of CreedaVA
+- `9514424625` AdWords optimized list
+
+### Phase 4 — Landing page (the real conversion leak)
+
+The RSA says **"Book a Free 30-Min Call"**. `/services/real-estate` has **no form,
+no scheduler and no phone link** — it has a "Book a free consultation" button
+that links to `/join`, which is where the scheduler lives.
+
+So every paid click needs **two clicks** to convert. That is a measurable loss,
+not a guess.
+
+Two options, owner's call:
+
+- **A — add a booking CTA above the fold on `/services/real-estate`** that goes
+  straight to `/join`. Cheapest fix.
+- **B — let `/join` accept `?service=real-estate`** so the ad can link to a
+  pre-filled booking page. `join-content.tsx` currently reads **no** query
+  parameters (verified), so this is a small code change.
+
+Phase 4 blocks any traffic increase. Do not scale budget before it is fixed.
+
+### Phase 5 — Content (the growth gate)
+
+Ad groups B (insurance, 170 + 390 searches/mo) and C (ecommerce, 210 + 170/mo)
+are **blocked on pages that do not exist**. `/services/real-estate` is the only
+service sub-page in the repo. Building `/services/insurance` and an ecommerce
+page is what unlocks ~55% more addressable search volume.
+
+### Phase 6 — Experiments
+
+**Defer.** Google Ads experiments split traffic and need volume to reach
+significance. At $1.50/day a 50/50 split gives ~3–20 clicks per arm per month —
+statistically meaningless. Revisit when the campaign produces consistent
+bookings at a higher budget.
+
+---
+
+## 10. Not doing, and why
+
+| Thing | Why not |
+| --- | --- |
+| Lead form asset | It captures the lead inside Google and fires its own conversion, bypassing `booking_confirmed`. It would break the measurement we just fixed. |
+| Display / Demand Gen | No budget to learn on; PMax was removed exactly for being unsteerable. |
+| Broad match | The job-seeker trap (`virtual assistant wanted`, 246,000/mo) is one setting away from eating the entire budget. |
+| Promotion extension | No real offer exists. |
+| Location asset `442303326601` | It points at a Place ID whose business name was not verifiable through the API, and a wrong location asset confuses local intent. Left unattached deliberately. |
+| Experiments | See Phase 6. |
