@@ -18,7 +18,8 @@ keyword targeting, so the keyword and negative work below could not apply to it.
 It was **removed** at the owner's instruction and replaced with a Search
 campaign.
 
-Verified final state:
+Verified state **immediately after that replacement** — sections 8 and 9 carry
+the numbers after the later build-out, which added three more ad groups:
 
 | Entity | ID | Status |
 | --- | --- | --- |
@@ -267,11 +268,11 @@ the build, not copied from the plan.
 | Surface | Before | Now | State |
 | --- | --- | --- | --- |
 | Campaign | 1 Search, PAUSED, $1.50/day | unchanged | ✅ |
-| Ad groups | 1 (Real Estate VA) | **3** — Real Estate, Insurance, Legal | ✅ |
-| Keywords | 10 | **26** (13 exact + 13 phrase) | ✅ |
+| Ad groups | 1 (Real Estate VA) | **4** — Real Estate, Insurance, Legal, Small Business | ✅ |
+| Keywords | 10 | **40** (20 exact + 20 phrase) | ✅ |
 | Negative keywords | 47 phrase | 47 phrase | ✅ |
-| Responsive search ads | 1 (12 headlines) | **4 enabled** (15 headlines each) | ✅ |
-| Sitelink assets | 0 | **6** | ✅ |
+| Responsive search ads | 1 (12 headlines) | **5 enabled** (15 headlines each) | ✅ |
+| Sitelink assets | 0 | **7** | ✅ |
 | Callout assets | 0 | **6** | ✅ |
 | Structured snippets | 0 | **2 sets** (Services, Types) | ✅ |
 | Call asset | 0 | **1** (908-248-2875, matches the site) | ✅ |
@@ -323,6 +324,7 @@ Everything here is sourced from the live site, not invented.
 | Real Estate VA | `/services/real-estate` |
 | Insurance VA | `/services/insurance` |
 | Legal VA | `/services/legal` |
+| Small Business VA | `/services/small-business` |
 | Pricing Plans | `/pricing` |
 | Book a Consultation | `/join` |
 | Questions & Answers | `/faq` |
@@ -410,6 +412,56 @@ and in `sitemap.ts`.
 significance. At $1.50/day a 50/50 split gives ~3–20 clicks per arm per month —
 statistically meaningless. Revisit when the campaign produces consistent
 bookings at a higher budget.
+
+### Phase 7 — Small business ✅ (added 2026-12-13, on the owner's instruction)
+
+A fourth sector, because it is the **largest measured opportunity in the
+account** — larger than the other three combined:
+
+| Keyword | Volume/mo | Competition |
+| --- | --- | --- |
+| virtual assistant for small business | 1,300 | LOW |
+| virtual administrative assistant | 1,000 | MEDIUM |
+| data entry virtual assistant | 720 | LOW |
+| virtual assistant services for small businesses | 590 | LOW |
+| administrative support services | 210 | LOW |
+
+Real estate (1,300) + legal (390) + insurance (170) = **1,860/mo**. The small
+business terms listed above alone are **3,820/mo**, and the top-of-page bids are
+$16–$75 rather than $7–$45, which says advertisers convert there.
+
+**Ad group:** `201537651583` "Small Business VA", `cpc_bid_micros` 1,500,000
+(floor, same as the others). 14 keywords: 7 concepts as exact + phrase.
+
+**Keywords deliberately excluded:** `admin support`, `administrative support`,
+`remote admin assistant`, `remote administrative assistant`. Each runs 2,400/mo,
+and each is a **job search**, not a purchase — competition index 2–32 with a
+$1.01 floor is the signature of an auction nobody is bidding in. The 47 existing
+negatives already block them, and the landing page never uses that phrasing.
+
+**Landing page:** `/services/small-business`, built the same day and live at
+**HTTP 200** in production. It reuses `components/marketing/sector-page.tsx`, so
+it is a dictionary block plus a two-line wrapper — not a fourth copy of the
+markup. EN and ES both complete, FAQPage JSON-LD backed by the five visible
+questions, in `SECTOR_PAGES` and `sitemap.ts`.
+
+**RSA:** 15 headlines, 4 descriptions, final URL `/services/small-business`.
+Every claim is traceable to `/pricing`, `/faq`, or the page itself: `No Setup
+Fee` comes from the dictionary's "No setup fee and no onboarding charge";
+`US Hours, Bilingual Team` and `From a Belize-Based Team` match the other ads.
+No headline claims bookkeeping, legal, or tax work.
+
+**Sitelink:** `448317865226` "Small Business VA" → `/services/small-business`,
+attached at campaign level, taking the total asset links to 16.
+
+**Verification, read back from the API:** campaign still `PAUSED`; 4 ad groups,
+all `ENABLED`; 40 keywords; 5 enabled ads + 1 removed; 7 sitelinks / 6 callouts /
+2 snippet sets / 1 call; **0 negative conflicts** against the 14 new keywords
+(checked programmatically, not by eye).
+
+> Budget note for week 30: four ad groups share $1.50/day, so each sector gets
+> ~37¢. Small business earns that share on the numbers above, but if it wins,
+> it deserves a larger fraction rather than an equal one.
 
 ---
 
