@@ -97,4 +97,5 @@ export const SECTOR_PAGES: Partial<Record<IndustryId, string>> = {
   "real-estate": "/services/real-estate",
   insurance: "/services/insurance",
   legal: "/services/legal",
+  "small-business": "/services/small-business",
 };

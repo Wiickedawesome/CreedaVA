@@ -48,8 +48,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     {
       // Sector pages. `/services` carries the sector blurbs as anchors on one
       // URL; these give each sector its own indexable address, which is what a
-      // buyer searching "<sector> virtual assistant" needs. Insurance and legal
-      // were added because the paid campaign bids on those exact phrases.
+      // buyer searching "<sector> virtual assistant" needs. Insurance, legal, and
+      // small business were added because the paid campaign bids on those exact
+      // phrases.
       url: `${BASE}/services/real-estate`,
       lastModified: BUILD_DATE,
       changeFrequency: "monthly",
@@ -63,6 +64,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: `${BASE}/services/legal`,
+      lastModified: BUILD_DATE,
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
+      url: `${BASE}/services/small-business`,
       lastModified: BUILD_DATE,
       changeFrequency: "monthly",
       priority: 0.8,

@@ -1064,6 +1064,140 @@ const en = {
     relatedLabel: "Other sectors",
   },
 
+  // Sector landing page at /services/small-business. Copy mirrors
+  // `services.detail.administrative`, `bookkeeping`, and `customer`, and makes
+  // no claim those blocks do not already make.
+  //
+  // Written for buying intent only. The phrases the campaign bids on are
+  // "virtual assistant for small business", "virtual administrative assistant",
+  // "data entry virtual assistant", and "administrative support services". The
+  // larger head terms — "admin support", "remote admin assistant" — are job
+  // searches rather than buyers, and are blocked in the Ads account as
+  // negatives, so this page never uses that phrasing.
+  smallBusiness: {
+    eyebrow: "Small business",
+    heroTitle: "The admin your business runs on,",
+    heroTitleHighlight: "off your plate.",
+    heroDesc:
+      "Owner-led businesses lose the day to the inbox, the invoices, and the follow-up that never gets sent. A dedicated bilingual assistant takes the repeatable work, so the hours you have left go to the business instead of the paperwork.",
+    heroCtaPrimary: "Book a free consultation",
+    heroCtaSecondary: "See what it costs",
+
+    workEyebrow: "The work",
+    workTitle: "Three areas where an owner loses the week.",
+    workDesc:
+      "Support is scoped to administrative work: the inbox, the records, and the follow-up. Decisions, pricing, and anything that needs your judgement stay with you.",
+
+    workAreas: [
+      {
+        title: "Inbox and calendar",
+        desc: "The day starts in one place instead of ten.",
+        items: [
+          "Email triaged by priority, with what needs you set aside",
+          "Calendar kept current, with conflicts caught before they land",
+          "Appointments booked, confirmed, and rescheduled without a thread",
+          "Reminders sent ahead of deadlines and renewals",
+          "Calls and messages answered in English or Spanish",
+        ],
+      },
+      {
+        title: "Data and records",
+        desc: "The work that piles up because it is never urgent.",
+        items: [
+          "Contacts entered, cleaned, and kept current in your CRM",
+          "Spreadsheets and trackers updated on a fixed schedule",
+          "Documents formatted, filed, and named to your convention",
+          "Recurring reports assembled from data you already keep",
+          "Stale and duplicate records cleaned out rather than carried forward",
+        ],
+      },
+      {
+        title: "Invoices and follow-up",
+        desc: "Chased on a schedule, not when there is time.",
+        items: [
+          "Quotes and estimates sent, then followed up until answered",
+          "Invoices issued on schedule and chased politely",
+          "Payment status tracked so nothing is quietly forgotten",
+          "Receipts and statements organised before your accountant asks",
+          "Customer questions answered with the context already attached",
+        ],
+      },
+    ],
+
+    weekEyebrow: "How it runs",
+    weekTitle: "A predictable week, with the admin already handled.",
+    weekDesc:
+      "The arrangement is the same one used across every sector: a named assistant, a documented process, and a review you can read in a few minutes.",
+
+    weekSteps: [
+      {
+        title: "A short onboarding",
+        desc: "Your tools, your naming, your priorities, and what always comes to you first. Documented once so it does not have to be explained again.",
+      },
+      {
+        title: "A named assistant",
+        desc: "One dedicated bilingual person who learns how your business runs instead of starting cold every week.",
+      },
+      {
+        title: "Working hours that match yours",
+        desc: "Your assistant is online during your business hours, so what arrives in the morning is cleared the same day.",
+      },
+      {
+        title: "A weekly review",
+        desc: "What was cleared, what is waiting on a customer or a supplier, and what falls due next. Short enough to read, specific enough to act on.",
+      },
+    ],
+
+    includesEyebrow: "Included",
+    includesTitle: "What every engagement includes.",
+    includes: [
+      "A dedicated bilingual assistant, not a shared queue",
+      "Documented processes, so quality does not depend on memory",
+      "Weekly reporting you can read in a few minutes",
+      "Bilingual English and Spanish customer and document support",
+      "Support for the tools you already use, not a forced migration",
+      "No setup fee and no onboarding charge",
+    ],
+    includesNote:
+      "Hours are set by the plan you choose and quoted for your business. Plans can be changed as your volume changes.",
+
+    faqEyebrow: "Questions",
+    faqTitle: "What owners ask first.",
+    faqItems: [
+      {
+        question: "What should I hand off first?",
+        answer:
+          "Usually the inbox and the calendar, because that is where the day is lost. Data entry and customer follow-up come next, once the process is written down and the assistant knows what always reaches you.",
+      },
+      {
+        question: "Is this a full-time hire or a few hours?",
+        answer:
+          "Either. Hours are set by the plan you choose and quoted for your business, so a few hours a week is a valid starting point and the plan can change as volume changes.",
+      },
+      {
+        question: "Can the assistant handle invoicing and bookkeeping?",
+        answer:
+          "The clerical side: invoices issued and chased, payment status tracked, records reconciled, and documents handed to your accountant in the format they need. Tax advice, filings, and sign-off stay with your accountant.",
+      },
+      {
+        question: "Do they need training on our tools?",
+        answer:
+          "No migration and no new system. Your assistant works inside the tools you already use, and the way you use them is documented once during onboarding.",
+      },
+      {
+        question: "Can they work in Spanish?",
+        answer:
+          "Yes. Assistants are bilingual, which matters for customers and suppliers who are more comfortable in Spanish than in English.",
+      },
+    ],
+
+    closingTitle: "Want to see it against your own week?",
+    closingDesc:
+      "Bring one week of the work that keeps slipping — the inbox, a spreadsheet, an unpaid invoice — and we will walk through how it would be split before you commit to anything.",
+    closingCta: "Book a free consultation",
+    relatedLabel: "Other sectors",
+  },
+
   // ─── Pricing ───────────────────────────────
   //
   // Every claim below is traceable to copy that already existed: the package

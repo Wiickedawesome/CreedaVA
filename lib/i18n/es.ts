@@ -1054,6 +1054,132 @@ const es: Dictionary = {
     relatedLabel: "Otros sectores",
   },
 
+  // Página de sector en /services/small-business. Espejo del bloque en inglés:
+  // mismas afirmaciones, ninguna que las otras páginas no hagan ya.
+  smallBusiness: {
+    eyebrow: "Pequeña empresa",
+    heroTitle: "La administración en la que se apoya tu negocio,",
+    heroTitleHighlight: "fuera de tus manos.",
+    heroDesc:
+      "Los negocios dirigidos por su dueño pierden el día en la bandeja de entrada, las facturas y el seguimiento que nunca se envía. Un asistente bilingüe dedicado toma el trabajo repetible, para que las horas que te quedan vayan al negocio y no al papeleo.",
+    heroCtaPrimary: "Agenda una consulta gratuita",
+    heroCtaSecondary: "Ver cuánto cuesta",
+
+    workEyebrow: "El trabajo",
+    workTitle: "Tres áreas donde el dueño pierde la semana.",
+    workDesc:
+      "El apoyo se limita al trabajo administrativo: la bandeja, los registros y el seguimiento. Las decisiones, los precios y todo lo que requiere tu criterio quedan contigo.",
+
+    workAreas: [
+      {
+        title: "Bandeja y calendario",
+        desc: "El día empieza en un solo lugar, no en diez.",
+        items: [
+          "Correo clasificado por prioridad, con lo que necesita de ti apartado",
+          "Calendario al día, con los choques detectados antes de que ocurran",
+          "Citas agendadas, confirmadas y reprogramadas sin una cadena de mensajes",
+          "Recordatorios enviados antes de plazos y renovaciones",
+          "Llamadas y mensajes atendidos en inglés o español",
+        ],
+      },
+      {
+        title: "Datos y registros",
+        desc: "El trabajo que se acumula porque nunca es urgente.",
+        items: [
+          "Contactos ingresados, depurados y actualizados en tu CRM",
+          "Hojas de cálculo y tableros actualizados en un calendario fijo",
+          "Documentos con formato, archivados y nombrados según tu convención",
+          "Reportes recurrentes armados con datos que ya llevas",
+          "Registros viejos y duplicados depurados en lugar de arrastrarse",
+        ],
+      },
+      {
+        title: "Facturas y seguimiento",
+        desc: "Cobrado con calendario, no cuando hay tiempo.",
+        items: [
+          "Cotizaciones y presupuestos enviados y seguidos hasta la respuesta",
+          "Facturas emitidas a tiempo y reclamadas con cortesía",
+          "Estado de pagos registrado para que nada se olvide en silencio",
+          "Recibos y estados de cuenta organizados antes de que tu contador los pida",
+          "Preguntas de clientes respondidas con el contexto ya adjunto",
+        ],
+      },
+    ],
+
+    weekEyebrow: "Cómo funciona",
+    weekTitle: "Una semana predecible, con la administración resuelta.",
+    weekDesc:
+      "El esquema es el mismo de todos los sectores: un asistente con nombre, un proceso documentado y una revisión que puedes leer en pocos minutos.",
+
+    weekSteps: [
+      {
+        title: "Una incorporación corta",
+        desc: "Tus herramientas, tu forma de nombrar, tus prioridades y lo que siempre llega a ti primero. Documentado una vez para no explicarlo de nuevo.",
+      },
+      {
+        title: "Un asistente con nombre",
+        desc: "Una persona bilingüe dedicada que aprende cómo funciona tu negocio en lugar de empezar de cero cada semana.",
+      },
+      {
+        title: "Horario que coincide con el tuyo",
+        desc: "Tu asistente está en línea durante tu horario de negocio, así que lo que llega en la mañana se despeja el mismo día.",
+      },
+      {
+        title: "Una revisión semanal",
+        desc: "Qué se despejó, qué espera a un cliente o proveedor y qué viene después. Corta para leer, concreta para actuar.",
+      },
+    ],
+
+    includesEyebrow: "Incluido",
+    includesTitle: "Lo que incluye cada contratación.",
+    includes: [
+      "Un asistente bilingüe dedicado, no una cola compartida",
+      "Procesos documentados, para que la calidad no dependa de la memoria",
+      "Reportes semanales que puedes leer en pocos minutos",
+      "Apoyo bilingüe inglés y español para clientes y documentos",
+      "Soporte para las herramientas que ya usas, sin migraciones forzadas",
+      "Sin cuota de instalación ni cargo de incorporación",
+    ],
+    includesNote:
+      "Las horas las define el plan que elijas y se cotizan para tu negocio. Los planes se pueden cambiar según tu volumen.",
+
+    faqEyebrow: "Preguntas",
+    faqTitle: "Lo que los dueños preguntan primero.",
+    faqItems: [
+      {
+        question: "¿Qué debería delegar primero?",
+        answer:
+          "Normalmente la bandeja y el calendario, porque ahí se pierde el día. La carga de datos y el seguimiento a clientes vienen después, cuando el proceso está escrito y el asistente sabe qué debe llegar siempre a ti.",
+      },
+      {
+        question: "¿Es una contratación de tiempo completo o unas horas?",
+        answer:
+          "Cualquiera de las dos. Las horas las define el plan que elijas y se cotizan para tu negocio, así que unas horas por semana son un punto de partida válido y el plan puede cambiar según el volumen.",
+      },
+      {
+        question: "¿El asistente puede llevar facturación y contabilidad?",
+        answer:
+          "La parte administrativa: facturas emitidas y reclamadas, estado de pagos registrado, registros conciliados y documentos entregados a tu contador en el formato que necesita. El asesoramiento fiscal, las declaraciones y la firma quedan con tu contador.",
+      },
+      {
+        question: "¿Necesitan capacitación en nuestras herramientas?",
+        answer:
+          "Sin migraciones y sin sistemas nuevos. Tu asistente trabaja dentro de las herramientas que ya usas, y la forma en que las usas se documenta una vez durante la incorporación.",
+      },
+      {
+        question: "¿Pueden trabajar en español?",
+        answer:
+          "Sí. Los asistentes son bilingües, lo que importa con clientes y proveedores que están más cómodos en español que en inglés.",
+      },
+    ],
+
+    closingTitle: "¿Quieres verlo con tu propia semana?",
+    closingDesc:
+      "Trae una semana del trabajo que se sigue posponiendo — la bandeja, una hoja de cálculo, una factura sin pagar — y revisaremos cómo se dividiría antes de que te comprometas a nada.",
+    closingCta: "Agenda una consulta gratuita",
+    relatedLabel: "Otros sectores",
+  },
+
   // ─── Pricing ───────────────────────────────
   pricing: {
     eyebrow: "Precios",
