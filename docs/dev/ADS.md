@@ -1,0 +1,246 @@
+# Google Ads — current state and how to verify it
+
+**Kind: reference.** Describes how the Ads integration behaves today. Every
+number here was measured on **2026-12-13**; anything older is labelled.
+
+Read [`INTEGRATIONS.md`](INTEGRATIONS.md#google-ads) for the config keys and the
+fallback order. This file covers what the API actually answers, what the account
+actually contains, and what is still wrong with the campaign build.
+
+> The Ads account stays **PAUSED**. Nothing in this document authorises unpausing,
+> spending, or creating a billable resource.
+
+---
+
+## 1. What is configured
+
+| Thing | Value |
+|---|---|
+| Google Cloud project | `creeda-va` (never `creedava`) |
+| Ads customer ID | `2765629627` (`276-562-9627`) |
+| API access level | **Basic** — 15,000 ops/day, all functionality |
+| API version in code | **`v26`** — the newest that actually serves the methods |
+| Firestore doc | `integrations/google-ads` |
+| Config present | `clientId`, `clientSecret`, `refreshToken`, `customerId` |
+| `developerToken` | **not set, and not needed** — sunset 2026-09-09 |
+
+### Access levels, as they apply here
+
+| Level | Production accounts | Keyword volume |
+|---|---|---|
+| Test | ✗ `CLOUD_PROJECT_NOT_APPROVED_FOR_PRODUCTION` | ✗ |
+| Explorer | ✓ 2,880 ops/day | ✗ **blocks `KeywordPlanIdeaService`** |
+| **Basic** | ✓ 15,000 ops/day | ✓ |
+| Standard | manual audit, ~10–15 business days | ✓ — not required |
+
+Basic was granted 2026-12-13. Standard is the next tier and is unnecessary.
+
+---
+
+## 2. Version truth — `v26`, and how that was established
+
+`v27` **does not exist**. It was pinned in this repo for one commit on the
+strength of an unauthenticated probe, and that probe was invalid.
+
+| Call (customer `2765629627`) | `v26` | `v27` |
+|---|---|---|
+| `googleAds:searchStream` | **200** | **404 "Method not found"** |
+| `:generateKeywordIdeas` | **200** | **404 "Method not found"** |
+| unauthenticated request | 401 | 401 |
+
+**The trap:** auth is checked *before* routing, so a version that cannot route
+still answers 401 and looks alive. Any liveness probe must carry a real token.
+Keep a control version (`v99`) in the same batch so a blanket success is visible
+as nonsense.
+
+`API_VERSION` lives at `functions/src/seo/keyword-volume.ts:38`; the other call
+sites pin `v26` inline (`ads.ts:47`, `scheduled-sync.ts:36`,
+`test-integration.ts:69`). Update all of them together.
+
+### Proof it works right now
+
+```bash
+node scripts/probe-keyword-volume.mjs
+```
+
+Measured 2026-12-13: **exit 0, 728 keyword ideas.**
+
+```
+virtual assistant           avg/mo 22200  (ad competition MEDIUM)
+virtual assistant services  avg/mo  6600  (ad competition LOW)
+virtual personal assistant  avg/mo  1000  (ad competition MEDIUM)
+hire a virtual assistant    avg/mo   720  (ad competition MEDIUM)
+real estate virtual assistant avg/mo 1300 (ad competition LOW)
+```
+
+The probe reads the real Firestore document, prints no secrets, and exits **0**
+(answered), **1** (API rejected), **2** (setup). It falls back to the
+application-default credentials file when the `gcloud` CLI session has expired,
+so it runs unattended.
+
+**Ads `competition` is ad competition, not organic keyword difficulty.** The
+function stores volume only. Do not present it as KD.
+
+---
+
+## 3. What the account actually contains
+
+Measured with GAQL, not recalled.
+
+**One campaign** — `24570370212` "Virtual Assistant Services"
+- Type **Performance Max**, status **PAUSED**, bidding **`MAXIMIZE_CONVERSIONS`**
+- Budget `16123871261` = `1,500,000` micros = **$1.50/day**, STANDARD delivery
+- Started 2026-11-29
+- **Lifetime: 0 impressions, 0 clicks, $0.00 cost, 0 conversions.** It has never
+  served.
+
+**One asset group** — literally named `"Asset Group 1"`
+- 14 assets: 5 `HEADLINE`, 1 `LONG_HEADLINE`, 4 `DESCRIPTION`,
+  1 `SQUARE_MARKETING_IMAGE`, 1 `LOGO`, 1 `MARKETING_IMAGE`, 1 `BUSINESS_NAME`
+- That is exactly PMax's minimum set. No ad groups (PMax has none), no keywords.
+- 6 search themes: "virtual assistant online", "virtual assistant", "virtual
+  executive assistant", "hire a virtual assistant", + 2 more
+- The Ads UI rates it **"Ad strength overall score is Poor"** and reports
+  **"No audience signals provided"**
+
+### Conversion actions
+
+| ID | Name | Status | Primary | Counted |
+|---|---|---|---|---|
+| `7922952362` | Submit lead form (GA4 `form_submission`) | ENABLED | ✔ | ✔ |
+| `7923011640` | Clicks to call (`GOOGLE_HOSTED`, CONTACT) | ENABLED | ✔ | ✘ |
+| `7922952239` | CreedaVA (web) purchase (GA4 PURCHASE) | HIDDEN | ✘ | ✘ |
+
+`ads_conversion_Book_appointment_1`, a fabricated action recorded in
+`GA4_SETUP_AUDIT_2026-11-29.md`, **no longer exists**. See §4 for why its history
+still matters.
+
+### Budgets are in micros
+
+`1,500,000` micros is **$1.50**, not $15.00. Divide by 1,000,000 before quoting a
+budget, or check the UI. This was misread once already.
+
+---
+
+## 4. Conversion tracking — verified end to end
+
+Everything below was read through the GA4 Admin and Data APIs using the service
+account already stored in `integrations/google-analytics`
+(`creeda-va-integrations@creeda-va.iam.gserviceaccount.com`, `analytics.readonly`).
+The Admin API answers on **`v1beta` and `v1alpha`** for `keyEvents` and
+`googleAdsLinks`.
+
+- **GA4 key events: exactly two** — `purchase` (2026-02-15) and
+  `form_submission` (2026-11-29), both `ONCE_PER_EVENT`.
+- **GA4 → Ads link is live**: `properties/524822766/googleAdsLinks/16442110064`
+  → customer `2765629627`, `adsPersonalizationEnabled: true`.
+- **The site emits `form_submission`** from
+  `components/layout/global-analytics.tsx` (delegated on
+  `<form data-analytics-form>`), `contact-form.tsx:156`, and
+  `join-content.tsx:437`. No `ads_conversion_*` event name exists anywhere in
+  the repo.
+
+### Traffic, last 30 days (2026-11-14 → 2026-12-13)
+
+130 sessions · 105 users · 491 pageviews · 69% engagement.
+
+| Channel | Sessions | Top pages | Views |
+|---|---|---|---|
+| Direct | 96 | `/` | 165 |
+| Organic Search | 28 | `/contact` | 71 |
+| Paid Search | 5 | `/join` | 51 |
+| Organic Social | 1 | `/about`, `/services` | 38 each |
+
+**`form_submission` fired once. `purchase` fired zero times.**
+
+### The fake conversion's history
+
+`ads_conversion_Book_appointment_1` recorded **68 events, every one between
+2026-11-14 and 2026-11-28** — 48 of them on 11-23 alone — then stopped exactly
+when `form_submission` became a key event on 11-29.
+
+Consequence: the action is gone, but **any 30-day report covering 11-14…11-28
+still shows 68 fake conversions**. Set the baseline to **2026-11-29 onward**.
+Never read a 68-conversion jump as real demand.
+
+---
+
+## 5. Known problems in the campaign build
+
+Not fixed, because changing a live campaign is the owner's decision.
+
+| # | Severity | Problem |
+|---|---|---|
+| 1 | `blocker` | `MAXIMIZE_CONVERSIONS` with **zero conversion history**. There is no signal to learn from; the first week is spent guessing. |
+| 2 | `should-fix` | **$1.50/day** cannot produce enough clicks to exit learning in a useful window. |
+| 3 | `should-fix` | One asset group at PMax's minimum, rated **Poor**, with **no audience signals**. PMax has almost nothing to optimise. |
+| 4 | `should-fix` | "Clicks to call" is `primary_for_goal: true` but `include_in_conversions_metric: false`: it steers bidding while the Conversions column hides it. Either count it or stop calling it a goal. |
+| 5 | `nice-to-have` | `"Asset Group 1"` is the default name; nothing records what it targets. |
+
+The honest constraint behind all five: **1 real conversion on 130 sessions in 30
+days.** Any plan has to work from that number, not from an assumed funnel.
+
+---
+
+## 6. Reading the integration status correctly
+
+- `integrations/google-ads.lastTestMessage` is a **snapshot**, not live status.
+  It said "No refresh token or refresh handler callback is set." for a day after
+  the credentials were correct. Re-run `testIntegration`; do not trust the text.
+- The `integrations` collection also holds **9 orphan documents** with random IDs
+  (`01kuRtMieMc4mXdzcpvp`, `BwVq8XkGMdATlh1CTumV`, `C2phA3jygFDNiaLVxE9v`,
+  `PSj85za9QDBhrvgyVz5D`, `XBGuSaE1olXy9p1nmIR6`, `YqEeutI97tuAdtCsz2pk`,
+  `ZslBrMx7V0BLZDgbjJa8`, `pce5ByGEhbs78HPgE8Wq`), all reporting FAIL. They are
+  duplicates from an older write path. `getIntegrationConfig` reads
+  `doc(provider)` first and falls back to a `where("provider","==",…)` query, so
+  it is unaffected — but **`functions/src/google-sheets.ts` uses only the query**,
+  so a stray `provider` field there could shadow the real doc. Not deleted:
+  deletion needs the owner's word.
+
+---
+
+## 7. Tooling that exists — do not rebuild it
+
+- **Official Google skills**, repo `google/skills/skills/ads`, installed into
+  `.agents/skills/` (gitignored) with the lock file at `skills-lock.json`
+  (committed). Restore with `npx skills install`.
+- **Official Google Ads MCP server**, `google-ads-mcp==0.0.6`, venv at
+  `~/.local/share/creedava-ads-mcp` (outside the repo). Portable config is the
+  repo-root `.mcp.json` (gitignored) — top-level `mcpServers`;
+  `.vscode/mcp.json` with `servers` is the **deprecated** format, and env refs
+  are `${NAME}`, not `${env:NAME}`.
+- Read-only is enforced by `scripts/google-ads-mcp-tools.yaml`
+  (`customers`/`search`/`metadata` on; `labels`/`assets` off). Proof it loaded:
+  the startup log omits `No local 'tools_config.yaml' found`.
+
+---
+
+## 8. Credentials on this machine
+
+Never paste secrets into chat or a doc.
+
+| File | Purpose | Mode |
+|---|---|---|
+| `~/.config/gcloud/ads-oauth-client.json` | Desktop OAuth client for `creeda-va` | `0600` |
+| `~/.config/gcloud/application_default_credentials.json` | ADC used by the MCP server and the probe | default |
+
+The `scopes` array in the ADC **file** is empty; the token exchange still grants
+`adwords`. Verified by a successful `listAccessibleCustomers`. **Do not** judge
+the ADC by the file's `scopes` — probe it.
+
+gcloud's own client ID can never carry this project's access level: the level
+follows the project that owns the OAuth client, not the account.
+
+---
+
+## 9. What is still open
+
+1. **Campaign build decisions** (§5) — owner's call before unpausing.
+2. **Application Hosting has not shipped this change.** Only `functions` was
+   deployed on 2026-12-13; the settings-page copy is still local until the next
+   App Hosting build.
+3. **`css-what` 6.2.2 dependency alerts** — dismissed as not-used, with the
+   reason recorded on each alert. Not fixable: `css-what` 8 requires
+   `css-select` 7, and `cheerio-select@2.1.0` imports `css-select`'s private
+   `_compileToken`, which 7 dropped — cheerio fails to load (verified). Revisit
+   when `cheerio-select` supports 8.

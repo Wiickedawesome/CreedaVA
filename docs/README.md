@@ -36,6 +36,7 @@ common mistake — treating a point-in-time audit as if it described today's cod
 | [`ARCHITECTURE.md`](dev/ARCHITECTURE.md) | Stack, directory layout, data flow, design tokens, `--mk-*` vs `--gray-*` split |
 | [`FIREBASE.md`](dev/FIREBASE.md) | Firebase project, App Hosting, Functions, deploy order |
 | [`INTEGRATIONS.md`](dev/INTEGRATIONS.md) | Every third-party integration and its config keys |
+| [`ADS.md`](dev/ADS.md) | Google Ads: access level, API version truth, the live account inventory, conversion tracking, open campaign problems |
 | [`APP_CHECK_SETUP.md`](dev/APP_CHECK_SETUP.md) | App Check / reCAPTCHA Enterprise setup and enforcement |
 | [`AUTH_SIGNIN.md`](dev/AUTH_SIGNIN.md) | The three sign-in gates and how to diagnose "it won't let me in" |
 | [`SECURITY_POSTURE.md`](dev/SECURITY_POSTURE.md) | Scans, alerts, and why each is resolved as it is |

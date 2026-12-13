@@ -48,10 +48,12 @@ fix worked.
 
 ## Free-only limits — stated, not hidden
 
-- **Volume** comes from Google Ads and is **unverified**: whether the existing
-  developer token allows `KeywordPlanIdeaService` has not been tested. On any
-  failure the adapter returns `source: "unavailable"` and the gap doc stores
-  `volume: null`. It never guesses.
+- **Volume** comes from Google Ads. ~~Unverified: whether the existing developer
+  token allows `KeywordPlanIdeaService`~~ **RESOLVED 2026-12-13** — Basic access is
+  granted and `generateKeywordIdeas` answers with real volume (728 ideas on the
+  probe). Developer tokens no longer exist; access belongs to the Cloud project.
+  On any failure the adapter still returns `source: "unavailable"` and the gap doc
+  stores `volume: null`. It never guesses. See [`ADS.md`](ADS.md).
 - **Google Ads `competition` is ad competition, not organic difficulty.** It is
   deliberately not read.
 - **Organic difficulty** remains a SERP-composition proxy, not a real KD score.

@@ -95,56 +95,76 @@ The `source` field in the return value (`"firestore" | "env" | "merged"`) is the
 only reliable way to know which path supplied the values. A configured `.env` does
 not prove the UI is configured, and vice versa.
 
-**Primary path:** `/admin/settings` → Google Ads. Five required fields, defined at
-`app/(admin)/admin/settings/page.tsx:175-179`:
+**Primary path:** `/admin/settings` → Google Ads. Four required fields, defined at
+`app/(admin)/admin/settings/page.tsx:175-180`:
 
-| Field | Key |
-|---|---|
-| Developer Token | `developerToken` |
-| OAuth Client ID | `clientId` |
-| OAuth Client Secret | `clientSecret` |
-| Refresh Token | `refreshToken` |
-| Customer ID | `customerId` |
+| Field | Key | Required |
+|---|---|---|
+| OAuth Client ID | `clientId` | yes |
+| OAuth Client Secret | `clientSecret` | yes |
+| Refresh Token | `refreshToken` | yes |
+| Customer ID | `customerId` | yes |
+| Developer Token | `developerToken` | **no** — sunset 2026-09-09 |
 
 `loginCustomerId` is optional (manager-account access only).
 
 ### Environment fallback
 ```env
-GADS_DEVELOPER_TOKEN=your-developer-token
 GADS_CLIENT_ID=xxx.apps.googleusercontent.com
 GADS_CLIENT_SECRET=GOCSPX-xxx
 GADS_REFRESH_TOKEN=1//0xxx
 GADS_CUSTOMER_ID=123-456-7890
+# GADS_DEVELOPER_TOKEN is still mapped in functions/src/admin.ts, but Google
+# ignores the header since 2026-09-09. Leave it unset.
 ```
 
 ### Getting Credentials
-1. [Apply for Google Ads API access](https://developers.google.com/google-ads/api/docs/first-call/dev-token)
-2. Create OAuth 2.0 credentials in [Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials)
-3. Use the [OAuth Playground](https://developers.google.com/oauthplayground/) with scope `https://www.googleapis.com/auth/adwords` to get a refresh token
-4. Find your Customer ID in [Google Ads → Settings → Account](https://ads.google.com)
+1. **Access level, not a token.** Enable the Google Ads API in the Cloud project
+   that will own the OAuth client, then request access at
+   [Cloud Console → Google Ads API](https://console.cloud.google.com/google/ads-apis/overview).
+   **Developer tokens were sunset on 2026-09-09**: access now belongs to that
+   project, and sending a `developer-token` header is optional and ignored.
+2. Create an **OAuth 2.0 Desktop client** in
+   [Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials).
+3. Get a refresh token with scope `https://www.googleapis.com/auth/adwords` — the
+   [OAuth Playground](https://developers.google.com/oauthplayground/) works, or
+   `gcloud auth application-default login --scopes=…,https://www.googleapis.com/auth/adwords --client-id-file=<client>.json`
+   (use `--no-browser`, not `--no-launch-browser`, which is rejected with
+   `--client-id-file`).
+4. Find your Customer ID in [Google Ads → Settings → Account](https://ads.google.com).
 
-### ⚠️ Two traps that look like broken credentials
+### ⚠️ Three traps that look like broken credentials
 
-**1. Developer-token access level.** A newly issued token has **Test-account-only**
-access. Real search-volume data requires **Basic** access, granted by Google review
-(days to weeks). Until it is granted, `generateKeywordIdeas` returns empty *no
-matter how correct the configuration is*. Check the access level in Google Ads API
-Center before treating an empty result as a bug.
+**1. Access level.** A Cloud project starts at **Test** (test accounts only) and
+returns `CLOUD_PROJECT_NOT_APPROVED_FOR_PRODUCTION` against a production account.
+**Explorer** unlocks production reads but **blocks `KeywordPlanIdeaService`**, so
+keyword volume still fails. **Basic** is the first level that serves everything.
+Until Basic is granted, `generateKeywordIdeas` returns nothing *no matter how
+correct the configuration is*. Check the level at the Cloud Console link above.
 
 **2. API version.** The version is pinned in the URL and Google retires versions on
-a schedule. Measured 2026-12-12: `v17`–`v21` answer **HTTP 404**; `v22`–`v27` answer
-401 without a token, so they are alive; **`v27` is the newest**. A 404 here used to
-surface as "ads credentials are incomplete", blaming the wrong thing. If it 404s
-again, probe upward before touching credentials.
+a schedule. Measured 2026-12-13: **`v26` is the newest callable version**. `v27`
+returns `404 "Method not found"` **with a valid token**. An unauthenticated probe
+cannot tell you this — auth is checked before routing, so `v27` answered 401 and
+looked alive. Never infer version liveness without a token; see
+[`ADS.md`](ADS.md).
 
-Current call sites: `functions/src/ads.ts:44`, `functions/src/scheduled-sync.ts:36`,
-`functions/src/seo/keyword-volume.ts:152`, `functions/src/test-integration.ts:69`.
+**3. A stale test message.** `integrations/google-ads.lastTestMessage` is a
+snapshot from the last run, not live status. Rewriting the config does not clear
+it, so the settings page can show a failure for a working setup. Re-run
+`testIntegration` rather than trusting the stored text.
+
+Current call sites: `functions/src/ads.ts:47`,
+`functions/src/scheduled-sync.ts:36`, `functions/src/seo/keyword-volume.ts:38`
+(`API_VERSION`) and `:159`, `functions/src/test-integration.ts:69`.
 
 ### Proving it works in one call
 ```bash
 node scripts/probe-keyword-volume.mjs
 ```
-Exercises credentials + token access + version in a single request.
+Exercises credentials + access level + version in a single request. Exit **0** =
+the API answered, **1** = the API rejected the call, **2** = setup problem. It reads
+the real `integrations/google-ads` document and never prints secrets.
 
 ---
 
