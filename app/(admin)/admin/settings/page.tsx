@@ -172,7 +172,7 @@ const PROVIDERS: ProviderConfig[] = [
     description: "Sync campaign data — impressions, clicks, conversions, and spend.",
     icon: <BarChartIcon />,
     fields: [
-      { key: "developerToken", label: "Developer Token", type: "password", required: true, placeholder: "From Google Ads API Center" },
+      { key: "developerToken", label: "Developer Token (deprecated)", type: "password", required: false, placeholder: "Ignored since 2026-09-09 — leave blank", description: "Google sunset developer tokens on 2026-09-09. API access now follows the Google Cloud project that owns the OAuth client, so this field is optional." },
       { key: "clientId", label: "OAuth Client ID", type: "text", required: true, placeholder: "xxx.apps.googleusercontent.com" },
       { key: "clientSecret", label: "OAuth Client Secret", type: "password", required: true, placeholder: "GOCSPX-xxx" },
       { key: "refreshToken", label: "Refresh Token", type: "password", required: true, placeholder: "1//0xxx" },

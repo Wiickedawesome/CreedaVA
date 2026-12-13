@@ -33,12 +33,15 @@ export const dailyGoogleSync = onSchedule(
         const customerId = adsConfig.config.customerId.replace(/-/g, "");
 
         const response = await fetch(
-          `https://googleads.googleapis.com/v27/customers/${customerId}/googleAds:searchStream`,
+          `https://googleads.googleapis.com/v26/customers/${customerId}/googleAds:searchStream`,
           {
             method: "POST",
             headers: {
               Authorization: `Bearer ${accessToken}`,
-              "developer-token": adsConfig.config.developerToken,
+              // Sunset 2026-09-09 — send only when configured.
+              ...(adsConfig.config.developerToken
+                ? { "developer-token": adsConfig.config.developerToken }
+                : {}),
               "Content-Type": "application/json",
             },
             body: JSON.stringify({

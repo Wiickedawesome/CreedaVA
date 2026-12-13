@@ -1,0 +1,18 @@
+# Google Ads MCP server — tool namespaces.
+#
+# READ-ONLY by design. The Ads account is paused and the owner has approved no
+# mutations. Enabling `labels` or `assets` here would let the agent write to the
+# live account, so do not re-enable them without an explicit instruction from the
+# owner.
+#
+# Namespaces listed here MUST include everything you want enabled: as soon as
+# `namespaces` is non-empty, any omitted category is disabled.
+#
+# Source: https://developers.google.com/google-ads/api/docs/developer-toolkit/mcp-server
+# Verified: 2026-12-13
+namespaces:
+  customers: true
+  search: true
+  metadata: true
+  labels: false
+  assets: false

@@ -1,0 +1,61 @@
+{
+  "skills": {
+    "data-manager-api-audience-ingestion": {
+      "commit": "d5ed5688df08e230961657a6d1886e1df2f1d8ff",
+      "computedHash": "b97bfe851f80f906e4b21937b30857974e6dcde74b7281ed2091a5607173d0cd",
+      "installMode": "copy",
+      "skillPath": "skills/ads/data-manager-api-audience-ingestion/SKILL.md",
+      "source": "google/skills",
+      "sourceType": "github"
+    },
+    "data-manager-api-event-ingestion": {
+      "commit": "d5ed5688df08e230961657a6d1886e1df2f1d8ff",
+      "computedHash": "2a76eb8e44f091c32679c69befc9f9a8136dcbde69b11ffd2761ed79bf8c0033",
+      "installMode": "copy",
+      "skillPath": "skills/ads/data-manager-api-event-ingestion/SKILL.md",
+      "source": "google/skills",
+      "sourceType": "github"
+    },
+    "data-manager-api-setup": {
+      "commit": "d5ed5688df08e230961657a6d1886e1df2f1d8ff",
+      "computedHash": "c07b3701144ba07cc02793d36da63bd3174445e661a6d2deb4ca78976288a6ae",
+      "installMode": "copy",
+      "skillPath": "skills/ads/data-manager-api-setup/SKILL.md",
+      "source": "google/skills",
+      "sourceType": "github"
+    },
+    "data-manager-api-troubleshooting": {
+      "commit": "d5ed5688df08e230961657a6d1886e1df2f1d8ff",
+      "computedHash": "d9d0d30ac77063e476a210d83e8b0a52b31948e30b4bab252a4eb6962e961be9",
+      "installMode": "copy",
+      "skillPath": "skills/ads/data-manager-api-troubleshooting/SKILL.md",
+      "source": "google/skills",
+      "sourceType": "github"
+    },
+    "google-ads-api-account-diagnostics": {
+      "commit": "d5ed5688df08e230961657a6d1886e1df2f1d8ff",
+      "computedHash": "138eee79fbb5eddbdb837dbae3d6e4415b1128198e237adde6a0fd238d8d14f5",
+      "installMode": "copy",
+      "skillPath": "skills/ads/google-ads-api-account-diagnostics/SKILL.md",
+      "source": "google/skills",
+      "sourceType": "github"
+    },
+    "google-ads-api-mcp-setup": {
+      "commit": "d5ed5688df08e230961657a6d1886e1df2f1d8ff",
+      "computedHash": "992f90ca3c46d86aa0eea88df7761558c4e89cb25161d06ef7c103852b8d5e9a",
+      "installMode": "copy",
+      "skillPath": "skills/ads/google-ads-api-mcp-setup/SKILL.md",
+      "source": "google/skills",
+      "sourceType": "github"
+    },
+    "google-ads-api-quickstart": {
+      "commit": "d5ed5688df08e230961657a6d1886e1df2f1d8ff",
+      "computedHash": "e813f0f202ad279c486aad5993b90dab50775143c003863e8f2365de3c56d897",
+      "installMode": "copy",
+      "skillPath": "skills/ads/google-ads-api-quickstart/SKILL.md",
+      "source": "google/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -17,6 +17,9 @@
  * Exit codes: 0 the API answered, 1 the call was rejected, 2 setup problem.
  */
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
 const PROJECT = "creeda-va";
 const DOC = "google-ads";
@@ -26,20 +29,45 @@ const KEYWORDS = ["virtual assistant", "virtual assistants without an accent"];
  * has no access to this project). Naming the account explicitly avoids that.
  */
 const ACCOUNT = "john@creedava.com";
+const ADC_PATH = join(homedir(), ".config", "gcloud", "application_default_credentials.json");
 
-function gcloudToken() {
-  const token = execFileSync(
-    "gcloud",
-    ["auth", "print-access-token", "--account", ACCOUNT],
-    { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
-  ).trim();
-  // A failure prints a long error string; a real token starts `ya29.`.
-  if (!token.startsWith("ya29.")) {
+/**
+ * A Firestore read token, from the gcloud CLI session or — when that session has
+ * expired — from the application-default credentials file. The CLI needs an
+ * interactive `gcloud auth login`; ADC does not, so the probe keeps working
+ * unattended instead of reporting a false setup failure.
+ */
+async function gcloudToken() {
+  try {
+    const token = execFileSync(
+      "gcloud",
+      ["auth", "print-access-token", "--account", ACCOUNT],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    ).trim();
+    // A failure prints a long error string; a real token starts `ya29.`.
+    if (token.startsWith("ya29.")) return token;
+  } catch {
+    // Expired or absent CLI session — fall through to ADC.
+  }
+
+  const adc = JSON.parse(readFileSync(ADC_PATH, "utf8"));
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: adc.client_id,
+      client_secret: adc.client_secret,
+      refresh_token: adc.refresh_token,
+      grant_type: "refresh_token",
+    }),
+  });
+  if (!response.ok) {
     throw new Error(
-      `gcloud auth print-access-token did not return a token. Run: gcloud auth login`,
+      `No usable Firestore token. Run \`gcloud auth login\` or ` +
+        `\`gcloud auth application-default login\` (${response.status}).`,
     );
   }
-  return token;
+  return (await response.json()).access_token;
 }
 
 async function readIntegration(token) {
@@ -90,14 +118,16 @@ async function accessToken(config) {
 
 async function generateIdeas(token, config) {
   const customer = config.customerId.replace(/[^0-9]/g, "");
+  // v26 is the newest version that actually serves generateKeywordIdeas —
+  // measured 2026-12-13 with a real token: v27 returns 404 "Method not found".
   const response = await fetch(
-    `https://googleads.googleapis.com/v27/customers/${customer}:generateKeywordIdeas`,
+    `https://googleads.googleapis.com/v26/customers/${customer}:generateKeywordIdeas`,
     {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
-        "developer-token": config.developerToken,
+        ...(config.developerToken ? { "developer-token": config.developerToken } : {}),
         ...(config.loginCustomerId
           ? { "login-customer-id": config.loginCustomerId.replace(/[^0-9]/g, "") }
           : {}),
@@ -116,10 +146,11 @@ async function generateIdeas(token, config) {
 }
 
 async function main() {
-  const gcloud = gcloudToken();
+  const gcloud = await gcloudToken();
   const config = await readIntegration(gcloud);
 
-  const missing = ["developerToken", "customerId", "clientId", "clientSecret", "refreshToken"].filter(
+  // `developerToken` is intentionally absent — Google sunset it on 2026-09-09.
+  const missing = ["customerId", "clientId", "clientSecret", "refreshToken"].filter(
     (key) => !config[key],
   );
   if (missing.length > 0) {

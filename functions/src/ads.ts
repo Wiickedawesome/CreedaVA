@@ -33,20 +33,24 @@ async function fetchGoogleAdsData(
 
   // Google Ads uses a REST API — we make direct HTTP calls.
   //
-  // `v27` measured 2026-12-12: `v19` — the version this shipped with — answers
-  // HTTP 404, as do v17 and v18; v22–v27 are alive and v27 is the newest.
-  // Google retires versions on a schedule, so this is a dated dependency. If it
-  // 404s again, probe upward before assuming the credentials are wrong.
+  // Version is a DATED DEPENDENCY, not a constant. Measured 2026-12-13 with a
+  // real access token:
+  //   v27 -> 404 "Method not found" for searchStream AND generateKeywordIdeas
+  //   v26 -> the method exists (it answered 403 access-level, not 404)
+  // A 401 from an unauthenticated probe does NOT prove a version is callable —
+  // auth is checked before routing, so v27 looked alive while being absent.
+  // Always probe WITH a token before trusting a version.
   const accessToken = (await oauth2Client.getAccessToken()).token;
   const customerId = config.customerId.replace(/-/g, "");
 
   const response = await fetch(
-    `https://googleads.googleapis.com/v27/customers/${customerId}/googleAds:searchStream`,
+    `https://googleads.googleapis.com/v26/customers/${customerId}/googleAds:searchStream`,
     {
       method: "POST",
       headers: {
         Authorization: `Bearer ${accessToken}`,
-        "developer-token": config.developerToken,
+        // Sunset 2026-09-09 — send only when configured, never as an empty string.
+        ...(config.developerToken ? { "developer-token": config.developerToken } : {}),
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ query }),

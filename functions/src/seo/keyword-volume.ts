@@ -2,10 +2,14 @@
  * Search volume from the Google Ads API.
  *
  * `KeywordPlanIdeaService.generateKeywordIdeas` is the only free-ish source of
- * real average monthly searches available to this project: the developer token
- * and customer ID are already configured for reporting.
+ * real average monthly searches available to this project.
  *
- * It is optional by design. Whether the token's access level permits idea
+ * Developer tokens were SUNSET on 2026-09-09: the API ignores the
+ * `developer-token` header, and the access level belongs to the Google Cloud
+ * project that owns the OAuth client. A token is therefore optional — sending
+ * one is harmless, and omitting it must not disable volume lookups.
+ *
+ * It is optional by design. Whether the project's access level permits idea
  * generation is unverified, and a missing volume must not fail a discovery run,
  * so every failure path returns `null` and the caller records that the volume
  * was unavailable rather than inventing one.
@@ -23,14 +27,15 @@ const GEO = "geoTargetConstants/2840"; // United States
 /**
  * Google Ads API version.
  *
- * Measured 2026-12-12: `v19` — the version this file shipped with — answers
- * HTTP 404, as do v17 and v18. Google retires versions on a schedule, so a
- * hardcoded version is a dated dependency, not a constant. v22 through v27 all
- * answer 401 (alive, unauthenticated), so **v27** is the newest callable one.
- * When this 404s again, probe upward again rather than assuming the credentials
- * are wrong — that is the mistake this comment exists to prevent.
+ * Version is a DATED DEPENDENCY, not a constant. Measured 2026-12-13 with a
+ * real access token: **v27 answers 404 "Method not found"** for both
+ * `googleAds:searchStream` and `:generateKeywordIdeas`, while **v26 serves
+ * them**. An unauthenticated probe is misleading — auth is checked before
+ * routing, so v27 returned 401 and looked alive. Probe WITH a token.
+ * When v26 is retired, probe upward the same way rather than assuming the
+ * credentials are wrong.
  */
-const API_VERSION = "v27";
+const API_VERSION = "v26";
 
 export interface VolumeLookup {
   /** Average monthly searches per keyword, keyed by the exact keyword asked for. */
@@ -88,7 +93,8 @@ export async function lookupSearchVolume(keywords: string[]): Promise<VolumeLook
   const { developerToken, customerId, loginCustomerId, clientId, clientSecret, refreshToken } =
     (config.config ?? {}) as Record<string, string | undefined>;
 
-  if (!developerToken || !customerId || !clientId || !clientSecret || !refreshToken) {
+  // `developerToken` is deliberately NOT required — it was sunset on 2026-09-09.
+  if (!customerId || !clientId || !clientSecret || !refreshToken) {
     cachedFailure = "ads credentials are incomplete";
     return { volumes: new Map(), source: "unavailable", error: cachedFailure };
   }
@@ -114,7 +120,8 @@ export async function lookupSearchVolume(keywords: string[]): Promise<VolumeLook
 }
 
 interface AdsCredentials {
-  developerToken: string;
+  /** Sunset 2026-09-09; sent only when present so old configs keep working. */
+  developerToken?: string;
   customerId: string;
   loginCustomerId?: string;
   clientId: string;
@@ -155,7 +162,7 @@ async function requestIdeas(
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
-        "developer-token": creds.developerToken,
+        ...(creds.developerToken ? { "developer-token": creds.developerToken } : {}),
         ...(creds.loginCustomerId
           ? { "login-customer-id": creds.loginCustomerId.replace(/[^0-9]/g, "") }
           : {}),

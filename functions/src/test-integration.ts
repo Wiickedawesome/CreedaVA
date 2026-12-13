@@ -66,12 +66,13 @@ async function testAds(config: Record<string, string>): Promise<string> {
 
   const customerId = config.customerId.replace(/-/g, "");
   const res = await fetch(
-    `https://googleads.googleapis.com/v27/customers/${customerId}/googleAds:searchStream`,
+    `https://googleads.googleapis.com/v26/customers/${customerId}/googleAds:searchStream`,
     {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
-        "developer-token": config.developerToken,
+        // Sunset 2026-09-09 — send only when configured.
+        ...(config.developerToken ? { "developer-token": config.developerToken } : {}),
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ query: "SELECT customer.id FROM customer LIMIT 1" }),
