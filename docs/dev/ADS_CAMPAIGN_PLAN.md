@@ -6,8 +6,47 @@ has been made.**
 - Account: `276-562-9627` (creeda-va), access level **Basic**
 - Current state: campaigns **PAUSED** by owner instruction
 - Budget decision: **$1.50/day held deliberately** — measure before spending more
-- Search only. No Display, no Performance Max, no YouTube
 - Last measured: **2026-12-13** (Ads API v26, US geo, `generateKeywordIdeas`)
+
+---
+
+## 0. ⛔ The existing campaign is PERFORMANCE MAX — read this first
+
+Measured 2026-12-13 from the live account:
+
+| Fact | Value |
+| --- | --- |
+| Campaigns in account | **1** |
+| ID / name | `24570370212` / "Virtual Assistant Services" |
+| Channel type | **`PERFORMANCE_MAX`** |
+| Status | PAUSED |
+| Budget | $1.50/day |
+| Asset groups | 1 (`6779292661` "Asset Group 1") |
+| Lifetime impressions / clicks / spend / conversions | **0 / 0 / $0.00 / 0** |
+
+**This matters more than any keyword number below.** Performance Max has **no
+keyword targeting**. It has no search terms, no match types and no negative
+keyword list in the sense this document describes. Everything in sections 2 and
+3 — keywords, match types, the job-seeker negative list, ad groups — **cannot be
+applied to a PMax campaign**.
+
+PMax also requires conversion volume to work: it is designed to be optimised by
+smart bidding across Search/Display/YouTube/Discover. At $1.50/day with **zero**
+conversions recorded it has nothing to learn from.
+
+So there are two mutually exclusive shapes, and this is an owner decision:
+
+- **Option A — replace with Search.** Paused-delete the PMax campaign, build the
+  Search campaign described below. Gains keyword control, negatives, and the
+  ability to say exactly what we bid on. Loses PMax's automatic placement reach.
+- **Option B — keep PMax.** Fix tracking, keep the single asset group, and let
+  Google distribute $1.50/day. No keyword control; the plan's sections 2–3 are
+  void and the budget is likely to be spent on Display/YouTube placements rather
+  than people searching for a real estate VA.
+- **Option C — both.** Search campaign funded first; PMax left paused until the
+  Search campaign produces conversions worth feeding an automated strategy.
+
+**Nothing is built until the owner picks one.**
 
 ---
 
@@ -160,23 +199,38 @@ booking_confirmed   (page: /join, service, source)
 
 ### Ads-side checklist (not yet applied — requires approval)
 
-1. GA4 → Ads link: already present (verified via Admin API).
-2. In GA4, mark **`booking_confirmed`** as a key event.
-3. In Google Ads → Goals → Conversions, **import** `booking_confirmed` from GA4.
+**Verified 2026-12-13:**
+
+| Step | State |
+| --- | --- |
+| `booking_confirmed` in production bundle | ✅ verified in `/_next/static/chunks/1rxn7_6ur-fnv.js` |
+| `booking_confirmed` reaching GA4 property `524822766` | ✅ verified in the collect payload (`tid=G-5DC2T0DSDW&en=booking_confirmed`) |
+| `booking_confirmed` reaching the Ads tag `AW-18200615801` | ✅ verified |
+| Listed in GA4 Admin → Key events | ⛔ **not yet** — GA4 still shows `1 – 2 of 2` (`form_submission`, `purchase`). The admin event list is derived from collected events and indexes on a delay (Google allows up to 24h) |
+| GA4 → Ads link | already present |
+| `Clicks to call` (`7923011640`) | **already `primary_for_goal = true`** — it already counts for bidding. Only `include_in_conversions_metric` reads `false` |
+| `include_in_conversions_metric` via API | ⛔ **immutable** — `ConversionActionService` rejects it (`Mutates are not allowed for the requested resource` / `The field attempted to be mutated is immutable`) |
+| Per-action "Include in Conversions" toggle in current UI | ⛔ gone — the setting moved to **account-level goals**. The conversions table shows the alternative column *Included in account-level goals: No* for `Clicks to call` |
+
+Remaining steps, in dependency order:
+
+1. Wait for GA4 to index `booking_confirmed`, then star it as a **key event**
+   (Admin → Data display → Events → Key events).
+2. In Google Ads, import `booking_confirmed` from GA4 as a conversion.
    - Category: *Submit lead form* (or *Book appointment*)
    - Count: **One** per click
-   - Click-through window: 30 days
-   - View-through: 1 day
-4. Set `form_submission` to **Secondary** — do not optimise on it.
-5. **"Clicks to call"** (existing call action): set
-   `includeInConversionsMetric = true` so clicks count in the Conversions column,
-   per owner instruction. Keep it **Secondary** for bidding so it does not
-   compete with real bookings.
-6. Confirm the conversion action appears in the "All conversions" column within
-   24h of a test booking.
+   - Click-through window: 30 days; view-through: 1 day
+3. Demote `form_submission` (`7922952362`) to **Secondary** — do this only
+   *after* `booking_confirmed` is imported, or the campaign is left with no
+   primary conversion action to optimise toward.
+4. `Clicks to call`: decide whether it belongs in account-level goals. It is
+   already primary for bidding; flipping the metric flag needs the account-level
+   goal UI, which has not been located in this admin surface.
+5. Confirm the conversion appears in the "All conv." column within 24h of a real
+   booking.
 
-**Do not launch the campaign until step 6 passes.** A campaign with no working
-conversion action teaches us nothing and cannot be optimised later.
+**Do not launch until step 5 passes.** A campaign with no working conversion
+action teaches us nothing and cannot be optimised later.
 
 ---
 
