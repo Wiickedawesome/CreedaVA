@@ -62,6 +62,11 @@ next-env.d.ts
 # Local MCP server config (absolute paths + credential path; never shared)
 /.mcp.json
 
+# Integration dumps contain credentials (service-account keys, SMTP password,
+# API keys) and this repository is PUBLIC. Dump them to
+# ~/.local/share/creeda-vault instead. Blog backups stay tracked.
+/docs/dev/backups/integrations-*.json
+
 # ─── AI & Cloud Dev Environments ─────────────────
 .gemini/
 .idx/

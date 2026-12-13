@@ -103,9 +103,9 @@ have since been fixed or proven wrong.
 
 | File | Purpose |
 |---|---|
-| [`/README.md`](../../README.md) | Setup and run instructions |
-| [`/SECURITY.md`](../../SECURITY.md) | Vulnerability reporting |
-| [`/AGENTS.md`](../../AGENTS.md) | Rules for coding agents, including the non-negotiable terminal rules |
+| [`/README.md`](../README.md) | Setup and run instructions |
+| [`/SECURITY.md`](../SECURITY.md) | Vulnerability reporting |
+| [`/AGENTS.md`](../AGENTS.md) | Rules for coding agents, including the non-negotiable terminal rules |
 
 ---
 
