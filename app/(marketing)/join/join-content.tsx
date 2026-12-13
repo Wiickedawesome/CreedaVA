@@ -434,10 +434,20 @@ export function JoinContent({
         }),
       });
       if (!res.ok) throw new Error("Failed");
+
+      // Two events on purpose. `form_submission` keeps the existing funnels and
+      // admin dashboards working, while `booking_confirmed` is the distinct GA4
+      // key event Google Ads optimises against. With only `form_submission`, a
+      // booked 30-minute call and a contact-page message were indistinguishable
+      // to Ads, so it would bid for the cheapest of the two.
       void trackEvent("form_submission", "/join", {
         formName: "booking",
         source: "join-page",
         service: form.service,
+      });
+      void trackEvent("booking_confirmed", "/join", {
+        service: form.service,
+        source: "join-page",
       });
       setSubmitted(true);
     } catch {

@@ -37,6 +37,7 @@ common mistake — treating a point-in-time audit as if it described today's cod
 | [`FIREBASE.md`](dev/FIREBASE.md) | Firebase project, App Hosting, Functions, deploy order |
 | [`INTEGRATIONS.md`](dev/INTEGRATIONS.md) | Every third-party integration and its config keys |
 | [`ADS.md`](dev/ADS.md) | Google Ads: access level, API version truth, the live account inventory, conversion tracking, open campaign problems |
+| [`ADS_CAMPAIGN_PLAN.md`](dev/ADS_CAMPAIGN_PLAN.md) | The "Virtual Assistant Services" search campaign: measured keywords, negatives, settings, conversion setup, 90-day decision gates |
 | [`APP_CHECK_SETUP.md`](dev/APP_CHECK_SETUP.md) | App Check / reCAPTCHA Enterprise setup and enforcement |
 | [`AUTH_SIGNIN.md`](dev/AUTH_SIGNIN.md) | The three sign-in gates and how to diagnose "it won't let me in" |
 | [`SECURITY_POSTURE.md`](dev/SECURITY_POSTURE.md) | Scans, alerts, and why each is resolved as it is |
