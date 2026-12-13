@@ -6,9 +6,13 @@ documentation.
 - **`docs/content/`** — article bodies and briefs, not developer documentation.
 - **`docs/dev/`** — everything below.
 
-**Start here → [`dev/SESSION_2026-11-29_30.md`](dev/SESSION_2026-11-29_30.md)** is
-the current state of the last audit-and-fix cycle. If any other doc contradicts
-it, that file wins: its corrections were each measured.
+**Start here → [`dev/SESSION_2026-12-12.md`](dev/SESSION_2026-12-12.md)** is the
+current state of the last audit-and-fix cycle: nine commits of blog/SEO
+remediation, the four silent defects, and the list of what is still open. If any
+other doc contradicts it, that file wins: its corrections were each measured.
+
+*(Previous start-here: [`dev/SESSION_2026-11-29_30.md`](dev/SESSION_2026-11-29_30.md)
+— still accurate for the 11-29/30 work, superseded as the overall state.)*
 
 ---
 
@@ -48,7 +52,8 @@ series below.
 
 | Doc | Covers |
 |---|---|
-| [`BLOG_AUDIT_2026-12-12.md`](dev/BLOG_AUDIT_2026-12-12.md) | Eight passes over the blog: citations, image identity, invented figures, composition variety, one keyword source, semantic retrieval, the freshness trigger and on-demand drafting, and an audit that found four silent defects in the SEO surface. **Start here.** |
+| [`SESSION_2026-12-12.md`](dev/SESSION_2026-12-12.md) | **Current state.** Nine commits of blog/SEO remediation (freshness trigger, word-floor fix, SERP no-op, model + Ads API upgrades), the four silent defects, assistant-conduct rules now enforced outside the repo, the Google Ads blockers, five open items. |
+| [`BLOG_AUDIT_2026-12-12.md`](dev/BLOG_AUDIT_2026-12-12.md) | Eight passes over the blog: citations, image identity, invented figures, composition variety, one keyword source, semantic retrieval, the freshness trigger and on-demand drafting, and an audit that found four silent defects in the SEO surface. |
 | [`ONE_SEO_SYSTEM_2026-12-11.md`](dev/ONE_SEO_SYSTEM_2026-12-11.md) | Why there is one audit, one prompt source, and one metadata generator |
 | [`KEYWORD_INTELLIGENCE_2026-12-11.md`](dev/KEYWORD_INTELLIGENCE_2026-12-11.md) | Keyword discovery, winnability, volume. Its "One keyword pipeline" section is **superseded** — the AI suggestion paths were deleted on 12-12 |
 | [`ARTICLE_CONTRACT_AND_IMAGES_2026-12-11.md`](dev/ARTICLE_CONTRACT_AND_IMAGES_2026-12-11.md) | Word floor, visual floors, image uniqueness, prompt provenance |

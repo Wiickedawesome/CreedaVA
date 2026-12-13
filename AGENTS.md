@@ -28,3 +28,24 @@ agent_run <command> [args...]
 **Never** run `git commit` without `-m`, never run `firebase deploy` / `firebase login` without a non-interactive flag, and never pipe an interactive command through `head` / `grep` / `tail`.
 
 **Never** run `npx … @latest` in a blocking call — pin the version.
+
+## Screenshots — OCR them, never claim to have "seen" them
+
+A pasted image lands at `~/.config/Code/User/workspaceStorage/vscode-chat-images/*.png`.
+An agent that cannot perceive image pixels must not say "reading it now" and then
+describe what it assumes is there. Run the OCR helper and quote the real text:
+
+```bash
+scripts/ocr-screenshot.sh              # newest pasted screenshot
+scripts/ocr-screenshot.sh --list       # all of them, newest first
+scripts/ocr-screenshot.sh path/to.png  # a specific file
+```
+
+Requires `tesseract` (installed, 5.5.0). The output is the evidence; if the OCR text
+does not answer the question, say so instead of guessing.
+
+## A turn with no tool call does nothing
+
+The agent loop ends the moment a response contains text and no tool call — the UI
+then reports `Finished`, even if the text was "Reading your page now". Status labels
+are not work. Call the tool first, then write prose about what it returned.

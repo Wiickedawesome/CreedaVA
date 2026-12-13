@@ -78,9 +78,37 @@ GCAL_SERVICE_ACCOUNT_KEY={"type":"service_account","project_id":"creeda-va",...}
 
 ## Google Ads
 
-**What it does**: Syncs campaign data — impressions, clicks, conversions, spend.
+**What it does**: Syncs campaign data — impressions, clicks, conversions, spend —
+and supplies real search volume for keyword discovery.
 
-### Setup
+### Where the config actually lives
+
+`getIntegrationConfig("google-ads")` in `functions/src/admin.ts` resolves in three
+steps, and the order matters:
+
+1. **Firestore** `integrations/google-ads` → `{ enabled, config: {…} }`
+2. **Environment variables** `GADS_*` as a fallback
+3. **Merged** when both exist — **Firestore key values win**, but the `enabled`
+   flag is taken from Firestore only, so disabling it in the UI always takes effect.
+
+The `source` field in the return value (`"firestore" | "env" | "merged"`) is the
+only reliable way to know which path supplied the values. A configured `.env` does
+not prove the UI is configured, and vice versa.
+
+**Primary path:** `/admin/settings` → Google Ads. Five required fields, defined at
+`app/(admin)/admin/settings/page.tsx:175-179`:
+
+| Field | Key |
+|---|---|
+| Developer Token | `developerToken` |
+| OAuth Client ID | `clientId` |
+| OAuth Client Secret | `clientSecret` |
+| Refresh Token | `refreshToken` |
+| Customer ID | `customerId` |
+
+`loginCustomerId` is optional (manager-account access only).
+
+### Environment fallback
 ```env
 GADS_DEVELOPER_TOKEN=your-developer-token
 GADS_CLIENT_ID=xxx.apps.googleusercontent.com
@@ -94,6 +122,29 @@ GADS_CUSTOMER_ID=123-456-7890
 2. Create OAuth 2.0 credentials in [Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials)
 3. Use the [OAuth Playground](https://developers.google.com/oauthplayground/) with scope `https://www.googleapis.com/auth/adwords` to get a refresh token
 4. Find your Customer ID in [Google Ads → Settings → Account](https://ads.google.com)
+
+### ⚠️ Two traps that look like broken credentials
+
+**1. Developer-token access level.** A newly issued token has **Test-account-only**
+access. Real search-volume data requires **Basic** access, granted by Google review
+(days to weeks). Until it is granted, `generateKeywordIdeas` returns empty *no
+matter how correct the configuration is*. Check the access level in Google Ads API
+Center before treating an empty result as a bug.
+
+**2. API version.** The version is pinned in the URL and Google retires versions on
+a schedule. Measured 2026-12-12: `v17`–`v21` answer **HTTP 404**; `v22`–`v27` answer
+401 without a token, so they are alive; **`v27` is the newest**. A 404 here used to
+surface as "ads credentials are incomplete", blaming the wrong thing. If it 404s
+again, probe upward before touching credentials.
+
+Current call sites: `functions/src/ads.ts:44`, `functions/src/scheduled-sync.ts:36`,
+`functions/src/seo/keyword-volume.ts:152`, `functions/src/test-integration.ts:69`.
+
+### Proving it works in one call
+```bash
+node scripts/probe-keyword-volume.mjs
+```
+Exercises credentials + token access + version in a single request.
 
 ---
 

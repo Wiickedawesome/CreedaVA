@@ -1051,16 +1051,25 @@ had zero callers and prompts hardcoding "2025". Removed, with its test.
 | Gate | Result |
 |---|---|
 | app tests | **725 passed / 63 files** |
-| functions tests | **294 passed / 23 files** (was 282/20) |
+| functions tests | **294 passed / 23 files** (was 282/20) — **now 299/24**, see note below |
 | `npx tsc --noEmit` | clean both projects |
 | `npx eslint` on every touched file | clean |
 | live SERP | 20 probed / 19 gaps (was 0/0) |
 | live draft on 3.8-flash | 1,615 words, 9 sections, 6 images all recorded, first attempt |
 
+> **Later measurement (same day):** `npm --prefix functions test` reports
+> **299 passed / 24 files**. Five tests and one file were added after this table
+> was written. Re-measured at the end of the session recorded in
+> [`SESSION_2026-12-12.md`](SESSION_2026-12-12.md).
+
 ## Still open
 
+Tracked in [`SESSION_2026-12-12.md`](SESSION_2026-12-12.md#still-open) — that list
+is the current one and adds the reaper gap and the four unreviewed drafts.
+
 - **Ads volume** — `integrations/google-ads` has an empty `config`. Needs
-  `developerToken`, `clientId`, `clientSecret`, `refreshToken`, `customerId`.
+  `developerToken`, `clientId`, `clientSecret`, `refreshToken`, `customerId`,
+  **and Basic developer-token access**, without which real volume is impossible.
 - **New drafts are English-only** — nothing writes `translations.es` on the agent
   path; `scripts/fill-blog-faq-and-spanish.mjs` is manual.
 - **One abandoned run** — a `rank-history` run has said `in-progress` since
