@@ -105,6 +105,81 @@ function getEnvFallbackConfig(provider: string): Record<string, string> | null {
   return hasAny ? config : null;
 }
 
+// ─── Secret Manager overlay ──────────────────────────
+// Long-lived credentials live in Secret Manager, never in Firestore. Each
+// entry maps a config field to the secret whose latest version supplies it.
+
+const PROVIDER_SECRETS: Record<string, Record<string, string>> = {
+  email: { serviceAccountKey: "integration-service-account-key" },
+  "google-ads": {
+    clientSecret: "integration-google-ads-client-secret",
+    refreshToken: "integration-google-ads-refresh-token",
+  },
+  "google-analytics": {
+    apiSecret: "integration-google-analytics-api-secret",
+    serviceAccountKey: "integration-service-account-key",
+  },
+  "google-business": { serviceAccountKey: "integration-service-account-key" },
+  "google-calendar": { serviceAccountKey: "integration-service-account-key" },
+  "google-drive": { serviceAccountKey: "integration-service-account-key" },
+  "google-sheets": { serviceAccountKey: "integration-service-account-key" },
+  "search-console": { serviceAccountKey: "integration-service-account-key" },
+  "web-search": { apiKey: "integration-web-search-api-key" },
+  webhooks: { apiKey: "integration-webhooks-api-key" },
+};
+
+const secretValueCache = new Map<string, string>();
+let metadataToken: { token: string; expiresAt: number } | null = null;
+
+async function readSecret(name: string): Promise<string | null> {
+  const cached = secretValueCache.get(name);
+  if (cached !== undefined) return cached;
+
+  try {
+    const now = Date.now();
+    if (!metadataToken || metadataToken.expiresAt <= now) {
+      const res = await fetch(
+        "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
+        { headers: { "Metadata-Flavor": "Google" } },
+      );
+      if (!res.ok) throw new Error(`metadata token request failed: HTTP ${res.status}`);
+      const body = (await res.json()) as { access_token: string; expires_in: number };
+      metadataToken = { token: body.access_token, expiresAt: now + (body.expires_in - 60) * 1000 };
+    }
+
+    const projectId = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || "creeda-va";
+    const res = await fetch(
+      `https://secretmanager.googleapis.com/v1/projects/${projectId}/secrets/${name}/versions/latest:access`,
+      { headers: { Authorization: `Bearer ${metadataToken.token}` } },
+    );
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const payload = (await res.json()) as { payload?: { data?: string } };
+    const value = Buffer.from(payload.payload?.data ?? "", "base64").toString("utf8");
+    secretValueCache.set(name, value);
+    return value;
+  } catch (err) {
+    // No metadata server (local dev) or a transient failure — keep whatever
+    // Firestore/env supplied instead of failing the whole config read.
+    console.warn(`[Integration] Secret Manager read failed for ${name}:`, (err as Error).message);
+    return null;
+  }
+}
+
+/** Overlay Secret Manager values on top of a merged config. */
+async function applySecretOverlay(provider: string, config: Record<string, string>): Promise<void> {
+  const mapping = PROVIDER_SECRETS[provider];
+  if (!mapping) return;
+
+  const entries = Object.entries(mapping);
+  const values = await Promise.all(entries.map(([, name]) => readSecret(name)));
+  entries.forEach(([field], i) => {
+    const value = values[i];
+    if (value) config[field] = value;
+  });
+}
+
 /**
  * Fetch an integration config from Firestore "integrations" collection,
  * with automatic fallback to environment variables.
@@ -113,6 +188,7 @@ function getEnvFallbackConfig(provider: string): Record<string, string> | null {
  *   1. Firestore doc `integrations/{provider}` (by ID, then by provider field)
  *   2. Environment variables (see ENV_FALLBACK map above)
  *   3. Merged: Firestore config with env vars filling any gaps
+ *   4. Secret Manager overlay supplies the credential fields (PROVIDER_SECRETS)
  */
 export async function getIntegrationConfig(
   provider: string,
@@ -140,24 +216,32 @@ export async function getIntegrationConfig(
   const envConfig = getEnvFallbackConfig(provider);
 
   // ── 3. Merge: Firestore wins, env fills gaps ──
+  let config: Record<string, string> | null = null;
+  let source: "firestore" | "env" | "merged" = "firestore";
+  let enabled = firestoreEnabled;
+
   if (firestoreConfig && envConfig) {
     const merged: Record<string, string> = { ...envConfig };
     for (const [k, v] of Object.entries(firestoreConfig)) {
       if (v) merged[k] = v; // Firestore value takes precedence
     }
     // Firestore enabled flag wins — disabling via the UI must always take effect.
-    return { enabled: firestoreEnabled, config: merged, source: "merged" };
+    config = merged;
+    source = "merged";
+  } else if (firestoreConfig) {
+    config = firestoreConfig;
+  } else if (envConfig) {
+    config = envConfig;
+    enabled = true;
+    source = "env";
   }
 
-  if (firestoreConfig) {
-    return { enabled: firestoreEnabled, config: firestoreConfig, source: "firestore" };
-  }
+  if (!config) return null;
 
-  if (envConfig) {
-    return { enabled: true, config: envConfig, source: "env" };
-  }
+  // ── 4. Credentials come from Secret Manager, not from the store above ──
+  await applySecretOverlay(provider, config);
 
-  return null;
+  return { enabled, config, source };
 }
 
 /**
