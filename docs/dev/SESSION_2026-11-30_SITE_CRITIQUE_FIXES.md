@@ -218,7 +218,10 @@ lines — use `grep -o … | wc -l` for occurrence counts.
 ## Deploy checklist (when approved)
 
 1. Commit + push the 6 files.
-2. App Hosting: auto-rollout is unreliable — force it:
+2. App Hosting: auto-rollout normally fires on push. If a build does not appear,
+   force one rather than assuming it is broken:
    `firebase apphosting:rollouts:create creeda-va-host --git-commit <sha> --force --project creeda-va`
+   (that CLI is blocked in this environment — `PRODUCTION_RUNBOOK.md` has the
+   working `gcloud` + REST equivalent)
 3. Verify via App Hosting API build commit, not via cached page HTML.
 4. No functions deploy needed for these 6 files (the OOM fix is separate).

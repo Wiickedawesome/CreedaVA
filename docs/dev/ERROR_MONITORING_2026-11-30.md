@@ -94,7 +94,7 @@ All four behaviours are locked by tests.
 | Check | Result |
 |---|---|
 | Deploy | `build-2026-11-30-003` → `READY`, commit `9ff025a`, backend `updateTime` `2026-11-30T02:04:11Z` |
-| Auto-rollout | **fired this time** — no manual `rollouts:create` needed (it has been unreliable in the past) |
+| Auto-rollout | **fired** — no manual `rollouts:create` needed. This is the normal behaviour; see the Deploy section of `PRODUCTION_RUNBOOK.md`. |
 | Instrumentation chunk served | `/_next/static/chunks/2n5pvo7v4b3oq.js` → referenced from `/` |
 | `appVersion` inlined | shipped code contains `getCrashlytics(app,{appVersion:"1.0.1"})` |
 | Test error fired | uncaught `Error: Crashlytics Web SDK Test Unhandled Error` on `https://creedava.com/` |

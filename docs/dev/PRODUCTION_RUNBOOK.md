@@ -67,24 +67,62 @@ Served by the Firebase App Hosting backend `creeda-va-host` (us-east4).
    (or `firebase apphosting:rollouts:create creeda-va-host --git-commit <sha>`)
 3. Confirm the rollout reaches `SUCCEEDED` before verifying the site
 
-A push to `main` *may* create a build and roll it out on its own — but this is
-**not reliable**. Measured on 2026-11-06: `fe91306` and `d8b2d72` rolled out
-automatically within ~3 minutes, then `b514c4a` did nothing for 20+ minutes with
-CI green and no error anywhere. Always confirm the backend's `Updated Date`
-(`firebase apphosting:backends:list --project creeda-va`); if it has not moved,
-create the rollout yourself with the command in step 2.
+**A push to `main` normally does build and roll out on its own.** Measured
+2026-12-14: pushed `8f6b883` at 13:17Z, build `build-2026-12-14-005` carried that
+exact hash (`source.codebase.hash`) and its rollout reached `SUCCEEDED` minutes
+later with no manual step. Treat auto-rollout as the default, not the exception.
+
+Before concluding "it did not deploy", confirm **which commit a rollout built**
+by reading `source.codebase.hash` on the build — never from a rollout list alone.
+
+⚠️ **The rollouts list is paginated and returns OLDEST first** (100 per page; this
+backend has 400+, all tagged preview revisions included). Page 1 therefore tops
+out months in the past, which reads exactly like "nothing has deployed since" and
+misdirected a whole debugging session on 2026-12-14. Either paginate to the end
+(`nextPageToken`) or fetch the specific rollout by name:
+
+```bash
+gcloud run services describe creeda-va-host --project=creeda-va --region=us-east4 \
+  --format=json   # the only traffic entry with a `percent` is what is live
+```
 
 Prerendered routes make this harder to see: `/news/<slug>` answers
 `x-nextjs-cache: HIT`, so a page that looks stale may simply be a cached prerender.
 Poll for a string that only the new build emits rather than for any HTTP 200.
 
-Creating a rollout through the API needs the **numeric** project number inside
-the build path, otherwise the call fails with "must conform to
-projects/{project}/locations/{location}/backends/{backend}/builds/{build}":
+Creating a build and a rollout through the API is the fallback when the Firebase
+CLI cannot authenticate (see the note below). Build the image first, then point a
+rollout at it — a rollout cannot create its own build. Both accept the **project
+ID** (`creeda-va`); the numeric form also works.
 
 ```bash
-POST .../v1beta/projects/creeda-va/locations/us-east4/backends/creeda-va-host/rollouts?rolloutId=<id>
-{ "build": "projects/53722795216/locations/us-east4/backends/creeda-va-host/builds/<build-id>" }
+BASE=https://firebaseapphosting.googleapis.com/v1beta/projects/creeda-va/locations/us-east4/backends/creeda-va-host
+
+# 1. build from the branch (branch tips at the commit you just pushed)
+curl -X POST -H "Authorization: Bearer $(gcloud auth print-access-token)" \
+  -H 'Content-Type: application/json' "$BASE/builds?buildId=<build-id>" \
+  -d '{"source":{"codebase":{"branch":"main"}}}'
+
+# 2. wait for the build state to become READY, then roll that build out
+curl -X POST -H "Authorization: Bearer $(gcloud auth print-access-token)" \
+  -H 'Content-Type: application/json' "$BASE/rollouts?rolloutId=<rollout-id>" \
+  -d '{"build":"projects/creeda-va/locations/us-east4/backends/creeda-va-host/builds/<build-id>"}'
+```
+
+Add `&validateOnly=true` to either call to check the request body without
+creating anything; it answers `{"done": true, "name": ""}` when valid.
+
+⚠️ **The Firebase CLI is unusable in this environment.** Workspace blocks the
+`firebase-tools` OAuth client, so `firebase login` prints
+`✔ Success! Logged in as …` while writing the literal placeholder
+`"access_token": "blocked_by_reauth_policy"` into
+`~/.config/configstore/firebase-tools.json`. Every later command then fails with
+`401 invalid authentication credentials` and refreshing it returns
+`invalid_grant / invalid_rapt`. Do not re-auth and expect it to work — use
+`gcloud` + the REST calls above. Diagnose with:
+
+```bash
+python3 -c "import json;print(json.load(open('$HOME/.config/configstore/firebase-tools.json'))['tokens']['access_token'])"
 ```
 
 ### 2. Cloud Functions, Firestore rules and indexes, Storage rules
@@ -145,6 +183,36 @@ Record in PR/incident doc:
 
 ## Deploy Log
 
+### 2026-12-14 — server-side GA4 conversions (`8f6b883`)
+
+Auto-rollout fired; no manual step was needed. `build-2026-12-14-005` carries
+`source.codebase.hash = 8f6b8837c96c5014dfc75caf293b968963a7403c` and its rollout
+reached `SUCCEEDED`; `creeda-va-host-build-2026-12-14-8f6b883` is the only entry
+with `percent: 100` in the service's traffic split.
+
+The change makes `booking_confirmed` and `form_submission` send from the API
+route via the GA4 Measurement Protocol, so a conversion no longer depends on the
+visitor's browser delivering the gtag hit.
+
+| Target | Result |
+|---|---|
+| Next.js app | live (auto-rollout) |
+| Firestore / Storage rules, indexes | not deployed: unchanged |
+| Functions | not deployed: unchanged |
+
+Verified against production:
+
+- `POST /api/booking` → **200**; no `[ga4]` warning in the Cloud Run logs, so the
+  Measurement Protocol call found its config and returned 2xx
+- The booking still synced to Google Calendar (`syncedToCalendar: true`, real
+  `googleCalendarEventId`)
+- GA4 Realtime listed `booking_confirmed` under **Key events** — the event had
+  **never once** been recorded in the previous 28 days
+- `/`, `/join`, `/contact`, `/pricing` → 200
+
+Known trap found while doing this: the rollouts list is paginated oldest-first, so
+page 1 showed June and looked like nothing had deployed. See the Deploy section.
+
 ### 2026-11-30 — storage rules: forum uploads scoped to the poster's uid (`6786dd2`)
 
 `firebase deploy --only storage --project creeda-va`. Released ruleset
@@ -195,8 +263,9 @@ Verified against production before closing the session:
 | CI on `main` | run `42269812688` — success |
 | Functions | not deployed: no function changed |
 
-Why manual: the auto-rollout is not reliable on this backend (it skipped `b514c4a`
-in the previous session). Command used, and it works every time:
+Why manual: `b514c4a` did not roll out on push that evening for an unexplained
+reason. Do not generalise this — auto-rollout normally fires (see the 2026-12-14
+entry). Command used that time:
 
 ```bash
 firebase apphosting:rollouts:create creeda-va-host --git-commit <sha> --force --project creeda-va
