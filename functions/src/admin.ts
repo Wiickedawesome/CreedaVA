@@ -10,6 +10,7 @@
 
 import * as admin from "firebase-admin";
 import { HttpsError } from "firebase-functions/v2/https";
+import { google, gmail_v1 } from "googleapis";
 import * as nodemailer from "nodemailer";
 
 // Initialize Firebase Admin (auto-detects credentials in Cloud Functions)
@@ -170,17 +171,104 @@ export function verifyAdminEmail(email: string | undefined): void {
   }
 }
 
+const GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
+
+interface MailMessage {
+  from?: string;
+  to?: string;
+  cc?: string;
+  bcc?: string;
+  replyTo?: string;
+  subject?: string;
+  html?: string;
+  text?: string;
+}
+
+function encodeHeaderValue(value: string): string {
+  const clean = value.replace(/[\r\n]+/g, " ");
+  return /^[\x20-\x7E]*$/.test(clean)
+    ? clean
+    : `=?UTF-8?B?${Buffer.from(clean).toString("base64")}?=`;
+}
+
+function wrapBase64(value: string): string {
+  return (value.match(/.{1,76}/g) || []).join("\r\n");
+}
+
+/** Build an RFC 2822 message ready for Gmail's users.messages.send. */
+function buildRawMime(message: MailMessage): string {
+  const headers: string[] = [];
+  if (message.from) headers.push(`From: ${encodeHeaderValue(message.from)}`);
+  if (message.to) headers.push(`To: ${encodeHeaderValue(message.to)}`);
+  if (message.cc) headers.push(`Cc: ${encodeHeaderValue(message.cc)}`);
+  if (message.bcc) headers.push(`Bcc: ${encodeHeaderValue(message.bcc)}`);
+  if (message.replyTo) headers.push(`Reply-To: ${encodeHeaderValue(message.replyTo)}`);
+  headers.push(`Subject: ${encodeHeaderValue(message.subject ?? "")}`);
+  headers.push("MIME-Version: 1.0");
+
+  const contentType = message.html ? "text/html" : "text/plain";
+  const bodySource = message.html ?? message.text ?? "";
+  headers.push(`Content-Type: ${contentType}; charset="UTF-8"`);
+  headers.push("Content-Transfer-Encoding: base64");
+
+  return (
+    headers.join("\r\n") +
+    "\r\n\r\n" +
+    wrapBase64(Buffer.from(bodySource, "utf8").toString("base64"))
+  );
+}
+
 /**
- * Create an SMTP Nodemailer transport from the email integration config.
+ * Adapt the Gmail send API to the slice of the Nodemailer transporter
+ * interface our callers use (sendMail + close).
+ */
+function createGmailTransport(gmail: gmail_v1.Gmail): nodemailer.Transporter {
+  const adapter = {
+    sendMail: async (message: MailMessage) => {
+      const raw = Buffer.from(buildRawMime(message), "utf8")
+        .toString("base64")
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/, "");
+      const res = await gmail.users.messages.send({
+        userId: "me",
+        requestBody: { raw },
+      });
+      return { messageId: res.data.id ?? "" };
+    },
+    close: () => undefined,
+  };
+  return adapter as unknown as nodemailer.Transporter;
+}
+
+/**
+ * Create an email transport from the email integration config.
  * Returns null if the integration is not configured or not enabled.
  * Callers that require the transport (e.g. onCall functions) should throw
  * after checking for null; background triggers should silently return.
+ *
+ * Auth preference:
+ *   1. Domain-wide delegation → Gmail API with the narrow `gmail.send` scope.
+ *      No long-lived password is stored anywhere in Firestore.
+ *   2. Legacy SMTP app password — only used when no service-account key exists.
  */
 export async function getEmailTransport(): Promise<nodemailer.Transporter | null> {
   const integration = await getIntegrationConfig("email");
   if (!integration?.enabled) return null;
 
   const { config } = integration;
+
+  if (config.serviceAccountKey) {
+    const key = JSON.parse(config.serviceAccountKey);
+    const authClient = new google.auth.JWT({
+      email: key.client_email,
+      key: key.private_key,
+      scopes: [GMAIL_SEND_SCOPE],
+      subject: config.user,
+    });
+    return createGmailTransport(google.gmail({ version: "v1", auth: authClient }));
+  }
+
   return nodemailer.createTransport({
     host: config.host || "smtp.gmail.com",
     port: parseInt(config.port || "587"),

@@ -29,6 +29,19 @@ interface TestResult {
 // ─── Individual test helpers ─────────────────────────
 
 async function testEmail(config: Record<string, string>): Promise<string> {
+  if (config.serviceAccountKey) {
+    const key = JSON.parse(config.serviceAccountKey);
+    const auth = new google.auth.JWT({
+      email: key.client_email,
+      key: key.private_key,
+      scopes: ["https://www.googleapis.com/auth/gmail.readonly"],
+      subject: config.user,
+    });
+    const gmail = google.gmail({ version: "v1", auth });
+    const profile = await gmail.users.getProfile({ userId: "me" });
+    return `Gmail API connected as ${profile.data.emailAddress ?? config.user} (domain-wide delegation)`;
+  }
+
   const transport = nodemailer.createTransport({
     host: config.host || "smtp.gmail.com",
     port: parseInt(config.port || "587"),
