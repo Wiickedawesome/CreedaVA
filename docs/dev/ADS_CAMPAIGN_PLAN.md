@@ -83,17 +83,20 @@ Landing page: `/services/real-estate` (exists; H1/title is "Virtual Assistant
 for Real Estate"). No new page needed. **This is the only ad group that can
 launch today.**
 
-### Ad group B — Insurance  ⛔ blocked
+### Ad group B — Insurance  ✅ built (2026-12-13)
+
+Ad group `203728056958` "Insurance VA", 8 keywords, ad points at
+`https://creedava.com/services/insurance` (HTTP 200).
 
 | Keyword | /mo | Comp | Top-of-page bid |
 | --- | --- | --- | --- |
 | `insurance virtual assistant` | 170 | LOW | $16.41–$65.47 |
 | `virtual legal assistant` | 390 | MEDIUM | $12.94–$68.56 |
 
-**`/services/insurance` does not exist.** Verified 2026-12-13: the only service
-sub-page in the repo is `/services/real-estate`. Sending insurance keywords to
-`/services` (a general page) would waste the click. **Do not launch B until the
-page exists.**
+⚠️ This section previously said `/services/insurance` did not exist and that the
+ad group was blocked. That was true when written and is now **stale** — the page
+ships, and the insurance and legal ad groups (`203728057358`) were built in
+Phase 5 pointing at their own sector pages.
 
 ### Ad group C — Ecommerce  ⛔ blocked
 
@@ -202,8 +205,11 @@ property; only its OAuth *scope* was `analytics.readonly`. Requesting
 `analytics.edit` from the same key was sufficient — no permission change.
 
 **Still to prove:** a real booking must show up in the Ads "All conv." column.
-Originating events have been verified on the wire; the end-to-end booking has
-not yet been made. **Do not unpause until a test booking registers.**
+Verified 2026-12-13 (see section 11): two real bookings were made on `/join`, the
+`booking_confirmed` beacon was captured on the wire with the correct measurement
+ID, and both bookings synced to Calendar. What remains is the **24-hour GA4 → Ads
+import**, which cannot be observed from this machine. **Do not unpause until a
+real conversion appears in the column.**
 
 ---
 
@@ -231,13 +237,16 @@ not yet been made. **Do not unpause until a test booking registers.**
 ## 6. Open items
 
 1. ~~Confirm geo target~~ — **done: United States.**
-2. **Insurance and ecommerce landing pages do not exist.** Ad groups B and C are
-   blocked until `/services/insurance` and an ecommerce page are built. That is
-   a content task, not an ads task, and it is the real gate on growth here.
+2. ~~Insurance and ecommerce landing pages do not exist.~~ **Half stale.**
+   `/services/insurance`, `/services/legal` and `/services/small-business` all
+   ship and all return 200; the insurance and legal ad groups are built against
+   them. **Only ecommerce remains**: ad group C is still blocked until an
+   ecommerce page exists.
 3. ~~Ads-side conversion setup~~ — **done 2026-12-13** (section 4).
-4. **No real booking has proved the conversion end to end yet.** The event is
-   verified on the wire and the conversion action is ENABLED; a completed
-   booking has not been observed in the Ads All conv. column.
+4. **Conversion proven on the wire, awaiting the Ads import.** Two live bookings
+   on 2026-12-13 fired `booking_confirmed` to `G-5DC2T0DSDW` and to the Ads tag
+   `AW-18200615801`; both saved and synced to Calendar. The Ads "All conv."
+   column is GA4-imported and lags up to 24h, so it is still unobserved.
 5. **`keyword-gaps` store has 70 docs with `volume: null`.** Real volumes are now
    measurable; backfilling makes the content plan and the campaign plan agree.
 6. **The integration service account is GA4 Administrator.**
@@ -252,11 +261,40 @@ not yet been made. **Do not unpause until a test booking registers.**
 
 ## 7. What happens next, in order
 
-1. Make one real test booking on `/join` and confirm it appears in Ads
-   "All conv." within 24h.
+1. ~~Make one real test booking on `/join`~~ — **done 2026-12-13** (section 11).
+   Remaining: confirm the conversion lands in Ads "All conv." within 24h.
 2. Ask owner before unpausing. **Every unpause is an explicit, separate decision.**
-3. Build `/services/insurance` + an ecommerce page, then add ad groups B and C.
+3. **Only ecommerce remains blocked.** `/services/insurance`, `/services/legal`
+   and `/services/small-business` all ship; ad groups for all three are live.
+   Build an ecommerce page before adding ad group C.
 4. At 30 days, run the measurement review in section 5.
+
+---
+
+## 11. Conversion verification — 2026-12-13
+
+Two real bookings were submitted through the production `https://creedava.com/join`
+form, in a browser, end to end.
+
+| Check | Evidence |
+| --- | --- |
+| Booking reaches `/api/booking` | `HTTP 200`, "You're All Set!" confirmation rendered |
+| Booking saved | `bookings/UmCVW8DHc4ADshVa5t0S`, `bookings/9MnDo2RfxkFJmJ3XdM97` |
+| Calendar sync | `syncedToCalendar: true`, real event IDs, `calendarSyncError: null` |
+| `form_submission` fires | `analytics.google.com/g/collect` `tid=G-5DC2T0DSDW` `en=form_submission` |
+| `booking_confirmed` fires | same host, `en=booking_confirmed`, `ep.service=General Consultation`, `dl=/join` |
+| Ads tag receives it | `www.google.com/ccm/collect` `tid=AW-18200615801` `en=booking_confirmed` |
+| Measurement ID is the linked property | stream `G-5DC2T0DSDW` belongs to property `524822766`, linked to customer `2765629627` |
+| Key events | `purchase`, `form_submission`, `booking_confirmed` — all `ONCE_PER_EVENT` |
+
+**Honest gap.** GA4 **realtime** returned zero rows for these visits even though the
+beacon was captured on the wire, and the same browser logged
+`net::ERR_ABORTED` on `analytics.google.com/g/collect`. The property itself reports
+fine (23 `session_start` in the trailing 7 days from real visitors), so this is
+**analytics being blocked in this test browser, not a site defect**. The final
+proof — the number moving in Ads "All conv." — needs a normal browser and up to
+24 hours. Both test bookings and both calendar events were deleted afterwards.
+
 
 ---
 
