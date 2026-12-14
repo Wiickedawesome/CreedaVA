@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
 import { FieldValue } from "firebase-admin/firestore";
 import { createRateLimiter } from "@/lib/utils/rate-limit";
+import { sendGa4ServerEvent } from "@/lib/server/ga4";
 
 /** Escape HTML entities to prevent XSS in email templates. */
 function escapeHtml(str: string): string {
@@ -137,6 +138,18 @@ export async function POST(req: NextRequest) {
       source: "booking-form",
       relatedId: bookingRef.id,
       createdAt: FieldValue.serverTimestamp(),
+    });
+
+    // Server-side conversion. The browser also fires `booking_confirmed` through
+    // gtag, but that hit is lost whenever an ad blocker or a flaky connection
+    // aborts it — measured 2026-12-14: four bookings, zero GA4 events, so Google
+    // Ads never learned a conversion had happened. This path has no browser in
+    // it. Both send the same event name, so the GA4 key event and the Ads import
+    // are unchanged.
+    await sendGa4ServerEvent("booking_confirmed", {
+      service: cleanService,
+      source: cleanSource,
+      booking_id: bookingRef.id,
     });
 
     return NextResponse.json({ success: true });

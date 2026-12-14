@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
 import { FieldValue } from "firebase-admin/firestore";
 import { createRateLimiter } from "@/lib/utils/rate-limit";
+import { sendGa4ServerEvent } from "@/lib/server/ga4";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_LEN = { name: 200, email: 254, phone: 50, company: 200, message: 5000 };
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
 
     // Write to leads — onNewLead trigger fires automatically and sends
     // the admin notification email (see functions/src/triggers.ts).
-    await adminDb.collection("leads").add({
+    const leadRef = await adminDb.collection("leads").add({
       name,
       email: cleanEmail,
       phone: str(phone, MAX_LEN.phone),
@@ -57,6 +58,14 @@ export async function POST(req: NextRequest) {
       tags: ["contact-form"],
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
+    });
+
+    // Server-side event so the lead is measurable even when the visitor's
+    // browser blocks the gtag hit (see lib/server/ga4.ts).
+    await sendGa4ServerEvent("form_submission", {
+      formName: "contact",
+      source: typeof source === "string" ? source.slice(0, 50) : "contact-page",
+      lead_id: leadRef.id,
     });
 
     return NextResponse.json({ success: true });

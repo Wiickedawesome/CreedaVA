@@ -63,16 +63,91 @@ declare global {
   }
 }
 
+interface QueuedGa4Event {
+  eventName: string;
+  params?: Record<string, unknown>;
+}
+
+/** Events fired before gtag.js finishes loading wait here. */
+const ga4Queue: QueuedGa4Event[] = [];
+
+/** Bounds memory if gtag never loads (ad blocker, consent tool, /admin routes). */
+const GA4_QUEUE_MAX = 20;
+
+/** 250 ms per attempt × 120 attempts ≈ 30 s of patience for the script tag. */
+const GA4_RETRY_MS = 250;
+const GA4_MAX_FLUSH_ATTEMPTS = 120;
+
+let ga4FlushTimer: ReturnType<typeof setTimeout> | null = null;
+let ga4FlushAttempts = 0;
+let ga4Warned = false;
+
+function flushGa4Queue(): void {
+  const gtag = isBrowser ? window.gtag : undefined;
+  if (typeof gtag !== "function") return;
+
+  while (ga4Queue.length > 0) {
+    const event = ga4Queue.shift();
+    if (!event) break;
+    try {
+      gtag("event", event.eventName, event.params);
+    } catch {
+      // A throwing gtag must never break the page.
+    }
+  }
+  ga4FlushAttempts = 0;
+}
+
+function scheduleGa4Flush(): void {
+  if (!isBrowser || ga4FlushTimer !== null || ga4Queue.length === 0) return;
+
+  ga4FlushTimer = setTimeout(() => {
+    ga4FlushTimer = null;
+    flushGa4Queue();
+
+    if (ga4Queue.length > 0) {
+      if (++ga4FlushAttempts < GA4_MAX_FLUSH_ATTEMPTS) {
+        scheduleGa4Flush();
+        return;
+      }
+      // Give up loudly rather than dropping silently — a conversion that never
+      // reaches GA4 never reaches Google Ads either, and silence hid that.
+      if (!ga4Warned) {
+        ga4Warned = true;
+        console.warn(
+          `[ga4] gtag unavailable after ${GA4_MAX_FLUSH_ATTEMPTS} attempts; ` +
+            `dropped ${ga4Queue.length} queued event(s): ` +
+            ga4Queue.map((e) => e.eventName).join(", "),
+        );
+      }
+      ga4Queue.length = 0;
+    }
+  }, GA4_RETRY_MS);
+}
+
 /**
  * Send a GA4 event through the gtag instance loaded by the marketing layout.
- * No-op on the server and on routes that don't load gtag (e.g. /admin).
+ *
+ * Events fired before gtag.js loads are queued for up to ~30 s instead of being
+ * dropped: `booking_confirmed` is the event Google Ads bids on, so losing it
+ * quietly means paying for clicks that teach the algorithm nothing. Routes that
+ * never load gtag (/admin) are still no-ops — the queue drains at its cap.
  */
 async function logGA4Event(
   eventName: string,
   params?: Record<string, unknown>,
 ): Promise<void> {
-  if (!isBrowser || typeof window.gtag !== "function") return;
-  window.gtag("event", eventName, params);
+  if (!isBrowser) return;
+
+  const gtag = window.gtag;
+  if (typeof gtag === "function") {
+    gtag("event", eventName, params);
+    return;
+  }
+
+  if (ga4Queue.length >= GA4_QUEUE_MAX) ga4Queue.shift();
+  ga4Queue.push({ eventName, params });
+  scheduleGa4Flush();
 }
 
 export { app, auth, db, storage, logGA4Event };
