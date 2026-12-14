@@ -60,19 +60,47 @@ If you want to send from `hello@creedava.com` or `team@creedava.com`:
 
 **What it does**: Auto-syncs confirmed bookings to a Google Calendar.
 
+### How auth actually works (corrected 2026-12-13)
+
+The service account **cannot** be given write access to the calendar by sharing it. Google
+Workspace blocks granting *any* "Make changes…" permission to an external identity, and a
+service account is external. The share dialog disables those options and shows *"Some
+sharing options may have been turned off for your organization by your administrator."*
+Every `events.insert` returns `403 You need to have writer access to this calendar.`
+
+The working setup is **domain-wide delegation (DWD)**: the service account impersonates an
+internal user who already owns the calendar.
+
+1. Service account: `creeda-va-integrations@creeda-va.iam.gserviceaccount.com`
+   (client ID `107027150284675896815`), JSON key stored in Firestore
+   `integrations/google-calendar` → `config.serviceAccountKey`.
+2. Admin console → **Security → API Controls → Domain-wide Delegation → Add new**:
+   client ID above, scope `https://www.googleapis.com/auth/calendar` (calendar only).
+3. Firestore `integrations/google-calendar` → `config.impersonateEmail` = the internal user
+   to act as (`hello@creedava.com`). `functions/src/calendar.ts` passes it as the JWT
+   `subject`.
+4. `config.calendarId` = the target calendar
+   (`c_e686abb…@group.calendar.google.com`).
+
+Verified 2026-12-13: `events.insert` → 200, and a live `POST /api/booking` produced
+`syncedToCalendar: true` with a real event ID.
+
 ### Setup
 ```env
-GCAL_CALENDAR_ID=admin@creedava.com
+GCAL_CALENDAR_ID=c_e686abbcbcc12442a9a588c639e5cfecd0ead1adf814a6a49dd94c6f55acd466@group.calendar.google.com
+GCAL_IMPERSONATE_EMAIL=hello@creedava.com
 GCAL_SERVICE_ACCOUNT_KEY={"type":"service_account","project_id":"creeda-va",...}
 ```
 
 ### Getting Service Account Credentials
 1. Go to [Google Cloud Console → Service Accounts](https://console.cloud.google.com/iam-admin/serviceaccounts?project=creeda-va)
-2. Create a service account (e.g., `cal@creeda-va.iam.gserviceaccount.com`)
-3. Create a JSON key → Download the file
+2. Create a service account (e.g., `creeda-va-integrations@creeda-va.iam.gserviceaccount.com`)
+3. Create a JSON key for it
 4. Enable the [Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com)
-5. Share the target calendar with the service account email (Editor permission)
-6. Paste the full JSON key as the value of `GCAL_SERVICE_ACCOUNT_KEY`
+5. Authorise its client ID for domain-wide delegation with the calendar scope (see above).
+   **Do not** try to share the calendar with the service account instead — that path is
+   blocked by Workspace policy and only yields free/busy read access.
+6. Paste the full JSON key as `GCAL_SERVICE_ACCOUNT_KEY` and set `GCAL_IMPERSONATE_EMAIL`
 
 ---
 

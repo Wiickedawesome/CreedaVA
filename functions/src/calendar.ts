@@ -1,16 +1,23 @@
 /**
  * Google Calendar Cloud Function — syncs bookings to Google Calendar.
  *
- * Requires a Google Cloud Service Account with Calendar API enabled.
- * The service account must be shared (delegated) to the target calendar.
+ * Auth: the key in Firestore impersonates an internal Workspace user through
+ * domain-wide delegation (`config.impersonateEmail`). Sharing the calendar with the
+ * service account directly does NOT work — Workspace blocks granting write access to
+ * an external identity, so every `events.insert` returns 403 "You need to have writer
+ * access to this calendar". The impersonated user owns the calendar instead.
+ *
+ * Requires the service account's client ID to be authorised in Admin console →
+ * Security → API Controls → Domain-wide Delegation for the calendar scope only.
  *
  * Config stored in Firestore: integrations/google-calendar
  * {
  *   enabled: true,
  *   config: {
  *     calendarId: "c_e686abbcbcc12442a9a588c639e5cfecd0ead1adf814a6a49dd94c6f55acd466@group.calendar.google.com",
- *     serviceAccountEmail: "calendar@creeda-va.iam.gserviceaccount.com",
+ *     serviceAccountEmail: "creeda-va-integrations@creeda-va.iam.gserviceaccount.com",
  *     serviceAccountKey: "{ ... JSON key ... }",
+ *     impersonateEmail: "hello@creedava.com",
  *   }
  * }
  */
@@ -26,6 +33,7 @@ import * as admin from "firebase-admin";
 
 const corsHandler = cors({ origin: true });
 const APP_CHECK_HEADER = "x-firebase-appcheck";
+const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar";
 
 async function verifyAppCheckToken(req: Parameters<typeof corsHandler>[0]): Promise<boolean> {
   // App Check is best-effort — never block calendar/booking requests.
@@ -65,17 +73,19 @@ async function getCalendarClient(): Promise<{
   let authClient;
 
   if (config.serviceAccountKey) {
-    // Service account JSON key
+    // Service account JSON key. `subject` makes the key act as an internal user via
+    // domain-wide delegation — the only way Workspace permits writes to this calendar.
     const key = JSON.parse(config.serviceAccountKey);
     authClient = new google.auth.JWT({
       email: key.client_email,
       key: key.private_key,
-      scopes: ["https://www.googleapis.com/auth/calendar"],
+      scopes: [CALENDAR_SCOPE],
+      ...(config.impersonateEmail ? { subject: config.impersonateEmail } : {}),
     });
   } else {
     // Application Default Credentials (Cloud Functions environment)
     authClient = new google.auth.GoogleAuth({
-      scopes: ["https://www.googleapis.com/auth/calendar"],
+      scopes: [CALENDAR_SCOPE],
     });
   }
 

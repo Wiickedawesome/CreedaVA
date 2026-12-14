@@ -76,28 +76,61 @@ recovering.
 | Functions suite | 302/302 pass |
 | App suite | 725/725 pass |
 
-## Still broken — needs the owner, not code
+## Google Calendar sync — RESOLVED 2026-12-13
 
-**Google Calendar sync is denied.** The function now runs and reports:
+**Symptom.** The function ran (memory fixed) but reported:
 
 ```
 Calendar sync failed: You need to have writer access to this calendar.
 ```
 
-Verified by minting a token as the configured service account
-(`creeda-va-integrations@creeda-va.iam.gserviceaccount.com`):
-`calendar.get` → **200** (it can see the calendar), `events.insert` → **403**.
-So the calendar is shared with the service account as *reader*, not
-*"Make changes to events"*.
+**What it was NOT.** Not a missing share. Sharing the calendar with the service account
+is *impossible* to grant write on: Google Workspace refuses "Make changes…" for any
+external identity, and a service account is external. The share dialog disables all three
+"Make changes" options and shows *"Some sharing options may have been turned off for your
+organization by your administrator."* A random external Gmail address behaves identically,
+which proves it is a domain policy, not a service-account quirk. Minting a token from the
+Firestore key gave `calendar.get` → 200 and `events.insert` → 403.
 
-**Fix (owner only, ~30 seconds):** open Google Calendar → the CreedaVA calendar
-(`c_e686abb…@group.calendar.google.com`) → Settings and sharing → add
-`creeda-va-integrations@creeda-va.iam.gserviceaccount.com` → permission
-**"Make changes to events"**. This cannot be done through the API without the
-calendar owner's OAuth token; project credentials cannot grant it.
+**Why it looked like it had worked before.** The integration readiness test
+(`lastTestSuccess: true`, `"…accessible (0 upcoming events found)"`) is **read-only**, so it
+passed while every write failed. Every booking record from the earliest
+(`2026-02-25T14:20:40Z`) carries `syncedToCalendar: false` — the sync has never succeeded.
 
-Until then, bookings save and notify correctly, but no event appears in the
-calendar and `calendarSyncError` is set on each booking.
+**What was tried and did not work:**
+
+| Attempt | Result |
+| --- | --- |
+| Share calendar with `admins@creedava.com` group as "Make changes and see all event details" | Saved, but no effect |
+| Add the service account as a member of that group | Accepted, still 403 |
+| Remove the group share and retest | Read access unchanged → group membership grants the SA nothing |
+| Admin console → Calendar → External sharing → "outsiders can change calendars" | Saved, still 403 — that policy governs **primary** calendars only; this is a secondary calendar |
+| Share with a random external Gmail address | Same three options disabled → confirms a domain-wide policy |
+
+**What fixed it — domain-wide delegation.**
+
+1. Admin console → **Security → API Controls → Domain-wide Delegation → Add new**:
+   client ID `107027150284675896815`
+   (`creeda-va-integrations@creeda-va.iam.gserviceaccount.com`), scope
+   `https://www.googleapis.com/auth/calendar` only.
+2. Firestore `integrations/google-calendar` → `config.impersonateEmail` =
+   `hello@creedava.com` (an internal user who owns the calendar).
+3. `functions/src/calendar.ts` — the JWT now passes `subject: config.impersonateEmail`,
+   so the key acts as that internal user. Without `subject` the key is still the external
+   service account and writes still fail.
+
+**Verified.** `events.insert` → **200**; a live `POST https://creedava.com/api/booking`
+produced `syncedToCalendar: true`, `calendarSyncError: null`, a real
+`googleCalendarEventId`, and a populated `googleCalendarLink`. Re-checked with the
+external-sharing policy put back to its original restrictive value — still 200, proving
+DWD is independent of that setting.
+
+Test booking and its calendar event were deleted afterwards.
+
+**Security note.** DWD lets this client impersonate any user for the calendar scope. Scope
+it to calendar only, and remove the entry in Admin console to revoke. The external-sharing
+relaxation was reverted; it was never needed.
+
 
 ## Deploy pitfall that caused a false alarm
 
