@@ -308,6 +308,17 @@ All edits are in `/home/wicked/Projects/CreedaVA-audit`; the main working tree i
   `connect-src`/`frame-src` host allowlists (Firestore/Auth/Storage/Remote
   Config/App Check/Performance/Crashlytics/FCM/Functions/GA4+Ads/reCAPTCHA)
   instead of `https:`; `form-action` and `object-src` restricted.
+  **Post-deploy fix:** the first allowlist omitted
+  `content-firebaseappcheck.googleapis.com`, so the reCAPTCHA Enterprise App
+  Check token exchange was blocked and `/admin` Firestore reads failed with
+  "Missing or insufficient permissions". Added it plus
+  `clienttelemetry.googleapis.com` (Crashlytics), `firebase.googleapis.com`
+  (Analytics config), and `ipapi.co` (geo lookup in `lib/firebase/analytics.ts`).
+- **Related-posts RSC payload narrowed** (`news/[slug]/page.tsx`): the three
+  related posts passed to the client component are now a `RelatedPostSummary`
+  (`id`, `slug`, `title`, `excerpt`, `tags`, `publishedAt`, `featuredImage`,
+  `lang`, and translation titles/excerpts only) instead of the full `BlogPost`,
+  which carried three unused article bodies in the page payload.
 - **App Check enforced** in `functions/src/calendar.ts` (`getAvailableSlots`
   rejects missing/invalid tokens outside the emulator; `/join` sends the
   header). `webhooks.ts` rejects an invalid token when one is presented; missing

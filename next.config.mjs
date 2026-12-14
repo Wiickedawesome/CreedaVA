@@ -87,7 +87,8 @@ const FRAME_ANCESTORS = isDev
  * Enumerated instead of `https:` so an injected script cannot exfiltrate to an
  * arbitrary host. Each entry is a product the app actually calls:
  *   Firestore/Auth/Storage/RemoteConfig/AppCheck/Performance/Crashlytics/FCM,
- *   Cloud Functions (us-east4), gtag + Ads conversion beacons, reCAPTCHA.
+ *   Cloud Functions (us-east4), gtag + Ads conversion beacons, reCAPTCHA,
+ *   the ipapi geo lookup in lib/firebase/analytics.ts.
  */
 const CONNECT_SRC_HOSTS = [
   "'self'",
@@ -95,15 +96,22 @@ const CONNECT_SRC_HOSTS = [
   "https://identitytoolkit.googleapis.com",
   "https://securetoken.googleapis.com",
   "https://www.googleapis.com",
+  "https://firebase.googleapis.com",
   "https://storage.googleapis.com",
   "https://firebasestorage.googleapis.com",
   "https://firebaseinstallations.googleapis.com",
   "https://firebaseremoteconfig.googleapis.com",
   "https://firebaseappcheck.googleapis.com",
+  // App Check reCAPTCHA Enterprise token exchange.
+  "https://content-firebaseappcheck.googleapis.com",
   "https://firebaselogging.googleapis.com",
   "https://firebaselogging-pa.googleapis.com",
   "https://crashlyticsreports-pa.googleapis.com",
+  // Crashlytics web telemetry (POST /v1/logs).
+  "https://clienttelemetry.googleapis.com",
   "https://fcmregistrations.googleapis.com",
+  // Free IP-geo lookup used by the Firestore analytics tracker.
+  "https://ipapi.co",
   "https://us-east4-creeda-va.cloudfunctions.net",
   "https://www.google-analytics.com",
   "https://region1.google-analytics.com",

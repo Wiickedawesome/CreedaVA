@@ -290,7 +290,7 @@ export async function ensureBlogTranslated<T extends {
  * Falls back to the original if no translation exists.
  */
 export function getTranslatedTitle(
-  item: { title: string; lang?: string; translations?: Record<string, ContentTranslation> },
+  item: { title: string; lang?: string; translations?: Record<string, Partial<ContentTranslation>> },
   locale: string,
 ): string {
   if (!item.translations || item.lang === locale) return item.title;
@@ -314,7 +314,7 @@ export function getTranslatedContent(
  * Falls back to the original if no translation exists.
  */
 export function getTranslatedExcerpt(
-  item: { excerpt: string; lang?: string; translations?: Record<string, ContentTranslation> },
+  item: { excerpt: string; lang?: string; translations?: Record<string, Partial<ContentTranslation>> },
   locale: string,
 ): string {
   if (!item.translations || item.lang === locale) return item.excerpt;

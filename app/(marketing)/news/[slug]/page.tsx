@@ -4,7 +4,7 @@ import { adminDb, canUseAdminDb } from "@/lib/firebase-admin";
 import { toBlogPost } from "@/lib/firebase/blog-posts";
 import { pageAlternates } from "@/lib/firebase/seo";
 import { blogPostingJsonLd, jsonLdHtml } from "@/lib/utils/structured-data";
-import { BlogPostContent } from "./blog-post-content";
+import { BlogPostContent, type RelatedPostSummary } from "./blog-post-content";
 import type { BlogPost } from "@/lib/types/content";
 
 export const revalidate = 300;
@@ -57,7 +57,7 @@ const RELATED_CANDIDATES = 12;
  * arbitrary three. Fails soft: an empty list simply hides the section, which
  * keeps the article page working when Firestore is unreachable at build time.
  */
-async function getRelatedPosts(post: BlogPost & { id: string }): Promise<(BlogPost & { id: string })[]> {
+async function getRelatedPosts(post: BlogPost & { id: string }): Promise<RelatedPostSummary[]> {
   if (!canUseAdminDb) return [];
 
   try {
@@ -77,7 +77,24 @@ async function getRelatedPosts(post: BlogPost & { id: string }): Promise<(BlogPo
       }))
       .sort((a, b) => b.sharedTags - a.sharedTags || b.published - a.published)
       .slice(0, RELATED_LIMIT)
-      .map((entry) => entry.candidate);
+      .map(({ candidate }) => ({
+        id: candidate.id,
+        slug: candidate.slug,
+        title: candidate.title,
+        excerpt: candidate.excerpt,
+        tags: candidate.tags,
+        publishedAt: candidate.publishedAt,
+        featuredImage: candidate.featuredImage,
+        lang: candidate.lang,
+        translations: candidate.translations
+          ? Object.fromEntries(
+              Object.entries(candidate.translations).map(([lang, t]) => [
+                lang,
+                { title: t.title, excerpt: t.excerpt },
+              ]),
+            )
+          : undefined,
+      }));
   } catch {
     return [];
   }
@@ -138,7 +155,7 @@ export default async function BlogPostPage({ params }: Props) {
   if (!post) notFound();
 
   let jsonLd: object | null = null;
-  let related: (BlogPost & { id: string })[] = [];
+  let related: RelatedPostSummary[] = [];
   if (post) {
     jsonLd = post.jsonLd || blogPostingJsonLd({
       title: post.title,

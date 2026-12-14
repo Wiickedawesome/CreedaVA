@@ -46,6 +46,23 @@ const SITE_ORIGIN = "https://creedava.com";
 
 type Post = BlogPost & { id: string };
 
+/**
+ * The slice of a related post the card renders. Deliberately excludes `content`
+ * and `translations.*.content` so the RSC payload does not carry three full
+ * article bodies to every reader.
+ */
+export interface RelatedPostSummary {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  tags?: string[];
+  publishedAt?: string;
+  featuredImage?: string;
+  lang?: string;
+  translations?: Record<string, { title?: string; excerpt?: string }>;
+}
+
 function readingMinutes(post: Post): number {
   const words = post.content.split(/\s+/).length;
   return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE));
@@ -306,7 +323,7 @@ function AuthorCard({ name, published }: { name: string; published: string }): R
   );
 }
 
-function RelatedCard({ post, locale }: { post: Post; locale: string }): ReactNode {
+function RelatedCard({ post, locale }: { post: RelatedPostSummary; locale: string }): ReactNode {
   const title = getTranslatedTitle(post, locale);
   const excerpt = getTranslatedExcerpt(post, locale);
   const category = post.tags?.[0] ?? "General";
@@ -381,7 +398,7 @@ export function BlogPostContent({
   related = [],
 }: {
   post: Post | null;
-  related?: Post[];
+  related?: RelatedPostSummary[];
 }): ReactNode {
   const { t, locale } = useTranslation();
 
