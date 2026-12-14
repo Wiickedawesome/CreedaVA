@@ -6,6 +6,7 @@ import { Bloom, Section } from "@/components/marketing/primitives";
 import { fetchAll, where } from "@/lib/firebase/firestore";
 import type { LandingPage } from "@/lib/types/content";
 import { normalizeLegacyHtml } from "@/lib/utils/legacy-content";
+import { sanitizeHtml } from "@/lib/utils/sanitize-html";
 import LpContactForm from "./lp-contact-form";
 
 interface Props {
@@ -97,7 +98,12 @@ export default function LpContent({ slug }: Props) {
           <div className="rounded-(--mk-radius-lg) bg-mk-white px-6 py-10 shadow-(--mk-shadow-card) sm:px-12 sm:py-14">
             <div
               className="mk-article"
-              dangerouslySetInnerHTML={{ __html: normalizeLegacyHtml(page.bodyHtml) }}
+              dangerouslySetInnerHTML={{
+                __html: sanitizeHtml(normalizeLegacyHtml(page.bodyHtml), {
+                  allowStyle: true,
+                  allowClass: true,
+                }),
+              }}
             />
           </div>
         </div>

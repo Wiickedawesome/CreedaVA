@@ -14,7 +14,7 @@
 
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { google } from "googleapis";
-import { db, getIntegrationConfig } from "./admin";
+import { db, getIntegrationConfig, verifyAdminToken } from "./admin";
 
 // ─── Auth helper ─────────────────────────────────────
 
@@ -52,9 +52,7 @@ async function getSearchConsoleClient() {
 export const fetchSearchConsoleData = onCall(
   { region: "us-east4", timeoutSeconds: 60 },
   async (request) => {
-    if (!request.auth?.token.email?.endsWith("@creedava.com")) {
-      throw new HttpsError("permission-denied", "Must be @creedava.com");
-    }
+    verifyAdminToken(request.auth?.token);
 
     const days = (request.data as { days?: number })?.days || 28;
 

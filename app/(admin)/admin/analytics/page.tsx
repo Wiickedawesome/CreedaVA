@@ -280,6 +280,8 @@ function ConversionFunnel({
   }
 
   const maxCount = Math.max(counts[0]?.value || 1, 1);
+  const homepageCount = counts[0]?.value ?? 0;
+  const contactCount = counts[counts.length - 1]?.value ?? 0;
 
   return (
     <div className="space-y-3">
@@ -320,8 +322,8 @@ function ConversionFunnel({
         );
       })}
       <p className="text-xs text-gray-50 mt-2">
-        Conversion: {counts[0]?.value > 0 && counts[3]?.value > 0
-          ? `${((counts[3].value / counts[0].value) * 100).toFixed(1)}%`
+        Conversion: {homepageCount > 0 && contactCount > 0
+          ? `${((contactCount / homepageCount) * 100).toFixed(1)}%`
           : "N/A"}{" "}
         Homepage → Contact
       </p>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useCallback } from "react";
+import { sanitizeHtml } from "@/lib/utils/sanitize-html";
 
 interface RichTextEditorProps {
   label?: string;
@@ -210,7 +211,11 @@ export function RichTextEditor({
           <div
             className="px-4 py-3 rich-html text-sm overflow-auto bg-card rte-area"
             style={{ '--rte-min-h': minHeight } as React.CSSProperties}
-            dangerouslySetInnerHTML={{ __html: value || `<p class="text-gray-50">${placeholder}</p>` }}
+            dangerouslySetInnerHTML={{
+              __html: value
+                ? sanitizeHtml(value, { allowStyle: true, allowClass: true })
+                : `<p class="text-gray-50">${placeholder}</p>`,
+            }}
           />
         )}
       </div>

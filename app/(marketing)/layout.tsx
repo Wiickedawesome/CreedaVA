@@ -4,7 +4,7 @@ import { BackToTop } from "@/components/layout/back-to-top";
 import { ForceTheme } from "@/components/layout/force-theme";
 import Script from "next/script";
 import { Suspense } from "react";
-import { ORGANIZATION } from "@/lib/utils/structured-data";
+import { jsonLdHtml, ORGANIZATION } from "@/lib/utils/structured-data";
 
 import { GtagPageViews } from "@/components/layout/gtag-pageviews";
 import { GlobalAnalytics } from "@/components/layout/global-analytics";
@@ -61,7 +61,7 @@ gtag('config', '${GA_MEASUREMENT_ID}', { send_page_view: false });`}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: jsonLdHtml({
             "@context": "https://schema.org",
             ...ORGANIZATION,
           }),

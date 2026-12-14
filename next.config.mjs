@@ -81,20 +81,65 @@ const FRAME_ANCESTORS = isDev
   ? "'self' http://localhost:* https://creedava.com https://creeda-va.firebaseapp.com"
   : "'self' https://creedava.com https://creeda-va.firebaseapp.com";
 
+/**
+ * Every origin the browser talks to via fetch/XHR/WebSocket/beacon.
+ *
+ * Enumerated instead of `https:` so an injected script cannot exfiltrate to an
+ * arbitrary host. Each entry is a product the app actually calls:
+ *   Firestore/Auth/Storage/RemoteConfig/AppCheck/Performance/Crashlytics/FCM,
+ *   Cloud Functions (us-east4), gtag + Ads conversion beacons, reCAPTCHA.
+ */
+const CONNECT_SRC_HOSTS = [
+  "'self'",
+  "https://firestore.googleapis.com",
+  "https://identitytoolkit.googleapis.com",
+  "https://securetoken.googleapis.com",
+  "https://www.googleapis.com",
+  "https://storage.googleapis.com",
+  "https://firebasestorage.googleapis.com",
+  "https://firebaseinstallations.googleapis.com",
+  "https://firebaseremoteconfig.googleapis.com",
+  "https://firebaseappcheck.googleapis.com",
+  "https://firebaselogging.googleapis.com",
+  "https://firebaselogging-pa.googleapis.com",
+  "https://crashlyticsreports-pa.googleapis.com",
+  "https://fcmregistrations.googleapis.com",
+  "https://us-east4-creeda-va.cloudfunctions.net",
+  "https://www.google-analytics.com",
+  "https://region1.google-analytics.com",
+  "https://www.googletagmanager.com",
+  "https://www.google.com",
+  "https://www.recaptcha.net",
+  "https://googleads.g.doubleclick.net",
+  "https://www.googleadservices.com",
+  "https://pagead2.googlesyndication.com",
+];
+
+const FRAME_SRC_HOSTS = [
+  "'self'",
+  "https://creeda-va.firebaseapp.com",
+  "https://accounts.google.com",
+  "https://www.google.com",
+  "https://www.recaptcha.net",
+];
+
 const CONTENT_SECURITY_POLICY = [
   // `default-src` no longer carries `unsafe-eval`: only scripts ever needed it,
   // and `script-src` overrides this for scripts anyway.
-  "default-src 'self' https: data:",
+  "default-src 'self'",
   `script-src ${SCRIPT_SRC.join(" ")}`,
   "style-src 'self' 'unsafe-inline'",
-  "connect-src 'self' https:",
-  "frame-src 'self' https:",
-  "img-src 'self' data: https:",
+  `connect-src ${CONNECT_SRC_HOSTS.join(" ")}`,
+  `frame-src ${FRAME_SRC_HOSTS.join(" ")}`,
+  // Forum/blog bodies may embed arbitrary https images (sanitised); images
+  // cannot execute script, so https: stays allowed here.
+  "img-src 'self' data: blob: https:",
   "font-src 'self' data: https://fonts.gstatic.com",
   // The messaging service worker imports the compat SDK from gstatic.
   "worker-src 'self' https://www.gstatic.com",
   "object-src 'none'",
   "base-uri 'self'",
+  "form-action 'self'",
   `frame-ancestors ${FRAME_ANCESTORS}`,
 ].join("; ");
 

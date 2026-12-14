@@ -14,6 +14,7 @@ import type { Column } from "@/components/admin";
 import { Button, Input } from "@/components/ui";
 import { AIPromptButton, RichTextEditor } from "@/components/admin";
 import { parseAiJson } from "@/lib/utils/ai-json";
+import { sanitizeHtml } from "@/lib/utils/sanitize-html";
 import { buildLandingPagePrompt } from "@/lib/utils/ai-system-prompt";
 import type { LandingPage } from "@/lib/types/content";
 import { BUSINESS_ADDRESSES } from "@/lib/constants/business-emails";
@@ -706,7 +707,12 @@ export default function LandingPagesPage() {
                 <p className="text-xs font-medium text-gray-50 uppercase tracking-wider mb-3">Page Body</p>
                 <div
                   className="rich-html"
-                  dangerouslySetInnerHTML={{ __html: previewPage.bodyHtml }}
+                  dangerouslySetInnerHTML={{
+                    __html: sanitizeHtml(previewPage.bodyHtml, {
+                      allowStyle: true,
+                      allowClass: true,
+                    }),
+                  }}
                 />
               </div>
             )}

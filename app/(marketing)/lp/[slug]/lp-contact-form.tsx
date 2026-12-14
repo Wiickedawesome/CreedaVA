@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/marketing/primitives";
-import { getAppCheckHeaders } from "@/lib/firebase/app-check";
 
 interface Props {
   ctaText: string;
@@ -11,43 +10,40 @@ interface Props {
   pageSlug: string;
 }
 
-export default function LpContactForm({ ctaText, ctaEmail, pageTitle, pageSlug }: Props) {
+export default function LpContactForm({ ctaText, pageSlug }: Props) {
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState("");
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSubmitting(true);
+    setError("");
 
     const fd = new FormData(e.currentTarget);
 
     try {
-      const appCheckHeaders = await getAppCheckHeaders();
-      const res = await fetch(
-        "/handleFormWebhook",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...appCheckHeaders },
-          body: JSON.stringify({
-            formType: "lead",
-            name: fd.get("name"),
-            email: fd.get("email"),
-            phone: fd.get("phone") || "",
-            company: fd.get("company") || "",
-            notes: fd.get("message") || "",
-            source: `landing-page:${pageSlug}`,
-            notifyEmail: ctaEmail,
-            pageTitle,
-          }),
-        },
-      );
+      // Same-origin route — the webhook endpoint is API-key gated for external
+      // senders and must not be an unauthenticated write surface for the site.
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          firstName: fd.get("name"),
+          lastName: "",
+          email: fd.get("email"),
+          phone: fd.get("phone") || "",
+          company: fd.get("company") || "",
+          message: fd.get("message") || "",
+          source: `landing-page:${pageSlug}`,
+        }),
+      });
 
       if (!res.ok) throw new Error("Submission failed");
       setSubmitted(true);
     } catch {
-      // Still show success — the webhook may have saved it
-      setSubmitted(true);
+      setError("Something went wrong. Please try again or email us directly.");
     } finally {
       setSubmitting(false);
     }
@@ -131,6 +127,7 @@ export default function LpContactForm({ ctaText, ctaEmail, pageTitle, pageSlug }
           className="w-full rounded-(--mk-radius) border border-mk-line bg-mk-white px-3.5 py-2.5 text-sm text-mk-ink placeholder:text-mk-ink-mute outline-none focus:border-mk-brand focus:ring-1 focus:ring-mk-brand resize-none"
         />
       </div>
+      {error && <p className="text-sm text-error-text">{error}</p>}
       <div className="flex gap-3">
         <Button type="submit" size="lg" fullWidth isLoading={submitting}>
           {ctaText}

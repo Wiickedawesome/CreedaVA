@@ -1,5 +1,5 @@
 import { getPageSEO } from "@/lib/firebase/seo";
-import { faqJsonLd, websiteJsonLd } from "@/lib/utils/structured-data";
+import { faqJsonLd, jsonLdHtml, websiteJsonLd } from "@/lib/utils/structured-data";
 import { getDictionary } from "@/lib/i18n/get-dictionary";
 import { HomeContent, DEFAULT_STAT_VALUES } from "./home-content";
 import { getHomeFaqQuestions } from "@/components/marketing/home/closing";
@@ -70,14 +70,14 @@ export default async function HomePage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd()) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdHtml(websiteJsonLd()) }}
       />
       {/* The visible FAQ section below is the required backing content for this
           markup — Google rejects FAQPage schema without it. */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(faqJsonLd(getHomeFaqQuestions(t))),
+          __html: jsonLdHtml(faqJsonLd(getHomeFaqQuestions(t))),
         }}
       />
       <HomeContent statValues={DEFAULT_STAT_VALUES} t={t} />

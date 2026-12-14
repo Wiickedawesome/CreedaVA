@@ -7,7 +7,7 @@
 
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { google } from "googleapis";
-import { db, getIntegrationConfig, verifyAdminEmail } from "./admin";
+import { db, getIntegrationConfig, verifyAdminToken } from "./admin";
 import { toGA4PropertyResourceName } from "./google-analytics-property";
 
 // ─── Auth helper ─────────────────────────────────────
@@ -72,7 +72,7 @@ export const fetchAnalyticsReport = onCall(
   // JSON parse doubles it in memory; 512 MiB leaves real headroom.
   { region: "us-east4", memory: "512MiB" },
   async (request) => {
-    verifyAdminEmail(request.auth?.token?.email);
+    verifyAdminToken(request.auth?.token);
 
     const { token, propertyName } = await getAnalyticsAuth();
     const days = (request.data as { days?: number })?.days || 30;
@@ -239,7 +239,7 @@ export const fetchRealtimeAnalytics = onCall(
   // Same reason as fetchAnalyticsReport: this ran past 256 MiB and was killed.
   { region: "us-east4", memory: "512MiB" },
   async (request) => {
-    verifyAdminEmail(request.auth?.token?.email);
+    verifyAdminToken(request.auth?.token);
 
     const { token, propertyName } = await getAnalyticsAuth();
     const url = `https://analyticsdata.googleapis.com/v1beta/${propertyName}:runRealtimeReport`;

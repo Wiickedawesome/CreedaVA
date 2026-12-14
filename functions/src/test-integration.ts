@@ -9,7 +9,7 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
 import { google } from "googleapis";
 import * as nodemailer from "nodemailer";
-import { db, getIntegrationConfig, verifyAdminEmail } from "./admin";
+import { db, getIntegrationConfig, stripSecretFields, verifyAdminToken } from "./admin";
 import { CONFIG } from "./config";
 import { toGA4PropertyResourceName } from "./google-analytics-property";
 
@@ -296,7 +296,7 @@ const TESTS: Record<string, (config: Record<string, string>) => Promise<string>>
 export const testIntegration = onCall(
   { region: "us-east4", timeoutSeconds: 30, memory: CONFIG.DEFAULT_MEMORY, secrets: [GEMINI_API_KEY] },
   async (request): Promise<TestResult> => {
-    verifyAdminEmail(request.auth?.token?.email);
+    verifyAdminToken(request.auth?.token);
 
     const { provider } = request.data as { provider: string };
     if (!provider || !TESTS[provider]) {
@@ -317,7 +317,7 @@ interface VerifyAllResult {
 export const verifyAllIntegrations = onCall(
   { region: "us-east4", timeoutSeconds: 60, memory: "512MiB", secrets: [GEMINI_API_KEY] },
   async (request): Promise<VerifyAllResult> => {
-    verifyAdminEmail(request.auth?.token?.email);
+    verifyAdminToken(request.auth?.token);
 
     const providers = Object.keys(TESTS);
     const results: TestResult[] = [];
@@ -408,7 +408,7 @@ async function runSingleTest(provider: string): Promise<TestResult> {
     await db.collection("integrations").doc(provider).set({
       provider,
       enabled: true,
-      config: integration.config,
+      config: stripSecretFields(provider, integration.config),
       lastTestedAt: new Date().toISOString(),
       lastTestSuccess: true,
       lastTestMessage: details,

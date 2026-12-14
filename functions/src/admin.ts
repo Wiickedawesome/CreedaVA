@@ -128,6 +128,34 @@ const PROVIDER_SECRETS: Record<string, Record<string, string>> = {
   webhooks: { apiKey: "integration-webhooks-api-key" },
 };
 
+const SENSITIVE_CONFIG_FIELDS = new Set([
+  "serviceAccountKey",
+  "clientSecret",
+  "refreshToken",
+  "apiSecret",
+  "apiKey",
+  "pass",
+]);
+
+/**
+ * Remove credential fields from an integration config before persisting it to
+ * Firestore. Secret Manager remains the only home for long-lived credentials.
+ */
+export function stripSecretFields(
+  provider: string,
+  config: Record<string, string>,
+): Record<string, string> {
+  const secretFields = new Set([
+    ...SENSITIVE_CONFIG_FIELDS,
+    ...Object.keys(PROVIDER_SECRETS[provider] ?? {}),
+  ]);
+  const safe: Record<string, string> = {};
+  for (const [key, value] of Object.entries(config)) {
+    if (!secretFields.has(key)) safe[key] = value;
+  }
+  return safe;
+}
+
 const secretValueCache = new Map<string, string>();
 let metadataToken: { token: string; expiresAt: number } | null = null;
 
@@ -245,13 +273,21 @@ export async function getIntegrationConfig(
 }
 
 /**
- * Verify the request comes from an authenticated @creedava.com user.
- * For onCall functions, pass request.auth?.token?.email directly.
- * For HTTP functions, pass the raw ID token string.
+ * Verify the caller is an authenticated, verified @creedava.com user.
+ *
+ * The domain suffix alone is not enough: self-registered accounts can claim an
+ * @creedava.com address without proving ownership. Google sign-in always sets
+ * email_verified, so requiring it closes the unverified-address path.
  */
-export function verifyAdminEmail(email: string | undefined): void {
-  if (!email?.endsWith("@creedava.com")) {
-    throw new HttpsError("permission-denied", "Must be @creedava.com");
+export function verifyAdminToken(
+  token: { email?: string; email_verified?: boolean } | undefined,
+): void {
+  const email = token?.email?.toLowerCase();
+  if (!email?.endsWith("@creedava.com") || token?.email_verified !== true) {
+    throw new HttpsError(
+      "permission-denied",
+      "Must be a verified @creedava.com account",
+    );
   }
 }
 
@@ -366,8 +402,8 @@ export async function getEmailTransport(): Promise<nodemailer.Transporter | null
  */
 export async function verifyAdmin(idToken: string): Promise<admin.auth.DecodedIdToken> {
   const decoded = await auth.verifyIdToken(idToken);
-  if (!decoded.email?.endsWith("@creedava.com")) {
-    throw new Error("Unauthorized: must be a @creedava.com user");
+  if (!decoded.email?.toLowerCase().endsWith("@creedava.com") || decoded.email_verified !== true) {
+    throw new Error("Unauthorized: must be a verified @creedava.com user");
   }
   return decoded;
 }

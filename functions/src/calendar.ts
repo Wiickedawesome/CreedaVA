@@ -26,7 +26,7 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { onRequest } from "firebase-functions/v2/https";
 import { onDocumentCreated, onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { google, calendar_v3 } from "googleapis";
-import { getIntegrationConfig } from "./admin";
+import { getIntegrationConfig, verifyAdminToken } from "./admin";
 import { CONFIG } from "./config";
 import cors from "cors";
 import * as admin from "firebase-admin";
@@ -36,22 +36,23 @@ const APP_CHECK_HEADER = "x-firebase-appcheck";
 const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar";
 
 async function verifyAppCheckToken(req: Parameters<typeof corsHandler>[0]): Promise<boolean> {
-  // App Check is best-effort — never block calendar/booking requests.
-  // Token failures are logged only; rate limiting provides abuse protection.
+  // Emulator has no App Check service; tests exercise the endpoint directly.
+  if (process.env.FUNCTIONS_EMULATOR === "true") return true;
+
   const header = req.headers[APP_CHECK_HEADER];
   const token = Array.isArray(header) ? header[0] : header;
 
   if (!token || typeof token !== "string") {
-    console.info("[App Check] No token provided — allowing (best-effort)");
-    return true;
+    console.warn("[App Check] No token provided — rejecting");
+    return false;
   }
 
   try {
     await admin.appCheck().verifyToken(token);
     return true;
   } catch {
-    console.warn("[App Check] Token validation failed — allowing (best-effort)");
-    return true;
+    console.warn("[App Check] Token validation failed — rejecting");
+    return false;
   }
 }
 
@@ -233,9 +234,7 @@ export const updateCalendarOnBookingChange = onDocumentUpdated(
 export const retrySyncBooking = onCall(
   { region: "us-east4" },
   async (request) => {
-    if (!request.auth?.token.email?.endsWith("@creedava.com")) {
-      throw new HttpsError("permission-denied", "Must be @creedava.com");
-    }
+    verifyAdminToken(request.auth?.token);
 
     const { bookingId } = request.data as { bookingId: string };
     if (!bookingId || typeof bookingId !== "string") {
@@ -282,9 +281,7 @@ export const retrySyncBooking = onCall(
 export const listCalendarEvents = onCall(
   { region: "us-east4" },
   async (request) => {
-    if (!request.auth?.token.email?.endsWith("@creedava.com")) {
-      throw new HttpsError("permission-denied", "Must be @creedava.com");
-    }
+    verifyAdminToken(request.auth?.token);
 
     const { calendar, calendarId } = await getCalendarClient();
     const now = new Date();

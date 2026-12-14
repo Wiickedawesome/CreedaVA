@@ -11,6 +11,8 @@ import { db, getIntegrationConfig, getEmailTransport } from "./admin";
 import { CONFIG } from "./config";
 import cors from "cors";
 import * as admin from "firebase-admin";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { escapeHtml } from "./html";
 
 type FormType = "contact" | "booking" | "lead";
 
@@ -59,7 +61,6 @@ const isoDateRe = /^\d{4}-\d{2}-\d{2}$/;
 
 const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 40;
-const requestWindow = new Map<string, { count: number; resetAt: number }>();
 const APP_CHECK_HEADER = "x-firebase-appcheck";
 
 function clean(input: unknown, max = 1000): string {
@@ -70,13 +71,17 @@ function isValidEmail(email: string): boolean {
   return EMAIL_RE.test(email);
 }
 
-function escapeHtml(input: string): string {
-  return input
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+/** Compare two API keys in constant time (hashing keeps lengths equal). */
+function apiKeysMatch(provided: string, expected: string): boolean {
+  const providedDigest = createHash("sha256").update(provided).digest();
+  const expectedDigest = createHash("sha256").update(expected).digest();
+  return timingSafeEqual(providedDigest, expectedDigest);
+}
+
+/** Notification recipients are internal mailboxes only — this endpoint must
+ * not become an open relay for arbitrary addresses. */
+function isAllowedNotifyEmail(email: string): boolean {
+  return isValidEmail(email) && email.toLowerCase().endsWith("@creedava.com");
 }
 
 function getClientIp(req: Parameters<typeof corsHandler>[0]): string {
@@ -87,30 +92,33 @@ function getClientIp(req: Parameters<typeof corsHandler>[0]): string {
   return "unknown";
 }
 
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const existing = requestWindow.get(ip);
+/** Fixed-window counter in Firestore so the limit holds across instances. */
+async function isRateLimited(ip: string): Promise<boolean> {
+  const bucket = Math.floor(Date.now() / RATE_WINDOW_MS);
+  const docId = createHash("sha256").update(ip).digest("hex").slice(0, 40);
+  const ref = db.collection("webhook-rate-limits").doc(docId);
 
-  if (!existing || now >= existing.resetAt) {
-    requestWindow.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
-    return false;
-  }
-
-  existing.count += 1;
-  return existing.count > RATE_LIMIT_MAX;
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const data = snap.data();
+    if (!data || data.bucket !== bucket) {
+      tx.set(ref, { bucket, count: 1 });
+      return false;
+    }
+    const next = (data.count ?? 0) + 1;
+    tx.set(ref, { bucket, count: next });
+    return next > RATE_LIMIT_MAX;
+  });
 }
 
 async function verifyAppCheckToken(req: Parameters<typeof corsHandler>[0]): Promise<boolean> {
-  // App Check is an optional bonus security layer for public form endpoints.
-  // Rate limiting is the primary abuse-prevention mechanism.
-  // We NEVER reject a submission based on App Check alone — the contact and
-  // booking forms must work regardless of reCAPTCHA availability (ad blockers,
-  // corporate firewalls, browser privacy modes, key config mismatches, etc.).
+  // External senders (server-to-server form integrations) have no App Check
+  // token; the API key is their authentication. A token that IS presented must
+  // validate — an invalid one is rejected rather than ignored.
   const header = req.headers[APP_CHECK_HEADER];
   const token = Array.isArray(header) ? header[0] : header;
 
   if (!token || typeof token !== "string") {
-    console.info("[App Check] No token provided — allowing (best-effort)");
     return true;
   }
 
@@ -118,10 +126,8 @@ async function verifyAppCheckToken(req: Parameters<typeof corsHandler>[0]): Prom
     await admin.appCheck().verifyToken(token);
     return true;
   } catch {
-    // Token present but invalid — log and allow anyway.
-    // The rate limiter will handle any abuse.
-    console.warn("[App Check] Token validation failed — allowing (best-effort)");
-    return true;
+    console.warn("[App Check] Token validation failed — rejecting");
+    return false;
   }
 }
 
@@ -158,6 +164,16 @@ function parseBookingDateTime(dateInput?: string, timeInput?: string): {
   return { date: `${yyyy}-${mm}-${dd}`, time: timeRe.test(timeRaw) ? timeRaw : "09:00" };
 }
 
+function allowedNotifyEmail(input: unknown): string {
+  const email = clean(input, 320).toLowerCase();
+  if (!email) return "";
+  if (!isAllowedNotifyEmail(email)) {
+    console.warn("[webhook] Ignoring notifyEmail outside @creedava.com");
+    return "";
+  }
+  return email;
+}
+
 function validatePayload(input: unknown): { ok: true; data: WebhookPayload } | { ok: false; error: string } {
   if (!input || typeof input !== "object") {
     return { ok: false, error: "Invalid payload" };
@@ -189,7 +205,7 @@ function validatePayload(input: unknown): { ok: true; data: WebhookPayload } | {
       phone,
       company: clean(raw.company, 200),
       message,
-      notifyEmail: clean(raw.notifyEmail, 320),
+      notifyEmail: allowedNotifyEmail(raw.notifyEmail),
       source,
     };
     return { ok: true, data: payload };
@@ -224,7 +240,7 @@ function validatePayload(input: unknown): { ok: true; data: WebhookPayload } | {
       typeof raw.value === "number" || typeof raw.value === "string"
         ? raw.value
         : 0,
-    notifyEmail: clean(raw.notifyEmail, 320),
+        notifyEmail: allowedNotifyEmail(raw.notifyEmail),
     pageTitle: clean(raw.pageTitle, 200),
   };
   return { ok: true, data: payload };
@@ -266,13 +282,19 @@ export const handleFormWebhook = onRequest(
         }
 
         const ip = getClientIp(req);
-        if (isRateLimited(ip)) {
+        if (await isRateLimited(ip)) {
           res.status(429).json({ error: "Too many requests. Please try again later." });
           return;
         }
 
         const webhookCfg = await getIntegrationConfig("webhooks");
         const configuredApiKey = webhookCfg?.config?.apiKey || "";
+        if (!configuredApiKey) {
+          console.error("[webhook] Rejecting request: no webhook API key configured");
+          res.status(503).json({ error: "Webhook endpoint is not configured" });
+          return;
+        }
+
         const apiKeyHeader = req.headers["x-api-key"];
         const apiKey =
           typeof apiKeyHeader === "string"
@@ -281,7 +303,7 @@ export const handleFormWebhook = onRequest(
               ? req.query.key
               : "";
 
-        if (configuredApiKey && apiKey !== configuredApiKey) {
+        if (!apiKey || !apiKeysMatch(apiKey, configuredApiKey)) {
           res.status(401).json({ error: "Invalid API key" });
           return;
         }

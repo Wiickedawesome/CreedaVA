@@ -39,44 +39,43 @@ export const submitSatisfaction = onCall(
       }
     }
 
-    // Fetch the token document
-    const tokenDoc = await db.collection("satisfaction-tokens").doc(token).get();
-    if (!tokenDoc.exists) {
-      throw new HttpsError("not-found", "Invalid or expired survey link");
-    }
-
-    const tokenData = tokenDoc.data()!;
-
-    // Validate token hasn't been used
-    if (tokenData.used) {
-      throw new HttpsError("already-exists", "This survey has already been submitted");
-    }
-
-    // Validate token hasn't expired
-    if (tokenData.expiresAt && new Date(tokenData.expiresAt) < new Date()) {
-      throw new HttpsError("deadline-exceeded", "This survey link has expired");
-    }
-
     // Compute average rating across all questions
     const ratingValues = Object.values(ratings);
     const avgRating = Math.round((ratingValues.reduce((a, b) => a + b, 0) / ratingValues.length) * 10) / 10;
 
-    // Mark token as used with all ratings
-    await db.collection("satisfaction-tokens").doc(token).update({
-      used: true,
-      ratings,
-      rating: avgRating, // backward-compatible average
-      comment: comment?.trim() || "",
-      submittedAt: new Date().toISOString(),
-    });
+    // Consume the token and update the customer atomically so two concurrent
+    // submissions cannot both pass the used/expiry checks.
+    const tokenRef = db.collection("satisfaction-tokens").doc(token);
+    await db.runTransaction(async (tx) => {
+      const tokenDoc = await tx.get(tokenRef);
+      if (!tokenDoc.exists) {
+        throw new HttpsError("not-found", "Invalid or expired survey link");
+      }
 
-    // Update the customer's satisfaction rating (average)
-    if (tokenData.customerId) {
-      await db.collection("customers").doc(tokenData.customerId).update({
-        satisfaction: avgRating,
-        updatedAt: new Date(),
+      const tokenData = tokenDoc.data()!;
+      if (tokenData.used) {
+        throw new HttpsError("already-exists", "This survey has already been submitted");
+      }
+      if (tokenData.expiresAt && new Date(tokenData.expiresAt) < new Date()) {
+        throw new HttpsError("deadline-exceeded", "This survey link has expired");
+      }
+
+      const now = new Date();
+      tx.update(tokenRef, {
+        used: true,
+        ratings,
+        rating: avgRating, // backward-compatible average
+        comment: comment?.trim() || "",
+        submittedAt: now.toISOString(),
       });
-    }
+
+      if (tokenData.customerId) {
+        tx.update(db.collection("customers").doc(tokenData.customerId), {
+          satisfaction: avgRating,
+          updatedAt: now,
+        });
+      }
+    });
 
     return {
       success: true,

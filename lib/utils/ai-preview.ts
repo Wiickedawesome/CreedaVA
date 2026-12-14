@@ -1,6 +1,7 @@
 import { rebuildArticleBody, stripDuplicateTitle } from "@/lib/utils/article-body";
 import { linkCitations } from "@/lib/utils/blog-citations";
 import { normalizeLegacyHtml } from "@/lib/utils/legacy-content";
+import { sanitizeHtml } from "@/lib/utils/sanitize-html";
 
 /**
  * Preview pages for AI generation results.
@@ -65,7 +66,10 @@ function readResult(raw: string): PreviewableResult | null {
     : sourceHtml;
 
   return {
-    body: field.build(prepared),
+    body: sanitizeHtml(field.build(prepared), {
+      allowStyle: true,
+      allowClass: true,
+    }),
     article: field.article,
     title: typeof record.title === "string" ? record.title : undefined,
     excerpt: typeof record.excerpt === "string" ? record.excerpt : undefined,
@@ -82,7 +86,9 @@ function renderSources(references: PreviewableResult["references"]): string {
     .filter((entry) => (entry?.label ?? "").trim())
     .map((entry, index) => {
       const name = escapeHtml((entry.label ?? "").trim());
-      const text = entry?.url ? `<a href="${escapeHtml(entry.url)}">${name}</a>` : name;
+      const href = entry?.url?.trim();
+      const safeHref = href && /^https?:\/\//i.test(href) ? escapeHtml(href) : null;
+      const text = safeHref ? `<a href="${safeHref}">${name}</a>` : name;
       const meta = [entry?.source, entry?.year].filter(Boolean).join(", ");
       // The id is what the body's `[n]` links resolve to; without it a preview
       // citation scrolls nowhere.

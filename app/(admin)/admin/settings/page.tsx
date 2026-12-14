@@ -48,6 +48,17 @@ interface ProviderConfig {
   docsUrl: string;
 }
 
+/** Credentials live in Secret Manager; the form must never write them to Firestore. */
+const SECRET_CONFIG_KEYS = new Set([
+  "serviceAccountKey",
+  "clientSecret",
+  "refreshToken",
+  "apiSecret",
+  "apiKey",
+  "pass",
+  "developerToken",
+]);
+
 // ─── SVG Icons ───────────────────────────────────────
 
 function MailIcon({ className = "w-5 h-5" }: { className?: string }) {
@@ -150,7 +161,6 @@ const PROVIDERS: ProviderConfig[] = [
       { key: "port", label: "Port", type: "text", required: true, placeholder: "587" },
       { key: "user", label: "Primary Email Address", type: "email", required: true, placeholder: "admin@creedava.com" },
       { key: "aliases", label: "Sender Aliases (Comma Separated)", type: "text", required: false, placeholder: "hello@creedava.com, team@creedava.com", description: "Use these as 'From' addresses. Add them as aliases in your Google Admin console." },
-      { key: "pass", label: "App Password", type: "password", required: true, placeholder: "16-char app password" },
     ],
     docsUrl: "https://support.google.com/accounts/answer/185833",
   },
@@ -162,7 +172,6 @@ const PROVIDERS: ProviderConfig[] = [
     fields: [
       { key: "calendarId", label: "Calendar ID", type: "text", required: true, placeholder: "admin@creedava.com" },
       { key: "serviceAccountEmail", label: "Service Account Email", type: "email", required: false, placeholder: "cal@creeda-va.iam.gserviceaccount.com" },
-      { key: "serviceAccountKey", label: "Service Account JSON Key", type: "password", required: true, placeholder: "Paste full JSON key" },
     ],
     docsUrl: "https://console.cloud.google.com/apis/library/calendar-json.googleapis.com",
   },
@@ -172,10 +181,7 @@ const PROVIDERS: ProviderConfig[] = [
     description: "Sync campaign data — impressions, clicks, conversions, and spend.",
     icon: <BarChartIcon />,
     fields: [
-      { key: "developerToken", label: "Developer Token (deprecated)", type: "password", required: false, placeholder: "Ignored since 2026-09-09 — leave blank", description: "Google sunset developer tokens on 2026-09-09. API access now follows the Google Cloud project that owns the OAuth client, so this field is optional." },
       { key: "clientId", label: "OAuth Client ID", type: "text", required: true, placeholder: "xxx.apps.googleusercontent.com" },
-      { key: "clientSecret", label: "OAuth Client Secret", type: "password", required: true, placeholder: "GOCSPX-xxx" },
-      { key: "refreshToken", label: "Refresh Token", type: "password", required: true, placeholder: "1//0xxx" },
       { key: "customerId", label: "Customer ID", type: "text", required: true, placeholder: "123-456-7890" },
     ],
     docsUrl: "https://developers.google.com/google-ads/api/docs/first-call/overview",
@@ -188,7 +194,6 @@ const PROVIDERS: ProviderConfig[] = [
     fields: [
       { key: "siteUrl", label: "Site URL", type: "text", required: true, placeholder: "https://creedava.com" },
       { key: "serviceAccountEmail", label: "Service Account Email", type: "email", required: false, placeholder: "seo@creeda-va.iam.gserviceaccount.com" },
-      { key: "serviceAccountKey", label: "Service Account JSON Key", type: "password", required: true, placeholder: "Paste full JSON key" },
     ],
     docsUrl: "https://console.cloud.google.com/apis/library/searchconsole.googleapis.com",
   },
@@ -201,7 +206,6 @@ const PROVIDERS: ProviderConfig[] = [
       { key: "accountId", label: "Account ID", type: "text", required: true, placeholder: "accounts/123456789" },
       { key: "locationId", label: "Location ID", type: "text", required: true, placeholder: "locations/987654321" },
       { key: "serviceAccountEmail", label: "Service Account Email", type: "email", required: false, placeholder: "gmb@creeda-va.iam.gserviceaccount.com" },
-      { key: "serviceAccountKey", label: "Service Account JSON Key", type: "password", required: true, placeholder: "Paste full JSON key" },
     ],
     docsUrl: "https://console.cloud.google.com/apis/library/mybusinessbusinessinformation.googleapis.com",
   },
@@ -212,8 +216,8 @@ const PROVIDERS: ProviderConfig[] = [
     icon: <TrendingIcon />,
     fields: [
       { key: "propertyId", label: "GA4 Property ID", type: "text", required: true, placeholder: "524822766" },
+      { key: "measurementId", label: "GA4 Measurement ID", type: "text", required: false, placeholder: "G-5DC2T0DSDW" },
       { key: "serviceAccountEmail", label: "Service Account Email", type: "email", required: false, placeholder: "ga@creeda-va.iam.gserviceaccount.com" },
-      { key: "serviceAccountKey", label: "Service Account JSON Key", type: "password", required: true, placeholder: "Paste full JSON key" },
     ],
     docsUrl: "https://console.cloud.google.com/apis/library/analyticsdata.googleapis.com",
   },
@@ -225,7 +229,6 @@ const PROVIDERS: ProviderConfig[] = [
     fields: [
       { key: "spreadsheetId", label: "Spreadsheet ID", type: "text", required: false, placeholder: "Auto-created if blank" },
       { key: "serviceAccountEmail", label: "Service Account Email", type: "email", required: false, placeholder: "sheets@creeda-va.iam.gserviceaccount.com" },
-      { key: "serviceAccountKey", label: "Service Account JSON Key", type: "password", required: true, placeholder: "Paste full JSON key" },
     ],
     docsUrl: "https://console.cloud.google.com/apis/library/sheets.googleapis.com",
   },
@@ -237,7 +240,6 @@ const PROVIDERS: ProviderConfig[] = [
     fields: [
       { key: "folderId", label: "Root Folder ID", type: "text", required: true, placeholder: "Drive folder ID for CreedaVA files" },
       { key: "serviceAccountEmail", label: "Service Account Email", type: "email", required: false, placeholder: "drive@creeda-va.iam.gserviceaccount.com" },
-      { key: "serviceAccountKey", label: "Service Account JSON Key", type: "password", required: true, placeholder: "Paste full JSON key" },
     ],
     docsUrl: "https://console.cloud.google.com/apis/library/drive.googleapis.com",
   },
@@ -246,9 +248,7 @@ const PROVIDERS: ProviderConfig[] = [
     label: "Web Search (Brave)",
     description: "Powers the SEO agent's keyword-gap, citation, backlink, and brand-mention research. Uses the Brave Search API (replaced Google Custom Search after Google deprecated it for our org in May 2026).",
     icon: <SearchIcon />,
-    fields: [
-      { key: "apiKey", label: "Brave Search API Key", type: "password", required: true, placeholder: "BSA... — from api.search.brave.com" },
-    ],
+    fields: [],
     docsUrl: "https://api.search.brave.com/app/dashboard",
   },
   {
@@ -256,9 +256,7 @@ const PROVIDERS: ProviderConfig[] = [
     label: "Form Webhooks",
     description: "Receive data from Google Forms, Typeform, etc.",
     icon: <WebhookIcon />,
-    fields: [
-      { key: "apiKey", label: "Webhook API Key", type: "password", required: false, placeholder: "Optional — secure your endpoint" },
-    ],
+    fields: [],
     docsUrl: "#",
   },
 ];
@@ -411,7 +409,11 @@ const { toast } = useToast();
   async function handleSaveIntegration(providerId: string) {
     setSavingProvider(providerId);
     try {
-      const config = formData[providerId] || {};
+      const existingConfig = getIntegration(providerId)?.config ?? {};
+      const merged = { ...existingConfig, ...(formData[providerId] || {}) };
+      const config = Object.fromEntries(
+        Object.entries(merged).filter(([key]) => !SECRET_CONFIG_KEYS.has(key)),
+      );
       // Use provider name as document ID so Cloud Functions can find it
       await createWithId("integrations", providerId, {
         provider: providerId,
@@ -778,6 +780,11 @@ const { toast } = useToast();
           </code>
         </div>
 
+        <p className="text-xs text-gray-50 mb-4">
+          Credential fields (service account keys, OAuth secrets, API keys) are managed in
+          Google Secret Manager and are never stored in Firestore.
+        </p>
+
         {/* Provider list */}
         <div className="space-y-2">
           {PROVIDERS.map((provider) => {
@@ -856,31 +863,29 @@ const { toast } = useToast();
                 {/* Expanded config */}
                 {expanded && (
                   <div className="border-t border-border px-4 pb-4 pt-3 space-y-3">
-                    <div className="grid sm:grid-cols-2 gap-3">
-                      {provider.fields.map((field) => (
-                        <div key={field.key} className={field.key === "serviceAccountKey" ? "sm:col-span-2" : ""}>
-                          <label className="text-xs font-medium text-gray-70 mb-1 block">
-                            {field.label} {field.required && <span className="text-error-text">*</span>}
-                          </label>
-                          {field.key === "serviceAccountKey" ? (
-                            <textarea
-                              className="w-full rounded-lg border border-border bg-gray-10 p-2.5 text-sm font-mono text-foreground focus:border-primary focus:outline-none min-h-18 resize-y"
-                              placeholder={field.placeholder}
-                              value={getFieldValue(provider.id, field.key)}
-                              onChange={(e) => setFieldValue(provider.id, field.key, e.target.value)}
-                            />
-                          ) : (
+                    {provider.fields.length === 0 ? (
+                      <p className="text-xs text-gray-50">
+                        No non-secret settings are needed here — credentials are managed in
+                        Secret Manager.
+                      </p>
+                    ) : (
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        {provider.fields.map((field) => (
+                          <div key={field.key}>
+                            <label className="text-xs font-medium text-gray-70 mb-1 block">
+                              {field.label} {field.required && <span className="text-error-text">*</span>}
+                            </label>
                             <Input
                               type={field.type}
                               placeholder={field.placeholder}
                               value={getFieldValue(provider.id, field.key)}
                               onChange={(e) => setFieldValue(provider.id, field.key, e.target.value)}
                             />
-                          )}
-                          {field.description && <p className="text-[10px] text-gray-50 mt-1">{field.description}</p>}
-                        </div>
-                      ))}
-                    </div>
+                            {field.description && <p className="text-[10px] text-gray-50 mt-1">{field.description}</p>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
 
                     {/* Test result detail */}
                     {(() => {

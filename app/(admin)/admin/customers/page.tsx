@@ -16,6 +16,7 @@ import {
 import type { Column } from "@/components/admin";
 import { Button, Input, Textarea } from "@/components/ui";
 import { exportToCsv } from "@/lib/utils/csv";
+import { sanitizeHtml } from "@/lib/utils/sanitize-html";
 import { cloudCreateClientFolder, cloudExportToSheets, cloudListDriveFiles, cloudSendEmail } from "@/lib/firebase/cloud-functions";
 import type { Customer, CustomerFormData, BillingCycle } from "@/lib/types/crm";
 import type { Contact } from "@/lib/types/crm";
@@ -976,9 +977,12 @@ export default function CustomersPage() {
             <div
               className="border border-border rounded-lg p-4 bg-card max-h-64 overflow-y-auto"
               dangerouslySetInnerHTML={{
-                __html: surveyEmail.html
-                  .replace(/\{\{CUSTOMER_NAME\}\}/g, selected?.name || "Customer")
-                  .replace(/\{\{SURVEY_LINK\}\}/g, "#preview"),
+                __html: sanitizeHtml(
+                  surveyEmail.html
+                    .replace(/\{\{CUSTOMER_NAME\}\}/g, selected?.name || "Customer")
+                    .replace(/\{\{SURVEY_LINK\}\}/g, "#preview"),
+                  { allowStyle: true, allowClass: true },
+                ),
               }}
             />
           </div>

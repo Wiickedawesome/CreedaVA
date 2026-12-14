@@ -7,10 +7,14 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-async function request(method, body) {
+const webhookKey = process.env.WEBHOOK_API_KEY || "emulator-smoke-key";
+
+async function request(method, body, apiKey = webhookKey) {
+  const headers = { "content-type": "application/json" };
+  if (apiKey) headers["x-api-key"] = apiKey;
   const response = await fetch(webhookUrl, {
     method,
-    headers: { "content-type": "application/json" },
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   });
   const json = await response.json().catch(() => ({}));
@@ -20,8 +24,24 @@ async function request(method, body) {
 async function run() {
   console.log(`Running security smoke against ${webhookUrl}`);
 
-  const methodCheck = await request("GET");
+  const methodCheck = await request("GET", undefined, "");
   assert(methodCheck.status === 405, `Expected 405 for GET, got ${methodCheck.status}`);
+
+  const missingKey = await request("POST", {
+    formType: "contact",
+    name: "Smoke",
+    email: "smoke@example.com",
+    message: "Hello",
+  }, "");
+  assert(missingKey.status === 401, `Expected 401 without API key, got ${missingKey.status}`);
+
+  const wrongKey = await request("POST", {
+    formType: "contact",
+    name: "Smoke",
+    email: "smoke@example.com",
+    message: "Hello",
+  }, "not-the-key");
+  assert(wrongKey.status === 401, `Expected 401 with wrong API key, got ${wrongKey.status}`);
 
   const unsupportedForm = await request("POST", {
     formType: "bad-type",

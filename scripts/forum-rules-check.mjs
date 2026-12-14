@@ -50,7 +50,9 @@ const toFields = (obj) =>
         ? { arrayValue: { values: v.map((x) => ({ stringValue: String(x) })) } }
         : typeof v === "number"
           ? { integerValue: String(v) }
-          : { stringValue: String(v) },
+          : v && typeof v === "object"
+            ? { mapValue: { fields: toFields(v) } }
+            : { stringValue: String(v) },
     ]),
   );
 
@@ -110,6 +112,22 @@ async function main() {
   const like = await patch("forum", threadId, { likes: 1, likedBy: [reader.uid] }, reader.token);
   record("reader CAN like (writes only likes/likedBy)", true, ok2xx(like));
 
+  const forgeCount = await patch(
+    "forum",
+    threadId,
+    { likes: 99, likedBy: [reader.uid] },
+    reader.token,
+  );
+  record("reader CANNOT forge the like count", false, ok2xx(forgeCount));
+
+  const likeForOther = await patch(
+    "forum",
+    threadId,
+    { likes: 1, likedBy: [author.uid] },
+    reader.token,
+  );
+  record("reader CANNOT like on another user's behalf", false, ok2xx(likeForOther));
+
   // ── Update: translation path ────────────────────
   const translate = await patch(
     "forum",
@@ -118,6 +136,30 @@ async function main() {
     reader.token,
   );
   record("reader CAN add translations (writes only lang/translations)", true, ok2xx(translate));
+
+  const validTranslation = await patch(
+    "forum",
+    threadId,
+    { lang: "en", translations: { es: { title: "Título", content: "Contenido" } } },
+    reader.token,
+  );
+  record("reader CAN add a bounded translation", true, ok2xx(validTranslation));
+
+  const badLang = await patch(
+    "forum",
+    threadId,
+    { lang: "xx", translations: {} },
+    reader.token,
+  );
+  record("reader CANNOT write an unsupported lang", false, ok2xx(badLang));
+
+  const badTranslationKey = await patch(
+    "forum",
+    threadId,
+    { lang: "en", translations: { fr: { content: "Contenu" } } },
+    reader.token,
+  );
+  record("reader CANNOT write an unsupported translation locale", false, ok2xx(badTranslationKey));
 
   // ── Update: tampering ───────────────────────────
   const tamper = await patch("forum", threadId, { title: "Tampered" }, reader.token);

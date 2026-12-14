@@ -1,5 +1,5 @@
 import { getPageSEO } from "@/lib/firebase/seo";
-import { breadcrumbJsonLd, faqJsonLd, serviceJsonLd } from "@/lib/utils/structured-data";
+import { breadcrumbJsonLd, faqJsonLd, jsonLdHtml, serviceJsonLd } from "@/lib/utils/structured-data";
 import { getDictionary } from "@/lib/i18n/get-dictionary";
 import { AICitationReadiness } from "@/components/seo/ai-citation-readiness";
 import { SmallBusinessContent } from "./small-business-content";
@@ -67,7 +67,7 @@ export default async function SmallBusinessServicesPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(
+          __html: jsonLdHtml(
             serviceJsonLd({
               name: "Virtual Assistant Support for Small Business",
               description:
@@ -80,7 +80,7 @@ export default async function SmallBusinessServicesPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(
+          __html: jsonLdHtml(
             breadcrumbJsonLd([
               { name: "Home", href: "/" },
               { name: "Services", href: "/services" },
@@ -94,7 +94,7 @@ export default async function SmallBusinessServicesPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(faqJsonLd(t.smallBusiness.faqItems.map((item) => ({ ...item })))),
+          __html: jsonLdHtml(faqJsonLd(t.smallBusiness.faqItems.map((item) => ({ ...item })))),
         }}
       />
 

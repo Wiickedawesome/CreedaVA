@@ -37,6 +37,7 @@
     "firebase-admin": {
       "@google-cloud/firestore": "8.5.0"
     },
+    "css-what": "8.1.0",
     "@google-cloud/storage": {
       "gaxios": "7.1.4",
       "retry-request": "8.0.2",

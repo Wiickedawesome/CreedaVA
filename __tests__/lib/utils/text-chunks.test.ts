@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chunkId, chunkText, htmlToText, CHUNK_OVERLAP, CHUNK_SIZE } from "@/lib/utils/text-chunks";
+import { chunkId, chunkText, htmlToText, CHUNK_SIZE } from "@/lib/utils/text-chunks";
 
 describe("htmlToText", () => {
   it("turns block boundaries into newlines so chunks split on paragraphs", () => {

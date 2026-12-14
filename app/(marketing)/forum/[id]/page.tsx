@@ -3,7 +3,7 @@ import { cache } from "react";
 import { adminDb, canUseAdminDb } from "@/lib/firebase-admin";
 import { pageAlternates } from "@/lib/firebase/seo";
 import { loadForumThread } from "@/lib/firebase/forum-server";
-import { forumPostingJsonLd } from "@/lib/utils/structured-data";
+import { forumPostingJsonLd, jsonLdHtml } from "@/lib/utils/structured-data";
 import ForumThreadContent from "./thread-content";
 
 /**
@@ -66,7 +66,7 @@ export default async function ForumThreadPage({ params }: Props) {
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(
+            __html: jsonLdHtml(
               forumPostingJsonLd({
                 id: thread.id,
                 title: thread.title,

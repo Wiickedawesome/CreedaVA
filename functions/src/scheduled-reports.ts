@@ -7,6 +7,7 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import { Timestamp } from "firebase-admin/firestore";
 import { db, getEmailTransport } from "./admin";
 import { CONFIG, functionOptions } from "./config";
+import { escapeHtml } from "./html";
 
 /** Shorthand: convert JS Date to Firestore Timestamp (required for where() comparisons). */
 const TS = Timestamp.fromDate;
@@ -60,7 +61,7 @@ export const dailyDigest = onSchedule(
 
     const bookingList = todaysBookings.docs.map((d) => {
       const b = d.data();
-      return `• ${b.time || "TBD"} — ${b.name} (${b.service})`;
+      return `• ${escapeHtml(String(b.time || "TBD"))} — ${escapeHtml(String(b.name || ""))} (${escapeHtml(String(b.service || ""))})`;
     });
 
     // Build digest HTML

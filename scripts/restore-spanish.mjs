@@ -33,7 +33,6 @@ import { dirname, join } from "node:path";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..");
 const SNAPSHOT = join(ROOT, ".es-restore.json");
-const PROJECT = "creeda-va";
 const APPLY = process.argv.includes("--apply");
 const PLACEHOLDER = "—";
 

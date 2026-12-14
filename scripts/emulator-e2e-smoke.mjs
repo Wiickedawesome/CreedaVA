@@ -16,10 +16,12 @@ function assert(condition, message) {
   }
 }
 
+const webhookKey = process.env.WEBHOOK_API_KEY || "emulator-smoke-key";
+
 async function postWebhook(payload) {
   const response = await fetch(webhookUrl, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "x-api-key": webhookKey },
     body: JSON.stringify(payload),
   });
 

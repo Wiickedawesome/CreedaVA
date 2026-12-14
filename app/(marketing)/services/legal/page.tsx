@@ -1,5 +1,5 @@
 import { getPageSEO } from "@/lib/firebase/seo";
-import { breadcrumbJsonLd, faqJsonLd, serviceJsonLd } from "@/lib/utils/structured-data";
+import { breadcrumbJsonLd, faqJsonLd, jsonLdHtml, serviceJsonLd } from "@/lib/utils/structured-data";
 import { getDictionary } from "@/lib/i18n/get-dictionary";
 import { AICitationReadiness } from "@/components/seo/ai-citation-readiness";
 import { LegalContent } from "./legal-content";
@@ -66,7 +66,7 @@ export default async function LegalServicesPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(
+          __html: jsonLdHtml(
             serviceJsonLd({
               name: "Virtual Assistant Support for Legal",
               description:
@@ -79,7 +79,7 @@ export default async function LegalServicesPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(
+          __html: jsonLdHtml(
             breadcrumbJsonLd([
               { name: "Home", href: "/" },
               { name: "Services", href: "/services" },
@@ -93,7 +93,7 @@ export default async function LegalServicesPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(faqJsonLd(t.legal.faqItems.map((item) => ({ ...item })))),
+          __html: jsonLdHtml(faqJsonLd(t.legal.faqItems.map((item) => ({ ...item })))),
         }}
       />
 

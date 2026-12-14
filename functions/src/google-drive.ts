@@ -7,7 +7,7 @@
 
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { google } from "googleapis";
-import { db, getIntegrationConfig, verifyAdminEmail } from "./admin";
+import { db, getIntegrationConfig, verifyAdminToken } from "./admin";
 import { CONFIG } from "./config";
 
 // ─── Auth helper ─────────────────────────────────────
@@ -51,7 +51,7 @@ async function getDriveClient() {
 export const listDriveFiles = onCall(
   { region: "us-east4", memory: CONFIG.DEFAULT_MEMORY },
   async (request) => {
-    verifyAdminEmail(request.auth?.token?.email);
+    verifyAdminToken(request.auth?.token);
 
     const { drive, rootFolderId } = await getDriveClient();
     const folderId = (request.data as { folderId?: string })?.folderId || rootFolderId;
@@ -90,7 +90,7 @@ export const listDriveFiles = onCall(
 export const createClientFolder = onCall(
   { region: "us-east4" },
   async (request) => {
-    verifyAdminEmail(request.auth?.token?.email);
+    verifyAdminToken(request.auth?.token);
 
     const { clientName, clientId } = request.data as { clientName: string; clientId?: string };
     if (!clientName) throw new HttpsError("invalid-argument", "clientName required");
@@ -152,7 +152,7 @@ export const createClientFolder = onCall(
 export const uploadReportToDrive = onCall(
   { region: "us-east4", memory: "512MiB", timeoutSeconds: 60 },
   async (request) => {
-    verifyAdminEmail(request.auth?.token?.email);
+    verifyAdminToken(request.auth?.token);
 
     const { fileName, content, mimeType, folderId: targetFolderId } =
       request.data as {

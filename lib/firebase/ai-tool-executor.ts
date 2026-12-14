@@ -916,6 +916,21 @@ export async function confirmAction(
     };
   }
 
+  const expiresAt = actionDoc.expiresAt;
+  const expiresAtMs =
+    typeof expiresAt === "string" ? new Date(expiresAt).getTime() : NaN;
+  if (!Number.isFinite(expiresAtMs) || expiresAtMs <= Date.now()) {
+    await remove(PENDING_ACTIONS_COLLECTION, actionDoc.id);
+    return {
+      name: (actionDoc.toolName as string) ?? "unknown",
+      response: {
+        success: false,
+        error: "Action expired. Please run the command again.",
+      },
+      requiresConfirmation: false,
+    };
+  }
+
   const toolName = actionDoc.toolName as string;
   const args = actionDoc.args as Record<string, unknown>;
   const conversationId = actionDoc.conversationId as string | undefined;

@@ -15,7 +15,7 @@
  */
 
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { db, getIntegrationConfig } from "./admin";
+import { db, getIntegrationConfig, verifyAdminToken } from "./admin";
 
 // ─── Google Ads API client ───────────────────────────
 
@@ -71,9 +71,7 @@ async function fetchGoogleAdsData(
 export const syncCampaignData = onCall(
   { region: "us-east4", timeoutSeconds: 120 },
   async (request) => {
-    if (!request.auth?.token.email?.endsWith("@creedava.com")) {
-      throw new HttpsError("permission-denied", "Must be @creedava.com");
-    }
+    verifyAdminToken(request.auth?.token);
 
     const integration = await getIntegrationConfig("google-ads");
     if (!integration || !integration.enabled) {

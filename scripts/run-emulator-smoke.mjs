@@ -71,11 +71,14 @@ function run(command, args, env = {}, timeoutMs = DEFAULT_TIMEOUT_MS) {
   });
 }
 
+const EMULATOR_WEBHOOK_KEY = "emulator-smoke-key";
+
 function emulatorEnv() {
   return {
     CI: "1",
     GCLOUD_PROJECT: projectId,
     GOOGLE_CLOUD_PROJECT: projectId,
+    WEBHOOK_API_KEY: EMULATOR_WEBHOOK_KEY,
     FIREBASE_CONFIG: JSON.stringify({
       projectId,
       storageBucket: `${projectId}.appspot.com`,
@@ -136,7 +139,7 @@ async function main() {
       projectId,
       "--only",
       "functions,firestore,auth,storage",
-      `FUNCTIONS_EMULATOR_PORT=${functionsPort} FIRESTORE_EMULATOR_HOST=127.0.0.1:${firestorePort} FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:${authPort} FIREBASE_STORAGE_EMULATOR_HOST=127.0.0.1:${storagePort} STORAGE_EMULATOR_PORT=${storagePort} node ${targetScript}`,
+      `FUNCTIONS_EMULATOR_PORT=${functionsPort} FIRESTORE_EMULATOR_HOST=127.0.0.1:${firestorePort} FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:${authPort} FIREBASE_STORAGE_EMULATOR_HOST=127.0.0.1:${storagePort} STORAGE_EMULATOR_PORT=${storagePort} WEBHOOK_API_KEY=${EMULATOR_WEBHOOK_KEY} node ${targetScript}`,
     ], emulatorEnv(), EMULATOR_TIMEOUT_MS);
   } finally {
     await writeFile(functionsPackagePath, originalFunctionsPackageJson, "utf8");

@@ -30,10 +30,47 @@ service cloud.firestore {
     //   - on-demand translation, which writes only `lang` / `translations`
     //     (see `ensureThreadTranslated`, invoked from the public list page).
     function reactionOnly() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'likedBy']);
+      let uid = request.auth.uid;
+      let beforeLikedBy = resource.data.get('likedBy', []);
+      let afterLikedBy = request.resource.data.get('likedBy', []);
+      let beforeLikes = resource.data.get('likes', 0);
+      let afterLikes = request.resource.data.get('likes', 0);
+      let added = afterLikedBy.toSet().difference(beforeLikedBy.toSet());
+      let removed = beforeLikedBy.toSet().difference(afterLikedBy.toSet());
+
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'likedBy'])
+        // Reject duplicate entries so likes stays a true count of distinct users.
+        && afterLikedBy.size() == afterLikedBy.toSet().size()
+        && (
+          (added.size() == 1 && added.hasAll([uid]) && removed.size() == 0
+            && afterLikes == beforeLikes + 1)
+          || (removed.size() == 1 && removed.hasAll([uid]) && added.size() == 0
+            && afterLikes == beforeLikes - 1)
+        );
     }
+
+    function isTranslationEntry(entry) {
+      let title = entry.get('title', '');
+      let content = entry.get('content', '');
+      return entry is map
+        && entry.keys().hasOnly(['title', 'content'])
+        && title is string
+        && title.size() <= 2000
+        && content is string
+        && content.size() <= 20000;
+    }
+
     function translationOnly() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lang', 'translations']);
+      let next = request.resource.data;
+      let lang = next.get('lang', 'en');
+      let translations = next.get('translations', {});
+      return next.diff(resource.data).affectedKeys().hasOnly(['lang', 'translations'])
+        && (lang == 'en' || lang == 'es')
+        && translations is map
+        && translations.size() <= 2
+        && translations.keys().hasOnly(['en', 'es'])
+        && (!translations.keys().hasAny(['en']) || isTranslationEntry(translations.get('en', {})))
+        && (!translations.keys().hasAny(['es']) || isTranslationEntry(translations.get('es', {})));
     }
     /** An author edit must not hand the document to a different account. */
     function keepsAuthor() {

@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, type FormEvent, type ReactNode } from "re
 import Link from "next/link";
 import { Container } from "@/components/ui";
 import { trackEvent } from "@/lib/firebase/analytics";
+import { getAppCheckHeaders } from "@/lib/firebase/app-check";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n/context";
 
@@ -366,7 +367,8 @@ export function JoinContent({
   useEffect(() => {
     async function load() {
       try {
-        const res = await fetch(SLOTS_URL);
+        const appCheckHeaders = await getAppCheckHeaders();
+        const res = await fetch(SLOTS_URL, { headers: appCheckHeaders });
         if (!res.ok) throw new Error("Failed to load");
         const data = await res.json();
         const loaded: Slot[] = data.slots || [];

@@ -356,7 +356,7 @@ const blogTools: FunctionDeclaration[] = [
   {
     name: "update_blog_post",
     description:
-      "Update an existing blog post (draft or published). Modifies fields without changing publish status.",
+      "Update an existing blog post (draft or published). Modifies fields without changing publish status. DESTRUCTIVE: requires user confirmation because it can overwrite published content.",
     parameters: {
       type: SchemaType.OBJECT,
       properties: {
@@ -396,7 +396,7 @@ const blogTools: FunctionDeclaration[] = [
 
 registerTool("list_blog_posts", "blog", "read-only");
 registerTool("create_blog_draft", "blog", "draft");
-registerTool("update_blog_post", "blog", "draft");
+registerTool("update_blog_post", "blog", "destructive");
 registerTool("publish_blog_post", "blog", "destructive");
 
 // ─── Landing Page Tools ──────────────────────────────

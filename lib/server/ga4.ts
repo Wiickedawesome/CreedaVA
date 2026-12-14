@@ -11,10 +11,9 @@
  * where no browser is involved. Same event names as the client, so the existing
  * GA4 key events and the GA4 → Ads import keep working unchanged.
  *
- * Config lives in Firestore `integrations/google-analytics`:
- *   propertyId, measurementId, apiSecret
- * The collection is admin-only in `firestore.rules`, so the secret is not
- * readable from the browser.
+ * Config comes from Firestore `integrations/google-analytics` (non-secret
+ * fields such as measurementId) plus the GA4_API_SECRET env var, which App
+ * Hosting binds to the Secret Manager secret `integration-google-analytics-api-secret`.
  */
 
 import { adminDb } from "@/lib/firebase-admin";
@@ -39,14 +38,16 @@ async function getGa4ServerConfig(): Promise<Ga4ServerConfig | null> {
     const config = doc.data()?.config as Record<string, string> | undefined;
 
     const measurementId =
-      config?.measurementId || process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || "";
-    const apiSecret = config?.apiSecret || "";
+      config?.measurementId ||
+      process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ||
+      process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID ||
+      "";
+    const apiSecret = process.env.GA4_API_SECRET || config?.apiSecret || "";
 
     if (!measurementId || !apiSecret) {
       console.warn(
-        "[ga4] server-side events disabled: integrations/google-analytics needs " +
-          "`measurementId` and `apiSecret` (GA4 → Admin → Data streams → " +
-          "Measurement Protocol API secrets).",
+        "[ga4] server-side events disabled: need a measurementId and GA4_API_SECRET " +
+          "(Secret Manager secret integration-google-analytics-api-secret).",
       );
       return null;
     }

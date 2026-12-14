@@ -184,6 +184,12 @@ export async function switchToConversation(
   userId: string,
   conversationId: string,
 ): Promise<AIConversation & { id: string }> {
+  const target = await fetchOne<AIConversation>(COLLECTION, conversationId);
+  if (!target) throw new Error(`Conversation ${conversationId} not found`);
+  if (target.userId !== userId) {
+    throw new Error(`Conversation ${conversationId} belongs to another user`);
+  }
+
   // Deactivate all currently active
   const active = await fetchAll<AIConversation>(
     COLLECTION,
@@ -199,10 +205,7 @@ export async function switchToConversation(
 
   // Reactivate the target
   await update(COLLECTION, conversationId, { active: true });
-
-  const doc = await fetchOne<AIConversation>(COLLECTION, conversationId);
-  if (!doc) throw new Error(`Conversation ${conversationId} not found`);
-  return doc;
+  return { ...target, active: true };
 }
 
 // ─── Memory Compression ─────────────────────────────
@@ -256,13 +259,11 @@ export async function compressIfNeeded(
   }
 
   // Persist compressed state
+  const existing = await fetchOne<AIConversation>(COLLECTION, conversationId);
   await update(COLLECTION, conversationId, {
     messages: toKeep,
     memorySummary,
-    compressionCount: (await fetchOne<AIConversation>(COLLECTION, conversationId))
-      ?.compressionCount
-      ? ((await fetchOne<AIConversation>(COLLECTION, conversationId))?.compressionCount ?? 0) + 1
-      : 1,
+    compressionCount: (existing?.compressionCount ?? 0) + 1,
   });
 
   return { messages: toKeep, memorySummary };

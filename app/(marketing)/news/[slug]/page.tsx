@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { adminDb, canUseAdminDb } from "@/lib/firebase-admin";
 import { toBlogPost } from "@/lib/firebase/blog-posts";
 import { pageAlternates } from "@/lib/firebase/seo";
-import { blogPostingJsonLd } from "@/lib/utils/structured-data";
+import { blogPostingJsonLd, jsonLdHtml } from "@/lib/utils/structured-data";
 import { BlogPostContent } from "./blog-post-content";
 import type { BlogPost } from "@/lib/types/content";
 
@@ -158,7 +158,7 @@ export default async function BlogPostPage({ params }: Props) {
       {jsonLd && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }}
         />
       )}
       <BlogPostContent post={post} related={related} />

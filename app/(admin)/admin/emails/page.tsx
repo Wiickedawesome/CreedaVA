@@ -39,6 +39,7 @@ import {
   SURVEY_EMAIL_BODY,
   STALE_SURVEY_LOGO_MARKERS,
 } from "@/lib/constants/satisfaction-email";
+import { sanitizeHtml } from "@/lib/utils/sanitize-html";
 
 /** Tabs that render the draft table — everything except Inbox and Outreach. */
 const DRAFT_TABS = ["drafts", "sent", "all"];
@@ -272,7 +273,7 @@ export default function EmailsPage() {
     if (replyTo) {
       setForm({
         subject: replyTo.subject.startsWith("Re:") ? replyTo.subject : `Re: ${replyTo.subject}`,
-        body: `<br/><br/><hr/><p><em>On ${new Date(replyTo.date).toLocaleDateString()}, ${replyTo.fromName} &lt;${replyTo.from}&gt; wrote:</em></p><blockquote style="border-left:3px solid #ccc;padding-left:12px;margin-left:0;color:#666">${replyTo.bodyHtml || replyTo.bodyText || replyTo.preview}</blockquote>`,
+        body: `<br/><br/><hr/><p><em>On ${new Date(replyTo.date).toLocaleDateString()}, ${replyTo.fromName} &lt;${replyTo.from}&gt; wrote:</em></p><blockquote style="border-left:3px solid #ccc;padding-left:12px;margin-left:0;color:#666">${sanitizeHtml(replyTo.bodyHtml || replyTo.bodyText || replyTo.preview || "", { allowStyle: true, allowClass: true })}</blockquote>`,
         previewText: "",
         purpose: "reply",
         status: "draft",
@@ -825,7 +826,12 @@ export default function EmailsPage() {
                 to render as unstyled run-on text. */}
             <div
               className="rich-html"
-              dangerouslySetInnerHTML={{ __html: selectedInbox.bodyHtml || selectedInbox.bodyText || selectedInbox.preview }}
+              dangerouslySetInnerHTML={{
+                __html: sanitizeHtml(
+                  selectedInbox.bodyHtml || selectedInbox.bodyText || selectedInbox.preview || "",
+                  { allowStyle: true, allowClass: true },
+                ),
+              }}
             />
           </div>
         )}
@@ -1062,9 +1068,13 @@ export default function EmailsPage() {
             </div>
             <div
               className="rounded-lg border border-border bg-card p-6"
-              dangerouslySetInnerHTML={{ __html: surveyTemplate.body
-                .replace(/\{\{CUSTOMER_NAME\}\}/g, "John Doe")
-                .replace(/\{\{SURVEY_LINK\}\}/g, "/satisfaction/demo")
+              dangerouslySetInnerHTML={{
+                __html: sanitizeHtml(
+                  surveyTemplate.body
+                    .replace(/\{\{CUSTOMER_NAME\}\}/g, "John Doe")
+                    .replace(/\{\{SURVEY_LINK\}\}/g, "/satisfaction/demo"),
+                  { allowStyle: true, allowClass: true },
+                ),
               }}
             />
             <p className="text-xs text-gray-50 text-center">

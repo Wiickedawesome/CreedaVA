@@ -1,5 +1,5 @@
 import { getPageSEO } from "@/lib/firebase/seo";
-import { faqJsonLd } from "@/lib/utils/structured-data";
+import { faqJsonLd, jsonLdHtml } from "@/lib/utils/structured-data";
 import { getDictionary } from "@/lib/i18n/get-dictionary";
 import en from "@/lib/i18n/en";
 import { FaqContent } from "./faq-content";
@@ -23,7 +23,7 @@ export default async function FAQPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd(questions)) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdHtml(faqJsonLd(questions)) }}
       />
       <FaqContent t={t} />
     </>

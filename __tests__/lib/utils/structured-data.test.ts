@@ -11,6 +11,7 @@ import {
   webPageJsonLd,
   forumPostingJsonLd,
   contactPageJsonLd,
+  jsonLdHtml,
 } from "@/lib/utils/structured-data";
 
 const SITE = "https://creedava.com";
@@ -280,6 +281,17 @@ describe("Structured Data (JSON-LD)", () => {
       expect(ld.url).toBe(`${SITE}/contact`);
       expect(ld.mainEntity.telephone).toBeTruthy();
       expect(ld.mainEntity.contactPoint.availableLanguage).toContain("English");
+    });
+  });
+
+  // ─── jsonLdHtml ─────────────────────────────────────
+
+  describe("jsonLdHtml", () => {
+    it("escapes sequences that could break out of the script element", () => {
+      const html = jsonLdHtml({ title: "</script><img src=x onerror=1>" });
+      expect(html).not.toContain("</script");
+      expect(html).not.toContain("<img");
+      expect(html).toContain("\\u003c/script\\u003e");
     });
   });
 });

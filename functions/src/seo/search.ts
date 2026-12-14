@@ -29,10 +29,11 @@ let cachedKey: { apiKey?: string } | null = null;
 async function getCreds(): Promise<{ apiKey?: string }> {
   if (cachedKey) return cachedKey;
   const cfg = await getIntegrationConfig("web-search");
-  cachedKey = {
-    apiKey: cfg?.config?.apiKey || process.env.BRAVE_SEARCH_API_KEY,
-  };
-  return cachedKey;
+  const apiKey = cfg?.config?.apiKey || process.env.BRAVE_SEARCH_API_KEY;
+  // Only cache a present key: caching `undefined` would keep this instance
+  // disabled for its whole lifetime even after the secret is configured.
+  if (apiKey) cachedKey = { apiKey };
+  return { apiKey };
 }
 
 /**

@@ -1,5 +1,5 @@
 import { Container } from "@/components/ui";
-import { faqJsonLd, webPageJsonLd } from "@/lib/utils/structured-data";
+import { faqJsonLd, jsonLdHtml, webPageJsonLd } from "@/lib/utils/structured-data";
 
 interface CitationQuestion {
   question: string;
@@ -53,12 +53,12 @@ export function AICitationReadiness({
       {showSection && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd(questions)) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdHtml(faqJsonLd(questions)) }}
         />
       )}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(pageJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdHtml(pageJsonLd) }}
       />
 
       {showSection ? (

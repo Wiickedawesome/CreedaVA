@@ -9,6 +9,7 @@
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { db, getEmailTransport } from "../admin";
 import { CONFIG } from "../config";
+import { sanitizeEmailHtml } from "../html";
 interface OutreachEmailDoc {
   status?: string;
   subject?: string;
@@ -120,9 +121,9 @@ export const onOutreachEmailApproved = onDocumentUpdated(
 );
 
 function bodyToHtml(body: string): string {
-  // If it already looks like HTML, pass through. Otherwise convert plain
-  // text with paragraph + line breaks.
-  if (/<\/?(p|div|br|html|body)/i.test(body)) return body;
+  // If it already looks like HTML, sanitize it before sending. Otherwise
+  // convert plain text with paragraph + line breaks.
+  if (/<\/?(p|div|br|html|body)/i.test(body)) return sanitizeEmailHtml(body);
   const escaped = body
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")

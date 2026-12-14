@@ -7,7 +7,8 @@
 
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { google, gmail_v1 } from "googleapis";
-import { db, getIntegrationConfig, verifyAdminEmail } from "./admin";
+import { db, getIntegrationConfig, verifyAdminToken } from "./admin";
+import { sanitizeEmailHtml } from "./html";
 import { CONFIG } from "./config";
 
 // ─── Types ───────────────────────────────────────────
@@ -182,7 +183,7 @@ function parseGmailMessage(msg: gmail_v1.Schema$Message): InboxMessage {
     subject,
     date: dateStr || new Date().toISOString(),
     preview,
-    bodyHtml: htmlBody || undefined,
+    bodyHtml: htmlBody ? sanitizeEmailHtml(htmlBody) : undefined,
     bodyText: textBody || undefined,
     seen: !labels.includes("UNREAD"),
     flagged: labels.includes("STARRED"),
@@ -200,14 +201,15 @@ export const fetchInbox = onCall(
     if (!request.auth) {
       throw new HttpsError("unauthenticated", "Must be logged in");
     }
-    verifyAdminEmail(request.auth.token.email);
+    verifyAdminToken(request.auth.token);
 
     const data = request.data as FetchInboxRequest;
     const folder = data.folder || "INBOX";
     const limit = Math.min(data.limit || 50, 100);
+    const filter = (data.filter || "").replace(/[\r\n]+/g, " ").trim().slice(0, 200);
 
-    const query = data.filter
-      ? `in:${folder.toLowerCase()} to:${data.filter}`
+    const query = filter
+      ? `in:${folder.toLowerCase()} to:${filter}`
       : `in:${folder.toLowerCase()}`;
 
     const gmail = await getGmailClient();
@@ -274,7 +276,7 @@ export const fetchEmailMessage = onCall(
     if (!request.auth) {
       throw new HttpsError("unauthenticated", "Must be logged in");
     }
-    verifyAdminEmail(request.auth.token.email);
+    verifyAdminToken(request.auth.token);
 
     const data = request.data as { uid?: string | number; folder?: string };
     if (!data.uid) throw new HttpsError("invalid-argument", "Missing uid");
@@ -296,7 +298,7 @@ export const fetchEmailMessage = onCall(
       const parsed = parseGmailMessage(msg.data);
 
       // Mark as read
-      if (parsed.seen) {
+      if (!parsed.seen) {
         await gmail.users.messages.modify({
           userId: "me",
           id: messageId,
@@ -320,7 +322,7 @@ export const listMailboxFolders = onCall(
     if (!request.auth) {
       throw new HttpsError("unauthenticated", "Must be logged in");
     }
-    verifyAdminEmail(request.auth.token.email);
+    verifyAdminToken(request.auth.token);
 
     const gmail = await getGmailClient();
 
@@ -389,12 +391,23 @@ export async function runInboxSync(): Promise<{ synced: number; repaired: number
 
       if (!existing.empty) {
         // Earlier syncs stored the whole header (`Name <addr>`) as
-        // `receivedBy`, which no admin filter could match. Rewriting the two
-        // address fields repairs history without touching the message body.
+        // `receivedBy`, which no admin filter could match, and stored raw
+        // Gmail HTML before ingest sanitisation existed. Rewriting both fields
+        // repairs history without duplicating the document.
         const doc = existing.docs[0];
         const stored = (doc.data().receivedBy || "").toLowerCase();
+        const repair: Record<string, string> = {};
         if (stored !== receivedBy) {
-          await doc.ref.update({ receivedBy, receivedByLabel });
+          repair.receivedBy = receivedBy;
+          repair.receivedByLabel = receivedByLabel;
+        }
+        const storedHtml = doc.data().bodyHtml || "";
+        const sanitizedHtml = parsed.bodyHtml || "";
+        if (parsed.bodyHtml && storedHtml !== sanitizedHtml) {
+          repair.bodyHtml = sanitizedHtml;
+        }
+        if (Object.keys(repair).length > 0) {
+          await doc.ref.update(repair);
           repaired++;
         }
         continue;
@@ -436,7 +449,7 @@ export const syncInboxToFirestore = onCall(
     if (!request.auth) {
       throw new HttpsError("unauthenticated", "Must be logged in");
     }
-    verifyAdminEmail(request.auth.token.email);
+    verifyAdminToken(request.auth.token);
 
     try {
       const { synced, repaired } = await runInboxSync();

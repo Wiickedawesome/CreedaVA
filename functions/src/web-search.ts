@@ -12,7 +12,7 @@
  */
 
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { db, getIntegrationConfig, verifyAdminEmail } from "./admin";
+import { db, getIntegrationConfig, verifyAdminToken } from "./admin";
 import { braveSearch } from "./brave-search";
 
 // ─── Types ───────────────────────────────────────────
@@ -62,7 +62,7 @@ export const webSearch = onCall<
 >(
   { region: "us-east4" },
   async (request) => {
-    verifyAdminEmail(request.auth?.token?.email);
+    verifyAdminToken(request.auth?.token);
 
     const { query, numResults = 5 } = request.data;
     if (!query || typeof query !== "string") {
@@ -106,7 +106,7 @@ export const competitorSearch = onCall<
 >(
   { region: "us-east4" },
   async (request) => {
-    verifyAdminEmail(request.auth?.token?.email);
+    verifyAdminToken(request.auth?.token);
 
     const targetCompetitors = request.data.competitor
       ? [request.data.competitor]
@@ -137,7 +137,7 @@ export const industryTrends = onCall<
 >(
   { region: "us-east4" },
   async (request) => {
-    verifyAdminEmail(request.auth?.token?.email);
+    verifyAdminToken(request.auth?.token);
 
     const [trends, keywords] = await Promise.all([
       runSearch("virtual assistant services industry trends 2026", 5),

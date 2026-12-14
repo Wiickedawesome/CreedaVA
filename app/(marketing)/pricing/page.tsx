@@ -1,5 +1,5 @@
 import { getPageSEO } from "@/lib/firebase/seo";
-import { breadcrumbJsonLd, serviceJsonLd } from "@/lib/utils/structured-data";
+import { breadcrumbJsonLd, jsonLdHtml, serviceJsonLd } from "@/lib/utils/structured-data";
 import { getDictionary } from "@/lib/i18n/get-dictionary";
 import { AICitationReadiness } from "@/components/seo/ai-citation-readiness";
 import { PricingContent } from "./pricing-content";
@@ -62,7 +62,7 @@ export default async function PricingPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(
+          __html: jsonLdHtml(
             serviceJsonLd({
               name: "Bilingual Virtual Assistant Plans",
               description:
@@ -75,7 +75,7 @@ export default async function PricingPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(
+          __html: jsonLdHtml(
             breadcrumbJsonLd([
               { name: "Home", href: "/" },
               { name: "Pricing", href: "/pricing" },

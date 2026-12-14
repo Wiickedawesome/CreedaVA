@@ -7,7 +7,7 @@
 
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { google } from "googleapis";
-import { db, getIntegrationConfig, verifyAdminEmail } from "./admin";
+import { db, getIntegrationConfig, verifyAdminToken } from "./admin";
 import { CONFIG } from "./config";
 
 // ─── Auth helper ─────────────────────────────────────
@@ -63,7 +63,7 @@ export const fetchBusinessReviews = onCall(
   // headroom problem that killed fetchAnalyticsReport in November.
   { region: "us-east4", memory: "512MiB" },
   async (request) => {
-    verifyAdminEmail(request.auth?.token?.email);
+    verifyAdminToken(request.auth?.token);
 
     const { auth, accountName, locationName } = await getBusinessClient();
     if (!locationName) {
@@ -120,7 +120,7 @@ export const fetchBusinessReviews = onCall(
 export const fetchBusinessInsights = onCall(
   { region: "us-east4", memory: CONFIG.DEFAULT_MEMORY },
   async (request) => {
-    verifyAdminEmail(request.auth?.token?.email);
+    verifyAdminToken(request.auth?.token);
 
     const { auth, locationName } = await getBusinessClient();
     if (!locationName) {

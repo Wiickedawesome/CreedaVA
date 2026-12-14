@@ -1,5 +1,5 @@
 import { getPageSEO } from "@/lib/firebase/seo";
-import { serviceJsonLd } from "@/lib/utils/structured-data";
+import { jsonLdHtml, serviceJsonLd } from "@/lib/utils/structured-data";
 import { getDictionary } from "@/lib/i18n/get-dictionary";
 import { ServicesContent } from "./services-content";
 import { AICitationReadiness } from "@/components/seo/ai-citation-readiness";
@@ -60,7 +60,7 @@ export default async function ServicesPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(serviceJsonLd({
+          __html: jsonLdHtml(serviceJsonLd({
             name: "Bilingual Virtual Assistant Services",
             description: "Full range of bilingual virtual assistant services — admin support, customer service, bookkeeping, social media management, and more.",
           })),

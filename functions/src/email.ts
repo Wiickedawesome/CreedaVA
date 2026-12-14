@@ -21,7 +21,7 @@
  */
 
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { db, getIntegrationConfig, getEmailTransport, verifyAdminEmail } from "./admin";
+import { db, getIntegrationConfig, getEmailTransport, verifyAdminToken } from "./admin";
 import { resolveSenderAddress, senderDisplayName } from "./business-emails";
 import { CONFIG } from "./config";
 
@@ -68,7 +68,7 @@ export const sendEmail = onCall(
     if (!request.auth) {
       throw new HttpsError("unauthenticated", "Must be logged in");
     }
-    verifyAdminEmail(request.auth.token.email);
+    verifyAdminToken(request.auth.token);
 
     const data = request.data as SendEmailRequest;
     if (!data.to || !data.subject || !data.html) {
@@ -124,9 +124,7 @@ export const sendBulkEmail = onCall(
     if (!request.auth) {
       throw new HttpsError("unauthenticated", "Must be logged in");
     }
-    if (!request.auth.token.email?.endsWith("@creedava.com")) {
-      throw new HttpsError("permission-denied", "Must be @creedava.com");
-    }
+    verifyAdminToken(request.auth.token);
 
     const data = request.data as BulkEmailRequest;
     if (!data.recipients?.length || !data.subject || !data.html) {

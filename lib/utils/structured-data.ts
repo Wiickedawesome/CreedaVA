@@ -4,7 +4,7 @@
  * Each function returns a plain JSON-LD object.  Render in a page via:
  *
  *   <script type="application/ld+json"
- *     dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+ *     dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }}
  *   />
  */
 
@@ -12,6 +12,24 @@ import { BUSINESS_PHONE_E164 } from "@/lib/constants/contact";
 import { DEFAULT_SENDER_ADDRESS } from "@/lib/constants/business-emails";
 
 const SITE = "https://creedava.com";
+
+/**
+ * Serialize JSON-LD for embedding inside a <script> element.
+ *
+ * Raw JSON.stringify can emit `</script>` from user-controlled strings (a
+ * forum title or post body, for example), closing the script element early and
+ * turning the rest of the payload into injected HTML. Escaping `<`, `>` and `&`
+ * keeps the payload inert while remaining valid JSON; the line-separator
+ * escapes protect older JavaScript parsers.
+ */
+export function jsonLdHtml(data: unknown): string {
+  return JSON.stringify(data)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
 
 /**
  * Stable entity id for the company.

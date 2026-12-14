@@ -1,6 +1,6 @@
 import { getDictionary } from "@/lib/i18n/get-dictionary";
 import { AICitationReadiness } from "@/components/seo/ai-citation-readiness";
-import { contactPageJsonLd } from "@/lib/utils/structured-data";
+import { contactPageJsonLd, jsonLdHtml } from "@/lib/utils/structured-data";
 import { ContactContent } from "./contact-content";
 
 export const revalidate = 3600;
@@ -55,7 +55,7 @@ export default async function ContactPage() {
           was described as a generic WebPage. */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(contactPageJsonLd()) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdHtml(contactPageJsonLd()) }}
       />
       <ContactContent t={t} />
       <AICitationReadiness
