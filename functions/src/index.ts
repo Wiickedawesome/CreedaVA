@@ -5,6 +5,23 @@
  * These run alongside the Firebase client SDK (Firestore, Auth, AI, Data Connect).
  */
 
+import { setGlobalOptions } from "firebase-functions/v2";
+import { CONFIG } from "./config";
+
+/**
+ * Applies to every function exported below that does not set its own value.
+ *
+ * Without this, anything that omits `memory` inherits the platform default of
+ * 256MiB — which is already below this runtime's floor. Measured 2026-12-14:
+ * `firebase-admin` 13 + `firebase-functions` 7 + `nodemailer` 10 exceed 256MiB
+ * at module load, so the container is killed before any handler runs. That is
+ * what silently swallowed every booking notification email.
+ *
+ * Declaring it here means a new function cannot reintroduce the outage by
+ * forgetting an option object.
+ */
+setGlobalOptions({ memory: CONFIG.DEFAULT_MEMORY });
+
 // Email
 export { sendEmail, sendBulkEmail } from "./email";
 

@@ -143,7 +143,7 @@ function bookingToEvent(booking: BookingData): calendar_v3.Schema$Event {
 // ─── Auto-sync on booking creation ───────────────────
 
 export const syncBookingToCalendar = onDocumentCreated(
-  { document: "bookings/{bookingId}", region: "us-east4" },
+  { document: "bookings/{bookingId}", region: "us-east4", memory: CONFIG.DEFAULT_MEMORY },
   async (event) => {
     const snapshot = event.data;
     if (!snapshot) return;
@@ -185,7 +185,7 @@ export const syncBookingToCalendar = onDocumentCreated(
 // ─── Update calendar event when booking changes ──────
 
 export const updateCalendarOnBookingChange = onDocumentUpdated(
-  { document: "bookings/{bookingId}", region: "us-east4" },
+  { document: "bookings/{bookingId}", region: "us-east4", memory: CONFIG.DEFAULT_MEMORY },
   async (event) => {
     const after = event.data?.after?.data() as BookingData & {
       googleCalendarEventId?: string;

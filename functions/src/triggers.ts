@@ -72,7 +72,7 @@ export const onNewLead = onDocumentCreated(
 // Sends admin notification + auto-reply to the contact
 
 export const onNewContact = onDocumentCreated(
-  { document: "contacts/{contactId}", region: "us-east4" },
+  { document: "contacts/{contactId}", region: "us-east4", memory: CONFIG.DEFAULT_MEMORY },
   async (event) => {
     const data = event.data?.data();
     if (!data) return;
@@ -197,7 +197,7 @@ async function deliverQueuedEmail(
 
 /** An email document saved already `queued` — the booking-form path. */
 export const onEmailCreatedQueued = onDocumentCreated(
-  { document: "emails/{emailId}", region: "us-east4" },
+  { document: "emails/{emailId}", region: "us-east4", memory: CONFIG.DEFAULT_MEMORY },
   async (event) => {
     const created = event.data?.data();
     if (created?.status !== "queued") return;
@@ -207,7 +207,7 @@ export const onEmailCreatedQueued = onDocumentCreated(
 
 /** An existing draft flipped to `queued` — the admin-compose path. */
 export const onEmailQueued = onDocumentUpdated(
-  { document: "emails/{emailId}", region: "us-east4" },
+  { document: "emails/{emailId}", region: "us-east4", memory: CONFIG.DEFAULT_MEMORY },
   async (event) => {
     const before = event.data?.before?.data();
     const after = event.data?.after?.data();
@@ -224,7 +224,7 @@ export const onEmailQueued = onDocumentUpdated(
 // Auto-send a confirmation email when a booking is confirmed
 
 export const onBookingConfirmed = onDocumentUpdated(
-  { document: "bookings/{bookingId}", region: "us-east4" },
+  { document: "bookings/{bookingId}", region: "us-east4", memory: CONFIG.DEFAULT_MEMORY },
   async (event) => {
     const before = event.data?.before?.data();
     const after = event.data?.after?.data();

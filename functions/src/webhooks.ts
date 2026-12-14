@@ -250,7 +250,7 @@ const corsHandler = cors({
 // ─── Google Forms / Generic Form Webhook ─────────────
 
 export const handleFormWebhook = onRequest(
-  { region: "us-east4", memory: "256MiB", timeoutSeconds: 30 },
+  { region: "us-east4", memory: CONFIG.DEFAULT_MEMORY, timeoutSeconds: 30 },
   (req, res) => {
     corsHandler(req, res, async () => {
       if (req.method !== "POST") {

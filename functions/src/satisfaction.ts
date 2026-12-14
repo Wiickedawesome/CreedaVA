@@ -11,6 +11,7 @@
 
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { db } from "./admin";
+import { CONFIG } from "./config";
 
 interface SubmitSatisfactionRequest {
   token: string;
@@ -19,7 +20,7 @@ interface SubmitSatisfactionRequest {
 }
 
 export const submitSatisfaction = onCall(
-  { region: "us-east4", memory: "256MiB" },
+  { region: "us-east4", memory: CONFIG.DEFAULT_MEMORY },
   async (request) => {
     // No auth check — this is a public endpoint for customers
     const { token, ratings, comment } = request.data as SubmitSatisfactionRequest;

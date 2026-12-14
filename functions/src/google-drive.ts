@@ -8,6 +8,7 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { google } from "googleapis";
 import { db, getIntegrationConfig, verifyAdminEmail } from "./admin";
+import { CONFIG } from "./config";
 
 // ─── Auth helper ─────────────────────────────────────
 
@@ -48,7 +49,7 @@ async function getDriveClient() {
 // ─── List Files in Root Folder ───────────────────────
 
 export const listDriveFiles = onCall(
-  { region: "us-east4", memory: "256MiB" },
+  { region: "us-east4", memory: CONFIG.DEFAULT_MEMORY },
   async (request) => {
     verifyAdminEmail(request.auth?.token?.email);
 

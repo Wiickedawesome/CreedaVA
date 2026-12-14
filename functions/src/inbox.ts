@@ -8,6 +8,7 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { google, gmail_v1 } from "googleapis";
 import { db, getIntegrationConfig, verifyAdminEmail } from "./admin";
+import { CONFIG } from "./config";
 
 // ─── Types ───────────────────────────────────────────
 
@@ -268,7 +269,7 @@ export const fetchInbox = onCall(
 // ─── Fetch Single Email ──────────────────────────────
 
 export const fetchEmailMessage = onCall(
-  { region: "us-east4", memory: "256MiB", timeoutSeconds: 30 },
+  { region: "us-east4", memory: CONFIG.DEFAULT_MEMORY, timeoutSeconds: 30 },
   async (request) => {
     if (!request.auth) {
       throw new HttpsError("unauthenticated", "Must be logged in");
@@ -314,7 +315,7 @@ export const fetchEmailMessage = onCall(
 // ─── List Mailbox Labels (replaces IMAP folders) ─────
 
 export const listMailboxFolders = onCall(
-  { region: "us-east4", memory: "256MiB", timeoutSeconds: 15 },
+  { region: "us-east4", memory: CONFIG.DEFAULT_MEMORY, timeoutSeconds: 15 },
   async (request) => {
     if (!request.auth) {
       throw new HttpsError("unauthenticated", "Must be logged in");

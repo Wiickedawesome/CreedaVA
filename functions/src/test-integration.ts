@@ -10,6 +10,7 @@ import { defineSecret } from "firebase-functions/params";
 import { google } from "googleapis";
 import * as nodemailer from "nodemailer";
 import { db, getIntegrationConfig, verifyAdminEmail } from "./admin";
+import { CONFIG } from "./config";
 import { toGA4PropertyResourceName } from "./google-analytics-property";
 
 // Bound so testGemini sees process.env.GEMINI_API_KEY at runtime.
@@ -280,7 +281,7 @@ const TESTS: Record<string, (config: Record<string, string>) => Promise<string>>
 // ─── Main Cloud Function ─────────────────────────────
 
 export const testIntegration = onCall(
-  { region: "us-east4", timeoutSeconds: 30, memory: "256MiB", secrets: [GEMINI_API_KEY] },
+  { region: "us-east4", timeoutSeconds: 30, memory: CONFIG.DEFAULT_MEMORY, secrets: [GEMINI_API_KEY] },
   async (request): Promise<TestResult> => {
     verifyAdminEmail(request.auth?.token?.email);
 

@@ -17,6 +17,7 @@ import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { FieldValue } from "firebase-admin/firestore";
 import { db } from "./admin";
+import { CONFIG } from "./config";
 import { runSeoAgent, type RunOutcome } from "./seo-agent";
 import { GEMINI_API_KEY, UNSPLASH_ACCESS_KEY } from "./seo/params";
 import { ALLOWED_ADMIN_DOMAIN, VALID_SKILLS, type AgentSkill } from "./seo/types";
@@ -146,7 +147,7 @@ async function appendRunResultToConversation(
  * request document for its terminal status.
  */
 export const seoAgentRequestRun = onCall(
-  { region: REGION, memory: "256MiB", timeoutSeconds: 60 },
+  { region: REGION, memory: CONFIG.DEFAULT_MEMORY, timeoutSeconds: 60 },
   async (req) => {
     const email = req.auth?.token?.email;
     const uid = req.auth?.uid;

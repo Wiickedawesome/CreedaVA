@@ -13,8 +13,18 @@ export const CONFIG = {
   /** GA4 Property ID (numeric, e.g., "524822766") */
   GA4_PROPERTY_ID: "524822766" as const,
 
-  /** Default memory allocation for callable functions */
-  DEFAULT_MEMORY: "256MiB" as const,
+  /**
+   * Default memory allocation for every function.
+   *
+   * 256MiB was never enough: measured 2026-12-13/14, `firebase-admin` 13 +
+   * `firebase-functions` 7 + `nodemailer` 10 already exceed it at module load,
+   * so EVERY function died with "Memory limit of 256 MiB exceeded" before it
+   * could run a line of handler code — including `onEmailCreatedQueued`, which
+   * is why booking notification emails were silently never sent for months.
+   * Confirmed sufficient: every function already at 512MiB appears in none of
+   * the OOM logs, while every 256MiB one does.
+   */
+  DEFAULT_MEMORY: "512MiB" as const,
 
   /** Default timeout for callable functions (seconds) */
   DEFAULT_TIMEOUT: 60,

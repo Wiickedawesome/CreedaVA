@@ -23,6 +23,7 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { db, getIntegrationConfig, getEmailTransport, verifyAdminEmail } from "./admin";
 import { resolveSenderAddress, senderDisplayName } from "./business-emails";
+import { CONFIG } from "./config";
 
 // ─── Types ───────────────────────────────────────────
 
@@ -61,7 +62,7 @@ async function getTransport() {
 // ─── Send Single Email ──────────────────────────────
 
 export const sendEmail = onCall(
-  { region: "us-east4", memory: "256MiB" },
+  { region: "us-east4", memory: CONFIG.DEFAULT_MEMORY },
   async (request) => {
     // Verify auth
     if (!request.auth) {
