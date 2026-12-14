@@ -113,12 +113,18 @@ const CONNECT_SRC_HOSTS = [
   // Free IP-geo lookup used by the Firestore analytics tracker.
   "https://ipapi.co",
   "https://us-east4-creeda-va.cloudfunctions.net",
-  "https://www.google-analytics.com",
-  "https://region1.google-analytics.com",
+  // GA4 / gtag collection, incl. regional collect hosts.
+  "https://google-analytics.com",
+  "https://*.google-analytics.com",
+  "https://analytics.google.com",
+  "https://*.analytics.google.com",
   "https://www.googletagmanager.com",
   "https://www.google.com",
   "https://www.recaptcha.net",
+  // Google Ads conversion + remarketing beacons.
   "https://googleads.g.doubleclick.net",
+  "https://stats.g.doubleclick.net",
+  "https://ad.doubleclick.net",
   "https://www.googleadservices.com",
   "https://pagead2.googlesyndication.com",
 ];
