@@ -802,7 +802,6 @@ const en = {
     closingDesc:
       "Bring one active listing and one week of inquiries. We will walk through how the work would be split before you commit to anything.",
     closingCta: "Book a free consultation",
-    relatedLabel: "Other sectors",
   },
 
   // ─── Services: Insurance ───────────────────
@@ -932,7 +931,6 @@ const en = {
     closingDesc:
       "Bring one certificate request and one renewal cycle. We will walk through how the work would be split before you commit to anything.",
     closingCta: "Book a free consultation",
-    relatedLabel: "Other sectors",
   },
 
   // ─── Services: Legal ───────────────────────
@@ -1061,7 +1059,6 @@ const en = {
     closingDesc:
       "Bring one active matter and one week of deadlines. We will walk through how the work would be split before you commit to anything.",
     closingCta: "Book a free consultation",
-    relatedLabel: "Other sectors",
   },
 
   // Sector landing page at /services/small-business. Copy mirrors
@@ -1195,7 +1192,6 @@ const en = {
     closingDesc:
       "Bring one week of the work that keeps slipping — the inbox, a spreadsheet, an unpaid invoice — and we will walk through how it would be split before you commit to anything.",
     closingCta: "Book a free consultation",
-    relatedLabel: "Other sectors",
   },
 
   // ─── Pricing ───────────────────────────────

@@ -793,7 +793,6 @@ const es: Dictionary = {
     closingDesc:
       "Trae una propiedad activa y una semana de consultas. Revisaremos c\u00f3mo se dividir\u00eda el trabajo antes de que te comprometas a nada.",
     closingCta: "Agenda una consulta gratuita",
-    relatedLabel: "Otros sectores",
   },
 
   // ─── Services: Insurance ───────────────────
@@ -922,7 +921,6 @@ const es: Dictionary = {
     closingDesc:
       "Trae una solicitud de certificado y un ciclo de renovaci\u00f3n. Revisaremos c\u00f3mo se dividir\u00eda el trabajo antes de que te comprometas a nada.",
     closingCta: "Agenda una consulta gratuita",
-    relatedLabel: "Otros sectores",
   },
 
   // ─── Services: Legal ───────────────────────
@@ -1051,7 +1049,6 @@ const es: Dictionary = {
     closingDesc:
       "Trae un asunto activo y una semana de plazos. Revisaremos c\u00f3mo se dividir\u00eda el trabajo antes de que te comprometas a nada.",
     closingCta: "Agenda una consulta gratuita",
-    relatedLabel: "Otros sectores",
   },
 
   // Página de sector en /services/small-business. Espejo del bloque en inglés:
@@ -1177,7 +1174,6 @@ const es: Dictionary = {
     closingDesc:
       "Trae una semana del trabajo que se sigue posponiendo — la bandeja, una hoja de cálculo, una factura sin pagar — y revisaremos cómo se dividiría antes de que te comprometas a nada.",
     closingCta: "Agenda una consulta gratuita",
-    relatedLabel: "Otros sectores",
   },
 
   // ─── Pricing ───────────────────────────────
