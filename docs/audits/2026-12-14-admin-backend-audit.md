@@ -360,3 +360,9 @@ All code findings are fixed and deployed:
    401 `Invalid API key` for missing/wrong keys.
 5. The next scheduled inbox sync repairs stored `bodyHtml` automatically; a manual
    `syncInboxToFirestore` call does it immediately.
+6. Follow-up `c5d2733` restored the App Check token exchange host in the CSP
+   (found when the connected admin dashboard logged CSP violations), slimmed the
+   related-posts RSC payload, and was deployed as `build-2026-12-14-014`.
+7. Crashlytics browser source maps for app version 1.0.1 were uploaded from
+   `c5d2733` (`npm run crashlytics:sourcemaps` — 653 files, 0 failed) and
+   removed from the local `.next`.
