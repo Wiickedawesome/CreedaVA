@@ -240,9 +240,11 @@ All edits are in `/home/wicked/Projects/CreedaVA-audit`; the main working tree i
 - **B4 — Server GA4 dead.** `lib/server/ga4.ts` reads `process.env.GA4_API_SECRET`
   first and falls back to Firestore; `apphosting.yaml` maps `GA4_API_SECRET` to
   Secret Manager secret `integration-google-analytics-api-secret`.
-  **Deploy note:** confirm the App Hosting runtime service account has
-  `secretAccessor` on that secret (functions SA was granted; App Hosting SA must be
-  checked before the next rollout).
+  **Deploy note (resolved 2026-12-14):** the App Hosting backend also needs the
+  App Hosting service agent (`service-53722795216@gcp-sa-firebaseapphosting.iam.gserviceaccount.com`)
+  to resolve the secret during build — `firebase apphosting:secrets:grantaccess
+  integration-google-analytics-api-secret --backend creeda-va-host` set the
+  required bindings.
 
 ### Should-fix
 
@@ -330,19 +332,20 @@ All edits are in `/home/wicked/Projects/CreedaVA-audit`; the main working tree i
 - `functions/__tests__/html.test.ts` (new, 3 tests)
 - `scripts/forum-rules-check.mjs` (6 new rules assertions)
 
-### Remaining deployment steps (not code)
+### Deployment (completed 2026-12-14)
 
-All code findings are fixed. What remains is operational:
+All code findings are fixed and deployed:
 
-1. Commit the worktree changes and get them onto `main` (nothing is committed or
-   pushed yet; main is still at `5597832`).
-2. Grant the App Hosting runtime SA
-   `firebase-app-hosting-compute@creeda-va.iam.gserviceaccount.com` the
-   `roles/secretmanager.secretAccessor` role on
-   `integration-google-analytics-api-secret` — currently only
-   `53722795216-compute@` (functions SA) has it, so B4 would fail at runtime.
-3. Deploy functions + Firestore rules + App Hosting rollout
-   (`firebase deploy --only functions,firestore:rules --project creeda-va` plus
-   the rollout).
-4. The next scheduled inbox sync repairs stored `bodyHtml` automatically; a
-   manual `syncInboxToFirestore` call does it immediately.
+1. Committed as `f60374f` and pushed to `main` (fast-forward from `5597832`).
+2. IAM: `firebase apphosting:secrets:grantaccess integration-google-analytics-api-secret
+   --backend creeda-va-host` granted the App Hosting service agent viewer/versionManager
+   and the runtime SA `secretAccessor`; the first auto-build failed before this grant,
+   the retry succeeded.
+3. `firebase deploy --only functions,firestore:rules --project creeda-va` completed
+   (all 52 functions updated, rules compiled and released).
+4. App Hosting rollout `rollout-2026-12-14-012` / `build-2026-12-14-012` SUCCEEDED on
+   commit `f60374f`. Live checks: `https://creedava.com` serves the new CSP
+   (`default-src 'self'`, allowlisted `connect-src`), and `handleFormWebhook` returns
+   401 `Invalid API key` for missing/wrong keys.
+5. The next scheduled inbox sync repairs stored `bodyHtml` automatically; a manual
+   `syncInboxToFirestore` call does it immediately.
