@@ -3,9 +3,10 @@
 **Status:** deployed. Hydration fix commit `578a5dd` → App Hosting
 `build-2026-12-16-005` (`rollout-2026-12-16-005` SUCCEEDED). Follow-up fix and
 version bump `5ed6ef8` → `build-2026-12-16-007` (`rollout-2026-12-16-007`
-SUCCEEDED), live on `creeda-va-host-build-2026-12-16-007` at 100% traffic.
-Source maps uploaded for both releases (558 files each; version `1.0.2` for
-the follow-up).
+SUCCEEDED), the code release currently serving. Docs-only pushes (`3693f49`
+build 006, `fec44b0` build 008, and later doc commits) roll forward
+automatically with the same bundle. Source maps uploaded for both releases
+(558 files each; version `1.0.2` for the follow-up).
 
 ---
 
