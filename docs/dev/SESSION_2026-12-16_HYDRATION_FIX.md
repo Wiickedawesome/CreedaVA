@@ -1,9 +1,11 @@
 # 2026-12-16 — React #418 hydration fix (post dates, forum relative time)
 
-**Status:** deployed. Commit `578a5dd` → App Hosting `build-2026-12-16-005`,
-rollout `rollout-2026-12-16-005` SUCCEEDED, 100% traffic on
-`creeda-va-host-build-2026-12-16-005`. Source maps uploaded (558 files,
-`--app-version 1.0.1`).
+**Status:** deployed. Hydration fix commit `578a5dd` → App Hosting
+`build-2026-12-16-005` (`rollout-2026-12-16-005` SUCCEEDED). Follow-up fix and
+version bump `5ed6ef8` → `build-2026-12-16-007` (`rollout-2026-12-16-007`
+SUCCEEDED), live on `creeda-va-host-build-2026-12-16-007` at 100% traffic.
+Source maps uploaded for both releases (558 files each; version `1.0.2` for
+the follow-up).
 
 ---
 
@@ -99,8 +101,15 @@ Firestore read failed. That exposed a pre-existing behavior: on read failure
 set `thread` to `null`, replacing the server-rendered content with
 "No posts yet" / "Thread not found".
 
-**Fixed in follow-up commit** (see below): failed refetches now keep the
-already-rendered server content; only a successful empty/not-found response
-clears it. `loadReplies` likewise keeps replies instead of clearing them.
-Covered by `__tests__/app/forum/forum-fallback.test.tsx`. `package.json` version
-bumped `1.0.1` → `1.0.2` so Crashlytics labels this release separately.
+**Fixed in follow-up commit `5ed6ef8`** (deployed as `build-2026-12-16-007`):
+failed refetches now keep the already-rendered server content; only a
+successful empty/not-found response clears it. `loadReplies` likewise keeps
+replies instead of clearing them. Covered by
+`__tests__/app/forum/forum-fallback.test.tsx` (2 tests). `package.json` and
+`package-lock.json` bumped `1.0.1` → `1.0.2`, so Crashlytics labels this
+release separately; source maps uploaded with `--app-version 1.0.2`.
+
+Post-deploy live check in headless Chromium (`America/New_York`): `/forum`,
+`/forum/tPYg3AO5YiyhSeALm2t0`, and the new post all return 200 with no
+`pageerror`; even with the App Check exchange returning 403, the SSR thread
+stays on screen after hydration (304d ago).
