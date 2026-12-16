@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
-import { trackEvent } from "@/lib/firebase/analytics";
+import { trackEvent, getGa4ClientId } from "@/lib/firebase/analytics";
 import type { Dictionary } from "@/lib/i18n";
 
 /**
@@ -150,6 +150,9 @@ export function ContactForm({ copy }: { copy: ContactCopy }): ReactNode {
           company: fd.get("company") || "",
           message: fd.get("message"),
           source: "contact-page",
+          // Already tracked in the browser below when gtag is alive; lets
+          // /api/contact skip its server-side fallback so one lead isn't two events.
+          ga4ClientId: getGa4ClientId(),
         }),
       });
       if (!res.ok) throw new Error("Failed to send");
@@ -172,7 +175,6 @@ export function ContactForm({ copy }: { copy: ContactCopy }): ReactNode {
   return (
     <form
       onSubmit={handleSubmit}
-      data-analytics-form="contact"
       className="space-y-8"
     >
       <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">

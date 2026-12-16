@@ -26,6 +26,10 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const { firstName, lastName, email, phone, company, message, source } = body;
+    // Set by the browser when gtag loaded (GA4 client id from the `_ga` cookie).
+    // Its presence means the browser fires `form_submission` itself, so the
+    // server-side hit below must not fire as well.
+    const ga4ClientId = typeof body.ga4ClientId === "string" ? body.ga4ClientId.slice(0, 64) : "";
 
     const name = str(`${firstName ?? ""} ${lastName ?? ""}`, MAX_LEN.name);
     const cleanEmail = str(email, MAX_LEN.email).toLowerCase();
@@ -60,13 +64,16 @@ export async function POST(req: NextRequest) {
       updatedAt: FieldValue.serverTimestamp(),
     });
 
-    // Server-side event so the lead is measurable even when the visitor's
-    // browser blocks the gtag hit (see lib/server/ga4.ts).
-    await sendGa4ServerEvent("form_submission", {
-      formName: "contact",
-      source: typeof source === "string" ? source.slice(0, 50) : "contact-page",
-      lead_id: leadRef.id,
-    });
+    // Server-side fallback only, for visitors whose browser blocks the gtag hit
+    // (see lib/server/ga4.ts). With gtag alive the browser sends the event with
+    // the real GA4 client id; sending both counted one lead as two.
+    if (!ga4ClientId) {
+      await sendGa4ServerEvent("form_submission", {
+        formName: "contact",
+        source: typeof source === "string" ? source.slice(0, 50) : "contact-page",
+        lead_id: leadRef.id,
+      });
+    }
 
     return NextResponse.json({ success: true });
   } catch (err) {

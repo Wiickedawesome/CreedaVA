@@ -143,6 +143,23 @@ export async function logFirestoreEvent(
 }
 
 /**
+ * Read the GA4 client id from the `_ga` cookie (`GA1.<n>.<random>.<ts>` →
+ * `<random>.<ts>`).
+ *
+ * `_ga` is written by gtag.js, so a non-empty value means the browser has the
+ * real GA4 user id AND gtag actually loaded. Callers pass it to the API routes
+ * so the server-side Measurement Protocol event is only sent as a fallback
+ * when the browser could not send its own hit (ad blocker, consent tool) —
+ * without this, every booking counted twice: once from gtag with the real
+ * client id, once from the server with a random one.
+ */
+export function getGa4ClientId(): string {
+  if (typeof document === "undefined") return "";
+  const match = document.cookie.match(/(?:^|;\s*)_ga=GA\d+\.\d+\.(\d+\.\d+)/);
+  return match?.[1] ?? "";
+}
+
+/**
  * Record an event in both GA4 and Firestore.
  *
  * Not used for `page_view` — see `logFirestoreEvent` for why.

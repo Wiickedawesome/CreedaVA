@@ -80,6 +80,10 @@ export async function POST(req: NextRequest) {
     const cleanTime = clamp(time, MAX_LEN.time);
     const cleanNotes = clamp(notes, MAX_LEN.notes);
     const cleanSource = typeof source === "string" ? source.slice(0, 50) : "join-page";
+    // Set by the browser when gtag loaded (it reads its GA4 client id from the
+    // `_ga` cookie). Its presence means the browser fires `booking_confirmed`
+    // itself, so the server-side hit below must not fire as well.
+    const ga4ClientId = typeof body.ga4ClientId === "string" ? body.ga4ClientId.slice(0, 64) : "";
 
     // Write the booking document
     const bookingRef = await adminDb.collection("bookings").add({
@@ -140,17 +144,18 @@ export async function POST(req: NextRequest) {
       createdAt: FieldValue.serverTimestamp(),
     });
 
-    // Server-side conversion. The browser also fires `booking_confirmed` through
-    // gtag, but that hit is lost whenever an ad blocker or a flaky connection
-    // aborts it — measured 2026-12-14: four bookings, zero GA4 events, so Google
-    // Ads never learned a conversion had happened. This path has no browser in
-    // it. Both send the same event name, so the GA4 key event and the Ads import
-    // are unchanged.
-    await sendGa4ServerEvent("booking_confirmed", {
-      service: cleanService,
-      source: cleanSource,
-      booking_id: bookingRef.id,
-    });
+    // Server-side fallback only. When gtag is alive the browser sends
+    // `booking_confirmed` with the real GA4 client id; this path exists for
+    // browsers where that hit is lost (ad blocker / flaky connection — measured
+    // 2026-12-14: four bookings, zero GA4 events). Firing both counted one
+    // booking as two conversions in GA4 and in Ads (measured 2026-12-16).
+    if (!ga4ClientId) {
+      await sendGa4ServerEvent("booking_confirmed", {
+        service: cleanService,
+        source: cleanSource,
+        booking_id: bookingRef.id,
+      });
+    }
 
     return NextResponse.json({ success: true });
   } catch (err) {

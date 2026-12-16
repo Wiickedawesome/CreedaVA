@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/marketing/primitives";
+import { trackEvent, getGa4ClientId } from "@/lib/firebase/analytics";
 
 interface Props {
   ctaText: string;
@@ -37,10 +38,17 @@ export default function LpContactForm({ ctaText, pageSlug }: Props) {
           company: fd.get("company") || "",
           message: fd.get("message") || "",
           source: `landing-page:${pageSlug}`,
+          // See contact-form.tsx: the server only sends its GA4 fallback when
+          // the browser could not (no `_ga` cookie → gtag did not load).
+          ga4ClientId: getGa4ClientId(),
         }),
       });
 
       if (!res.ok) throw new Error("Submission failed");
+      void trackEvent("form_submission", window.location.pathname, {
+        formName: "landing-page",
+        source: `landing-page:${pageSlug}`,
+      });
       setSubmitted(true);
     } catch {
       setError("Something went wrong. Please try again or email us directly.");
@@ -78,7 +86,7 @@ export default function LpContactForm({ ctaText, pageSlug }: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit} data-analytics-form="landing-page" className="max-w-md mx-auto space-y-4 text-left">
+    <form onSubmit={handleSubmit} className="max-w-md mx-auto space-y-4 text-left">
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="block text-sm font-medium text-mk-ink-soft mb-1">Name *</label>

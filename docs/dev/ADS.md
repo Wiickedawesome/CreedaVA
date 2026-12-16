@@ -152,15 +152,22 @@ account already stored in `integrations/google-analytics`
 The Admin API answers on **`v1beta` and `v1alpha`** for `keyEvents` and
 `googleAdsLinks`.
 
-- **GA4 key events: exactly two** — `purchase` (2026-02-15) and
-  `form_submission` (2026-11-29), both `ONCE_PER_EVENT`.
+- **GA4 key events: three** — `purchase` (2026-02-15), `form_submission`
+  (2026-11-29) and `booking_confirmed` (2026-12-13, `ONCE_PER_EVENT`).
 - **GA4 → Ads link is live**: `properties/524822766/googleAdsLinks/16442110064`
   → customer `2765629627`, `adsPersonalizationEnabled: true`.
-- **The site emits `form_submission`** from
-  `components/layout/global-analytics.tsx` (delegated on
-  `<form data-analytics-form>`), `contact-form.tsx:156`, and
-  `join-content.tsx:437`. No `ads_conversion_*` event name exists anywhere in
-  the repo.
+- **The site emits `form_submission`** from `contact-form.tsx`, `join-content.tsx`
+  and `lp-contact-form.tsx`, each only after the submit succeeded, and
+  `booking_confirmed` from `join-content.tsx`. No `ads_conversion_*` event name
+  exists anywhere in the repo.
+- **One hit per event (fixed 2026-12-16).** Every lead form used to double count:
+  the delegated `<form data-analytics-form>` listener in `global-analytics.tsx`
+  fired a second `form_submission` on the submit event itself (failed submits
+  included), and `/api/booking` + `/api/contact` sent a server-side Measurement
+  Protocol copy even when the browser's gtag hit had landed. The listener is
+  gone and the routes only send their server hit when the browser has no `_ga`
+  cookie (`getGa4ClientId()` in `lib/firebase/analytics.ts`, passed as
+  `ga4ClientId`) — i.e. only as the ad-blocker fallback.
 
 ### Traffic, last 30 days (2026-11-14 → 2026-12-13)
 

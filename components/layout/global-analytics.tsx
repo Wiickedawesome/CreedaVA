@@ -10,9 +10,11 @@
  *   - scroll_depth      (25 / 50 / 75 / 100 thresholds, once per page)
  *   - outbound_click    (any <a href> off creedava.com)
  *   - cta_click         (any element with data-analytics-cta="…")
- *   - form_submission   (any <form data-analytics-form="…">) — page-level
- *                       trackEvent calls remain authoritative for the
- *                       contact/join forms which carry richer payloads.
+ *
+ * `form_submission` is deliberately not captured here: the lead forms
+ * (contact, join, landing page) fire it themselves after a successful
+ * submit, which this listener could not know — it only saw the submit event,
+ * so it also counted failed submissions.
  *
  * Designed to never throw. App Check enforcement on Firestore means a
  * failed trackEvent silently drops; that's expected and acceptable.
@@ -125,21 +127,6 @@ export function GlobalAnalytics() {
 
     document.addEventListener("click", onClick, { capture: true });
     return () => document.removeEventListener("click", onClick, { capture: true } as EventListenerOptions);
-  }, []);
-
-  // ─── form_submission (delegated, opt-in via data-analytics-form) ──
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    function onSubmit(e: SubmitEvent) {
-      const form = e.target as HTMLFormElement | null;
-      if (!form || !form.matches("form[data-analytics-form]")) return;
-      const name = form.getAttribute("data-analytics-form") || "form";
-      void trackEvent("form_submission", window.location.pathname, {
-        form: name,
-      });
-    }
-    document.addEventListener("submit", onSubmit, { capture: true });
-    return () => document.removeEventListener("submit", onSubmit, { capture: true } as EventListenerOptions);
   }, []);
 
   return null;

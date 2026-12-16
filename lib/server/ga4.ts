@@ -7,9 +7,17 @@
  * vanishes. Measured 2026-12-14: four real bookings produced four Firestore
  * rows and **zero** GA4 events, so Google Ads had nothing to bid on.
  *
- * These events are now also sent from the API route that recorded the booking,
- * where no browser is involved. Same event names as the client, so the existing
+ * These events are now sent from the API route that recorded the booking, where
+ * no browser is involved. Same event names as the client, so the existing
  * GA4 key events and the GA4 → Ads import keep working unchanged.
+ *
+ * **Fallback only (2026-12-16).** Each route checks the `ga4ClientId` the page
+ * passes (read from the browser's `_ga` cookie). When it is present gtag loaded
+ * and the browser sends the event itself with the real GA4 user id, so the
+ * server does NOT send — sending both counted one booking as two conversions
+ * (measured 2026-12-16: one booking, `booking_confirmed` = 2 in GA4 realtime).
+ * No client id means the browser could not send (ad blocker / consent tool), so
+ * this path is the only one left.
  *
  * Config comes from Firestore `integrations/google-analytics` (non-secret
  * fields such as measurementId) plus the GA4_API_SECRET env var, which App

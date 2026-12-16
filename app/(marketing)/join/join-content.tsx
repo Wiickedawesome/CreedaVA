@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { Container } from "@/components/ui";
-import { trackEvent } from "@/lib/firebase/analytics";
+import { trackEvent, getGa4ClientId } from "@/lib/firebase/analytics";
 import { getAppCheckHeaders } from "@/lib/firebase/app-check";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n/context";
@@ -433,6 +433,10 @@ export function JoinContent({
           time: selectedTime,
           notes: form.notes,
           source: "join-page",
+          // Lets /api/booking skip its server-side GA4 fallback: when this cookie
+          // exists gtag loaded and fires `booking_confirmed` itself, so sending
+          // both would count one booking twice in GA4 and in Ads.
+          ga4ClientId: getGa4ClientId(),
         }),
       });
       if (!res.ok) throw new Error("Failed");
@@ -644,7 +648,7 @@ export function JoinContent({
 
               {/* ── Step 2: details ───────────────────────────────────── */}
               {step === 2 && (
-                <form onSubmit={handleSubmit} data-analytics-form="join">
+                <form onSubmit={handleSubmit}>
                   <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-mk-line px-5 py-5 sm:px-8">
                     <div>
                       <h2 className="font-display text-[1.2rem] font-extrabold leading-tight tracking-[-0.02em] text-mk-ink">
