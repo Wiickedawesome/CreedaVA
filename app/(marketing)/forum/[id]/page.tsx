@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import { adminDb, canUseAdminDb } from "@/lib/firebase-admin";
 import { pageAlternates } from "@/lib/firebase/seo";
-import { loadForumThread } from "@/lib/firebase/forum-server";
+import { forumServerNow, loadForumThread } from "@/lib/firebase/forum-server";
 import { forumPostingJsonLd, jsonLdHtml } from "@/lib/utils/structured-data";
 import ForumThreadContent from "./thread-content";
 
@@ -86,7 +86,7 @@ export default async function ForumThreadPage({ params }: Props) {
           }}
         />
       )}
-      <ForumThreadContent id={id} initialThread={thread} />
+      <ForumThreadContent id={id} initialThread={thread} initialNow={forumServerNow()} />
     </>
   );
 }

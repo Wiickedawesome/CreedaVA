@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useTranslation } from "@/lib/i18n";
 import { getTranslatedTitle, getTranslatedExcerpt } from "@/lib/firebase/translate";
 import { Bloom, Pill } from "@/components/marketing/primitives";
+import { formatPostDate } from "@/lib/utils/blog-date";
 import type { ReactNode } from "react";
 import type { BlogPost } from "@/lib/types/content";
 
@@ -29,15 +30,6 @@ const WORDS_PER_MINUTE = 200;
 function readingMinutes(post: Post): number {
   const words = post.content.split(/\s+/).length;
   return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE));
-}
-
-function formatDate(iso: string | undefined, locale: string): string {
-  if (!iso) return "";
-  return new Date(iso).toLocaleDateString(locale === "es" ? "es-ES" : "en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
 }
 
 function ArrowIcon(): ReactNode {
@@ -126,7 +118,7 @@ function FeaturedPost({ post, locale }: { post: Post; locale: string }): ReactNo
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-mk-line pt-5">
           <span className="text-[0.8rem] text-mk-ink-mute">
-            {formatDate(post.publishedAt, locale)}
+            {formatPostDate(post.publishedAt, locale)}
           </span>
           <span className="inline-flex items-center gap-1.5 text-[0.85rem] font-semibold text-mk-brand">
             {t.news.readArticle}
@@ -150,7 +142,7 @@ function PostRow({ post, locale }: { post: Post; locale: string }): ReactNode {
         className="group grid gap-2 py-7 sm:grid-cols-[8.5rem_1fr_auto] sm:items-start sm:gap-6 lg:py-8"
       >
         <span className="text-[0.78rem] tabular-nums text-mk-ink-mute">
-          {formatDate(post.publishedAt, locale)}
+          {formatPostDate(post.publishedAt, locale)}
         </span>
 
         <span className="block">

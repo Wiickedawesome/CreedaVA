@@ -21,35 +21,23 @@ import {
   ensureReplyTranslated,
 } from "@/lib/firebase/translate";
 import type { ForumThread, ForumReply } from "@/lib/types/content";
-import type { Timestamp } from "firebase/firestore";
 import type { ForumThreadRow } from "@/lib/types/forum";
 import { sanitizeHtml } from "@/lib/utils/sanitize-html";
+import { timeAgo, toDate } from "@/lib/utils/relative-time";
+import { useHydratedNow } from "@/hooks/useHydratedNow";
 
-function toDate(val: unknown): Date {
-  if (!val) return new Date();
-  if (typeof val === "string") return new Date(val);
-  if (typeof val === "object" && val !== null && "toDate" in val)
-    return (val as Timestamp).toDate();
-  return new Date();
-}
-
-function timeAgo(
-  date: Date,
-  labels: { justNow: string; minutesAgo: string; hoursAgo: string; daysAgo: string },
-): string {
-  const diff = Date.now() - date.getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return labels.justNow;
-  if (mins < 60) return `${mins}${labels.minutesAgo}`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}${labels.hoursAgo}`;
-  const days = Math.floor(hrs / 24);
-  return `${days}${labels.daysAgo}`;
-}
-
-function ThreadContent({ id, initialThread }: { id: string; initialThread?: ForumThreadRow | null }) {
+function ThreadContent({
+  id,
+  initialThread,
+  initialNow,
+}: {
+  id: string;
+  initialThread?: ForumThreadRow | null;
+  initialNow: number;
+}) {
   const { t, locale } = useTranslation();
   const { user, profile } = useForumAuth();
+  const nowMs = useHydratedNow(initialNow);
   const [thread, setThread] = useState<ForumThreadRow | null>(initialThread ?? null);
   const [replies, setReplies] = useState<(ForumReply & { id: string })[]>([]);
   // A server-rendered thread is already paint-ready: showing the skeleton would
@@ -301,7 +289,7 @@ function ThreadContent({ id, initialThread }: { id: string; initialThread?: Foru
   }
 
   const threadDate = toDate(thread.createdAt);
-  const threadAgo = timeAgo(threadDate, agoLabels);
+  const threadAgo = timeAgo(threadDate, agoLabels, nowMs);
   const threadLiked = user
     ? (thread.likedBy || []).includes(user.uid)
     : false;
@@ -567,7 +555,7 @@ function ThreadContent({ id, initialThread }: { id: string; initialThread?: Foru
                   ? (reply.likedBy || []).includes(user.uid)
                   : false;
                 const replyDate = toDate(reply.createdAt);
-                const replyAgo = timeAgo(replyDate, agoLabels);
+                const replyAgo = timeAgo(replyDate, agoLabels, nowMs);
 
                 return (
                   <div key={reply.id} className="flex gap-4 p-4">
@@ -632,13 +620,15 @@ function ThreadContent({ id, initialThread }: { id: string; initialThread?: Foru
 export default function ForumThreadContent({
   id,
   initialThread,
+  initialNow,
 }: {
   id: string;
   initialThread?: ForumThreadRow | null;
+  initialNow: number;
 }) {
   return (
     <ForumAuthProvider>
-      <ThreadContent id={id} initialThread={initialThread} />
+      <ThreadContent id={id} initialThread={initialThread} initialNow={initialNow} />
     </ForumAuthProvider>
   );
 }

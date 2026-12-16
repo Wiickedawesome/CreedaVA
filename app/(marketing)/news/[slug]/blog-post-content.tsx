@@ -8,6 +8,7 @@ import { demoteBodyH1, withHeadingAnchors } from "@/lib/utils/blog-content";
 import type { ArticleHeading } from "@/lib/utils/blog-content";
 import { linkCitations } from "@/lib/utils/blog-citations";
 import { rebuildArticleBody, stripDuplicateTitle } from "@/lib/utils/article-body";
+import { formatPostDate } from "@/lib/utils/blog-date";
 import {
   getTranslatedContent,
   getTranslatedExcerpt,
@@ -66,15 +67,6 @@ export interface RelatedPostSummary {
 function readingMinutes(post: Post): number {
   const words = post.content.split(/\s+/).length;
   return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE));
-}
-
-function formatDate(iso: string | undefined, locale: string): string {
-  if (!iso) return "";
-  return new Date(iso).toLocaleDateString(locale === "es" ? "es-ES" : "en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
 }
 
 function BackLink({ label }: { label: string }): ReactNode {
@@ -363,7 +355,7 @@ function RelatedCard({ post, locale }: { post: RelatedPostSummary; locale: strin
             {excerpt}
           </span>
           <span className="mt-auto pt-4 text-[0.76rem] text-mk-ink-mute">
-            {formatDate(post.publishedAt, locale)}
+            {formatPostDate(post.publishedAt, locale)}
           </span>
         </span>
       </Link>
@@ -429,7 +421,7 @@ export function BlogPostContent({
   const { html: content, headings } = withHeadingAnchors(rebuilt);
 
   const category = post.tags?.[0] ?? "General";
-  const published = formatDate(post.publishedAt, locale);
+  const published = formatPostDate(post.publishedAt, locale);
   const minutes = readingMinutes(post);
   // Always an attribution: a post with no stored author is still the team's.
   const author = blogAuthorName(post.author);

@@ -3,6 +3,14 @@ import type { ForumThread } from "@/lib/types/content";
 import type { ForumThreadRow } from "@/lib/types/forum";
 
 /**
+ * Server render time handed to the client as `initialNow`, so relative dates
+ * ("3 minutes ago") hydrate to the same text as the server HTML.
+ */
+export function forumServerNow(): number {
+  return Date.now();
+}
+
+/**
  * Read forum threads on the server so the page has real content in its HTML.
  *
  * The list used to arrive after hydration, which left the crawler looking at an

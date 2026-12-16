@@ -57,10 +57,16 @@ function ForumHeader() {
   );
 }
 
-function ForumBody({ initialThreads }: { initialThreads?: ForumThreadRow[] }) {
+function ForumBody({
+  initialThreads,
+  initialNow,
+}: {
+  initialThreads?: ForumThreadRow[];
+  initialNow: number;
+}) {
   return (
     <div className="px-6 lg:px-10 py-6">
-      <ForumList initialThreads={initialThreads} />
+      <ForumList initialThreads={initialThreads} initialNow={initialNow} />
     </div>
   );
 }
@@ -70,12 +76,18 @@ function ForumBody({ initialThreads }: { initialThreads?: ForumThreadRow[] }) {
  * content instead of an empty shell. The client still refetches on mount, which
  * keeps the list fresh and preserves the offline/failed-request fallback.
  */
-export function ForumContent({ initialThreads }: { initialThreads?: ForumThreadRow[] }) {
+export function ForumContent({
+  initialThreads,
+  initialNow,
+}: {
+  initialThreads?: ForumThreadRow[];
+  initialNow: number;
+}) {
   return (
     <ForumClientProvider>
       <div className="min-h-[60vh] bg-mk-paper">
         <ForumHeader />
-        <ForumBody initialThreads={initialThreads} />
+        <ForumBody initialThreads={initialThreads} initialNow={initialNow} />
       </div>
     </ForumClientProvider>
   );

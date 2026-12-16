@@ -1,5 +1,5 @@
 import { getPageSEO } from "@/lib/firebase/seo";
-import { loadForumThreads } from "@/lib/firebase/forum-server";
+import { forumServerNow, loadForumThreads } from "@/lib/firebase/forum-server";
 import { ForumContent } from "./forum-content";
 import { AICitationReadiness } from "@/components/seo/ai-citation-readiness";
 
@@ -67,7 +67,7 @@ export default async function ForumPage() {
           the page's only level-1 heading. It carries the descriptive title that
           the compact bar text cannot. */}
       <h1 className="sr-only">CreedaVA Community Forum</h1>
-      <ForumContent initialThreads={initialThreads} />
+      <ForumContent initialThreads={initialThreads} initialNow={forumServerNow()} />
       <AICitationReadiness
         path="/forum"
         title="CreedaVA Community Forum Guidance"

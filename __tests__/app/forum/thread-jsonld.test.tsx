@@ -10,6 +10,7 @@ import type { ForumThreadRow } from "@/lib/types/forum";
 const mockLoadForumThread = vi.fn();
 vi.mock("@/lib/firebase/forum-server", () => ({
   loadForumThread: (id: string) => mockLoadForumThread(id),
+  forumServerNow: () => Date.parse("2025-03-01T12:00:00.000Z"),
 }));
 
 vi.mock("@/lib/firebase-admin", () => ({

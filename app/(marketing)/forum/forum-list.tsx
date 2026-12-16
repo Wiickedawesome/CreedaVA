@@ -13,36 +13,21 @@ import { Modal } from "@/components/marketing/modal";
 import { translateThreadInBackground, getTranslatedTitle, ensureThreadTranslated } from "@/lib/firebase/translate";
 import type { ForumThread } from "@/lib/types/content";
 import type { ForumThreadRow } from "@/lib/types/forum";
-import type { Timestamp } from "firebase/firestore";
+import { timeAgo, toDate } from "@/lib/utils/relative-time";
+import { useHydratedNow } from "@/hooks/useHydratedNow";
 
 type SortMode = "new" | "top" | "old";
 
-function timeAgo(
-  date: Date,
-  labels: { justNow: string; minutesAgo: string; hoursAgo: string; daysAgo: string },
-): string {
-  const diff = Date.now() - date.getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return labels.justNow;
-  if (mins < 60) return `${mins}${labels.minutesAgo}`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}${labels.hoursAgo}`;
-  const days = Math.floor(hrs / 24);
-  return `${days}${labels.daysAgo}`;
-}
-
-function toDate(val: unknown): Date {
-  if (!val) return new Date();
-  if (typeof val === "string") return new Date(val);
-  if (typeof val === "object" && val !== null && "toDate" in val) {
-    return (val as Timestamp).toDate();
-  }
-  return new Date();
-}
-
-export function ForumList({ initialThreads }: { initialThreads?: ForumThreadRow[] }) {
+export function ForumList({
+  initialThreads,
+  initialNow,
+}: {
+  initialThreads?: ForumThreadRow[];
+  initialNow: number;
+}) {
   const { t, locale } = useTranslation();
   const { user } = useForumAuth();
+  const nowMs = useHydratedNow(initialNow);
   const [threads, setThreads] = useState<ForumThreadRow[]>(initialThreads ?? []);
   // Server-provided threads are already paint-ready; a skeleton would replace
   // real content with placeholders on the first render.
@@ -464,12 +449,16 @@ export function ForumList({ initialThreads }: { initialThreads?: ForumThreadRow[
               ? (thread.likedBy || []).includes(user.uid)
               : false;
             const date = toDate(thread.createdAt);
-            const ago = timeAgo(date, {
-              justNow: t.forum.justNow,
-              minutesAgo: t.forum.minutesAgo,
-              hoursAgo: t.forum.hoursAgo,
-              daysAgo: t.forum.daysAgo,
-            });
+            const ago = timeAgo(
+              date,
+              {
+                justNow: t.forum.justNow,
+                minutesAgo: t.forum.minutesAgo,
+                hoursAgo: t.forum.hoursAgo,
+                daysAgo: t.forum.daysAgo,
+              },
+              nowMs,
+            );
 
             return (
               <div
