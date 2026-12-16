@@ -90,13 +90,17 @@ should stop receiving new events; confirm it goes quiet over the next day.
 commit via `npm run crashlytics:sourcemaps` (firebase-tools 15.35.0, 558 files
 uploaded, local maps deleted).
 
-## Observation — not fixed (needs a decision)
+## Observation — fixed in follow-up
 
 During live verification the browser's App Check token exchange returned 403
 (`content-firebaseappcheck.googleapis.com/...:exchange`), so the client
 Firestore read failed. That exposed a pre-existing behavior: on read failure
-`ForumList.loadThreads()` sets `threads` to `[]` and `ThreadContent.loadThread()`
-sets `thread` to `null`, replacing the server-rendered thread with
-"No posts yet" / "Thread not found". The SSR content should probably be kept
-on a failed refetch instead of being cleared. Left untouched; pending owner
-approval.
+`ForumList.loadThreads()` set `threads` to `[]` and `ThreadContent.loadThread()`
+set `thread` to `null`, replacing the server-rendered content with
+"No posts yet" / "Thread not found".
+
+**Fixed in follow-up commit** (see below): failed refetches now keep the
+already-rendered server content; only a successful empty/not-found response
+clears it. `loadReplies` likewise keeps replies instead of clearing them.
+Covered by `__tests__/app/forum/forum-fallback.test.tsx`. `package.json` version
+bumped `1.0.1` → `1.0.2` so Crashlytics labels this release separately.

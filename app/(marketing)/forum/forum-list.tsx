@@ -67,7 +67,8 @@ export function ForumList({
           data.filter((th) => th.status === "open" || th.status === "closed"),
         );
       } catch {
-        setThreads([]);
+        // Keep whatever is already rendered (including server-rendered
+        // threads). A failed refresh is not the same as an empty forum.
       }
     } finally {
       setLoading(false);

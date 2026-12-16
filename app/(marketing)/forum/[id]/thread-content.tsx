@@ -64,7 +64,7 @@ function ThreadContent({
       const data = await fetchOne<ForumThread>("forum", id);
       setThread(data ? { ...data, id } : null);
     } catch {
-      setThread(null);
+      // Keep the server-rendered thread. A failed refresh is not a 404.
     } finally {
       setLoading(false);
     }
@@ -84,7 +84,7 @@ function ThreadContent({
         const data = await fetchAll<ForumReply>("forumReplies");
         setReplies(data.filter((r) => r.threadId === id));
       } catch {
-        setReplies([]);
+        // Keep replies already loaded; a failed refresh does not erase them.
       }
     }
   }, [id]);
