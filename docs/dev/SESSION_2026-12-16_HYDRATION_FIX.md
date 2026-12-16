@@ -114,3 +114,32 @@ Post-deploy live check in headless Chromium (`America/New_York`): `/forum`,
 `/forum/tPYg3AO5YiyhSeALm2t0`, and the new post all return 200 with no
 `pageerror`; even with the App Check exchange returning 403, the SSR thread
 stays on screen after hydration (304d ago).
+
+## Known issue — Crashlytics source maps keyed to different chunk names
+
+**Severity:** should-fix. Found 2026-12-16 while verifying this deploy. Not
+caused by this session's app changes and not fixed here (needs a decision).
+
+`npm run crashlytics:sourcemaps` builds with `CRASHLYTICS_SOURCE_MAPS=true`
+(`productionBrowserSourceMaps: true`), which changes Turbopack's chunk
+output: chunks gain a `//# sourceMappingURL=` line, which changes their
+content hash and then cascades into lazy-chunk references. The uploaded maps
+are therefore keyed to different filenames than the deployed bundle:
+
+- Live `/news` HTML serves `09tk3l8c5-hi9.js`, `1a0h6yyw2ywv7.js`, … (20
+  chunks). None of those names exist in the local flag-on build.
+- Uploaded 1.0.2 objects in `firebasecrashlytics-sourcemaps-53722795216-us-central1`
+  are named e.g. `…-1.0.2-_next-static-chunks-06k2pz03os2ik.js.zip`, not the
+  served names.
+- Comparing the flag-on and flag-off builds: 62 of 90 client JS chunks are
+  byte-identical after stripping the `sourceMappingURL` comment, but the
+  other 28 differ because their lazy `static/chunks/…` references point at
+  flag-on hashes.
+
+Effect: Crashlytics stack frames for production chunks (for example
+`09tk3l8c5-hi9.js`) cannot match the uploaded maps, so traces stay minified
+despite a successful upload. The 1.0.1 uploads have the same mismatch.
+
+Needs a source-map build whose chunk filenames equal the deployed build's
+(for example generate maps without altering hashes, or map/rename the two
+builds) before `crashlytics:sourcemaps` can be called working.
