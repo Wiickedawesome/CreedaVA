@@ -85,6 +85,12 @@ function stores volume only. Do not present it as KD.
 
 ## 3. What the account actually contains
 
+> **Superseded 2026-12-13 15:49 (commit `0693354`).** The Performance Max campaign
+> described below was removed and replaced by the paused Search campaign
+> `24623143338`. For the current account state see
+> [`ADS_CAMPAIGN_PLAN.md`](ADS_CAMPAIGN_PLAN.md) (last applied 2026-12-16, §12).
+> Read this section as the 2026-12-13 measurement snapshot only.
+
 Measured with GAQL, not recalled.
 
 **One campaign** — `24570370212` "Virtual Assistant Services"
@@ -105,11 +111,24 @@ Measured with GAQL, not recalled.
 
 ### Conversion actions
 
+Updated 2026-12-16 (live `conversion_action` + conversion-goal queries).
+
 | ID | Name | Status | Primary | Counted |
 |---|---|---|---|---|
-| `7922952362` | Submit lead form (GA4 `form_submission`) | ENABLED | ✔ | ✔ |
-| `7923011640` | Clicks to call (`GOOGLE_HOSTED`, CONTACT) | ENABLED | ✔ | ✘ |
+| `7943543028` | CreedaVA (web) `booking_confirmed` (GA4 custom, `DEFAULT`) | ENABLED | ✔ | ✔ |
+| `7922952362` | Submit lead form (GA4 `form_submission`, `SUBMIT_LEAD_FORM`) | ENABLED | ✘ | ✘ |
+| `7923011640` | Clicks to call (`GOOGLE_HOSTED`, CONTACT) | ENABLED | ✔ — goal Contacts is **Off**, so not biddable | ✘ |
 | `7922952239` | CreedaVA (web) purchase (GA4 PURCHASE) | HIDDEN | ✘ | ✘ |
+
+`form_submission` was demoted to secondary on 2026-12-13 and `booking_confirmed`
+became the primary, counted action (`ADS_CAMPAIGN_PLAN.md` §4) — the earlier
+table here showing `form_submission` as primary ✔ counted ✔ was stale.
+`customer_conversion_goal` verified 2026-12-16: `CONTACT~GOOGLE_HOSTED`
+`biddable=false`, `SUBMIT_LEAD_FORM~WEBSITE` `biddable=true` but its only action
+is secondary → the Goals page shows the Submit lead form goal as **Misconfigured**.
+The Ads UI also lists an **"AI-qualified call leads"** action (source Call from
+Ads, Primary, in the biddable `PHONE_CALL_LEAD~CALL_FROM_ADS` goal) that the API
+`conversion_action` query does not return.
 
 `ads_conversion_Book_appointment_1`, a fabricated action recorded in
 `GA4_SETUP_AUDIT_2026-11-29.md`, **no longer exists**. See §4 for why its history
@@ -174,7 +193,7 @@ Not fixed, because changing a live campaign is the owner's decision.
 | 1 | `blocker` | `MAXIMIZE_CONVERSIONS` with **zero conversion history**. There is no signal to learn from; the first week is spent guessing. |
 | 2 | `should-fix` | **$1.50/day** cannot produce enough clicks to exit learning in a useful window. |
 | 3 | `should-fix` | One asset group at PMax's minimum, rated **Poor**, with **no audience signals**. PMax has almost nothing to optimise. |
-| 4 | `should-fix` | "Clicks to call" is `primary_for_goal: true` but `include_in_conversions_metric: false`: it steers bidding while the Conversions column hides it. Either count it or stop calling it a goal. |
+| 4 | `cosmetic` | "Clicks to call" is `primary_for_goal: true` with `include_in_conversions_metric: false`, but its goal (Contacts, `CONTACT~GOOGLE_HOSTED`) is **Off** — `customer_conversion_goal.biddable = false`, `campaign_conversion_goal.biddable = false`, `goalConfigLevel: CUSTOMER` — so it is **not biddable and not counted**: dormant, no bidding or reporting effect. Earlier wording here ("it steers bidding") was wrong. Cannot be edited: `conversionActions:mutate` → `MUTATE_NOT_ALLOWED` (update and remove), UI action optimization read-only. Verified 2026-12-16. |
 | 5 | `nice-to-have` | `"Asset Group 1"` is the default name; nothing records what it targets. |
 
 The honest constraint behind all five: **1 real conversion on 130 sessions in 30

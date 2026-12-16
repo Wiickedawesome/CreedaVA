@@ -6,7 +6,7 @@
 - Campaign: `24623143338` "Virtual Assistant Services — Search" — **PAUSED**
 - Budget: `16170430061` — $1.50/day (unchanged, owner decision)
 - Geo: **United States**, presence-only. Languages: English + Spanish
-- Last applied: **2026-12-13** (Ads API v26)
+- Last applied: **2026-12-16** (Ads API v26) — keyword economics pass, see §12
 
 ---
 
@@ -117,19 +117,24 @@ Phase 5 pointing at their own sector pages.
 | `virtual assistant positions` | 246,000 | Job seekers. |
 | `virtual assistant from home` | 9,900 | Job seekers / gig workers. |
 | `virtual assistant no experience` | 1,600 | Job seekers. |
-| `insurance virtual assistant without an accent` | **0** | The idea is right; nobody types it. |
-| `real estate virtual assistant without an accent` | **0** | Same. |
-| `virtual assistant same time zone` | **10** | Too little volume to sustain a campaign. |
-| `nearshore executive assistant` | **0** | Same. |
 
-**Positioning note.** The owner's differentiator (bilingual, no accent barrier,
-same time zone) has *no search volume in those words*. It must live in the ad
-copy and the landing page, not in the keyword list. People search the **role +
-vertical**; they are persuaded by the accent/time-zone promise *after* the click.
+**Positioning note (updated 2026-12-16).** The owner's differentiator (bilingual,
+no accent barrier, same time zone) has *almost no measured search volume* —
+`virtual assistant without an accent` etc. return **0**, `virtual assistant same
+time zone` **10**, `bilingual virtual assistant` 70. On the owner's explicit
+instruction these terms were added as keywords on 2026-12-16 anyway (§12) and
+stay in the ad copy and landing page too. They cost nothing when unfilled;
+people search the **role + vertical** and are persuaded by the accent/time-zone
+promise *after* the click. (The earlier wording here said the terms must never
+be keywords — the owner overruled that.)
 
 ### Negative keyword list (non-negotiable — this is the money guard)
 
-Add to the campaign as a shared negative list, **phrase and exact**:
+Applied at campaign level as **phrase-match** campaign negatives — there is no
+shared negative list in the account (the earlier "shared list, phrase and exact"
+wording was wrong; phrase-match already blocks an exact query). The original
+list below is 48 terms; `hire me` was missing from the live account until
+2026-12-16, and 11 more terms were added the same day (§12) → **59 live**.
 
 ```
 job, jobs, hiring, hire me, wanted, positions, vacancy, vacancies, career,
@@ -151,15 +156,15 @@ would burn the entire $45 in job-seeker clicks in days.
 | Setting | Value | Reason |
 | --- | --- | --- |
 | Type | Search | No Display/PMAX — no budget to learn with automation |
-| Networks | Google search **only** — Search Partners OFF, Display OFF (verified) | Partners inflate cheap, low-intent clicks |
+| Networks | Google search **only** — Search Partners OFF, Display OFF (verified 2026-12-16; Search Partners was ON 2026-12-14 → 2026-12-16, see §12) | Partners inflate cheap, low-intent clicks |
 | Locations | **United States** (`geoTargetConstants/2840`), presence-only | Owner decision |
 | Languages | English (`1000`) + Spanish (`1003`) | Bilingual positioning |
 | Budget | $1.50/day | Owner decision |
 | Bidding | **Maximise clicks, CPC ceiling $2.50** (`targetSpend` + `cpcBidCeilingMicros`) | Conversions-based bidding needs ≥15 conv/mo; we have 0 |
 | Campaign status | **PAUSED** | Nothing serves until the owner says so |
 | Match types | Exact + Phrase only | Broad will find the job-seeker traps |
-| Ad groups | 1 (real estate). Insurance and ecommerce blocked on landing pages | One message per vertical |
-| Negative keywords | **47 phrase-match**, campaign level | The job-seeker guard, applied |
+| Ad groups | **4** — Real Estate, Insurance, Legal, Small Business (all ENABLED, $1.50 default bid) | One message per vertical |
+| Negative keywords | **59 phrase-match**, campaign level (48 + 11 added 2026-12-16) | The job-seeker guard, applied |
 
 **Why maximise-clicks, not maximise-conversions:** smart bidding cannot optimise
 toward an event that has fired fewer than ~15 times in 30 days. At launch there
@@ -197,7 +202,7 @@ booking_confirmed   (page: /join, service, source)
 | GA4 key event created | ✅ `properties/524822766/keyEvents/16542273656`, `ONCE_PER_EVENT`, name `booking_confirmed` |
 | Ads conversion action | ✅ `7943543028` — **ENABLED**, `primary_for_goal = true`, `include_in_conversions_metric = true` |
 | `form_submission` demoted | ✅ `7922952362` now `primary_for_goal = false` (secondary) |
-| `Clicks to call` | `7923011640` — already `primary_for_goal = true`, so clicks count for bidding. `include_in_conversions_metric` remains `false` and is **immutable** via API, so it stays out of the Conversions column |
+| `Clicks to call` | `7923011640` — `primary_for_goal = true`, `include_in_conversions_metric = false`. **Not biddable**: its goal (Contacts, `CONTACT~GOOGLE_HOSTED`) is **Off** at customer level (`customer_conversion_goal.biddable = false`, `campaign_conversion_goal.biddable = false`, 0 campaigns; campaign uses `goalConfigLevel: CUSTOMER`). Immutable: `conversionActions:mutate` → `MUTATE_NOT_ALLOWED` (update and remove), UI action optimization read-only. Dormant — no bidding or reporting effect (verified 2026-12-16) |
 
 Why the key event could be created without the UI: the integration service
 account (`creeda-va-integrations@`) already holds **Administrator** on the GA4
@@ -247,8 +252,9 @@ real conversion appears in the column.**
    on 2026-12-13 fired `booking_confirmed` to `G-5DC2T0DSDW` and to the Ads tag
    `AW-18200615801`; both saved and synced to Calendar. The Ads "All conv."
    column is GA4-imported and lags up to 24h, so it is still unobserved.
-5. **`keyword-gaps` store has 70 docs with `volume: null`.** Real volumes are now
-   measurable; backfilling makes the content plan and the campaign plan agree.
+5. **`keyword-gaps` store has 72 docs with `volume: null`** (24 competitor-only,
+   48 discovery; verified 2026-12-16). Real volumes are now measurable;
+   backfilling makes the content plan and the campaign plan agree.
 6. **The integration service account is GA4 Administrator.**
    `creeda-va-integrations@` has full admin on property `524822766`, and its key
    is stored in Firestore. Only read is needed for reporting and write only for
@@ -321,6 +327,9 @@ the build, not copied from the plan.
 | Ad strength | `PENDING` | `PENDING` (needs impressions to evaluate) | 🟡 |
 | Experiments | 0 | defer | ✅ |
 | Auto-tagging (gclid) | enabled, id `18592161971` | unchanged | ✅ |
+
+> Counts above are the 2026-12-13 snapshot. After the 2026-12-16 pass (§12):
+> **108 keyword rows** (102 ENABLED + 6 PAUSED) and **59 phrase negatives**.
 
 **Why it had "nothing to run":** 38 assets existed in the account and **not one
 was attached to anything**. They were created for the old PMax campaign and
@@ -474,8 +483,10 @@ $16–$75 rather than $7–$45, which says advertisers convert there.
 **Keywords deliberately excluded:** `admin support`, `administrative support`,
 `remote admin assistant`, `remote administrative assistant`. Each runs 2,400/mo,
 and each is a **job search**, not a purchase — competition index 2–32 with a
-$1.01 floor is the signature of an auction nobody is bidding in. The 47 existing
-negatives already block them, and the landing page never uses that phrasing.
+$1.01 floor is the signature of an auction nobody is bidding in. No negative
+blocks them (the earlier claim that the 47 did was wrong — checked against the
+live criteria list on 2026-12-16); they are simply not added as keywords, and
+the landing page never uses that phrasing.
 
 **Landing page:** `/services/small-business`, built the same day and live at
 **HTTP 200** in production. It reuses `components/marketing/sector-page.tsx`, so
@@ -513,3 +524,58 @@ all `ENABLED`; 40 keywords; 5 enabled ads + 1 removed; 7 sitelinks / 6 callouts 
 | Promotion extension | No real offer exists. |
 | Location asset `442303326601` | It points at a Place ID whose business name was not verifiable through the API, and a wrong location asset confuses local intent. Left unattached deliberately. |
 | Experiments | See Phase 6. |
+
+---
+
+## 12. Keyword economics pass — **APPLIED 2026-12-16**
+
+Owner instruction: $1.50/day is not the problem — win by buying only cheap,
+low-competition, buyer-intent auctions. Measured with `generateKeywordIdeas`
+(US, EN) plus a Brave SERP check, then applied; the campaign stayed **PAUSED**
+the whole time.
+
+### What the numbers said
+
+- Only **1 of 20** then-live terms had a low top-of-page bid ≤ $2.50:
+  `data entry virtual assistant` (720/mo, LOW 23, $1.40–$15.56).
+- The affordable pocket was missing: real-estate **transaction coordination** —
+  `transaction coordination` 4,400/mo LOW 26 $1.40–$4.52;
+  `real estate transaction coordinator` 3,600 LOW 29 $1.61–$5.79;
+  `real estate transaction coordinator services` 1,000 LOW 14 $2.92–$15.68;
+  `transaction coordinator services` 90 LOW 24 $2.19–$10.03;
+  `real estate transaction coordinator near me` 70 LOW 9 $2.00–$6.13.
+- `email management virtual assistant` 210/mo LOW 14 $2.57–$14.05.
+- Owner-directed positioning terms (`…without an accent`, `…same time zone`,
+  `nearshore…`, `bilingual…`, `alternative to philippines…`) measure **0–70/mo**
+  in Ads and were added on the owner's explicit instruction.
+
+### Applied (all read back from the API)
+
+| Action | Count | Detail |
+| --- | ---: | --- |
+| Keyword rows removed | 2 | `legal administrative assistant virtual` exact + phrase (0 volume) |
+| Keyword rows paused | 6 | Insurance VA `virtual assistant for insurance agents`, `insurance agency virtual assistant`; Legal VA `virtual assistant for law firm` (exact + phrase each) |
+| Keyword rows created | 70 | 35 terms × exact + phrase, ENABLED at the $1.50 ad-group bid: Real Estate 11 (5 cheap + 6 positioning), Insurance 6 (positioning), Small Business 18 (1 cheap + 17 positioning) |
+| Campaign negatives added | 12 | `work from home`, `wfh`, `no experience`, `entry level`, `internship`, `glassdoor`, `linkedin`, `monster`, `simplyhired`, `careerjet`, `flexjobs`, plus `hire me` (the documented 48-term list had it, the account never did) |
+| Campaign network | 1 | `networkSettings.targetSearchNetwork = false` — Search Partners had been ON since 2026-12-14 08:06:14Z (set by john@creedava.com) |
+
+**Verified state after the pass:** campaign `24623143338` PAUSED · Search only
+(`targetGoogleSearch: true`, `targetSearchNetwork: false`,
+`targetContentNetwork: false`) · CPC ceiling $2.50 · budget $1.50/day ·
+4 ad groups ENABLED · **108 keyword rows (102 ENABLED + 6 PAUSED)** — Small
+Business 50/0, Insurance 16/4, Legal 4/2, Real Estate 32/0 · **59 campaign
+negatives** (all PHRASE negative).
+
+### Still open (flagged, not changed)
+
+- `pay` negative is broad — close variants could block "payment/paying" buyer
+  queries. Left as-is (it was in the original list).
+- Duplicate keyword clusters (real-estate ×3, legal ×2, small-biz admin ×2,
+  small-biz VA ×2, realtor-services ×2) share the same auction — trimming is
+  nice-to-have.
+- The Goals page shows **"Submit lead form" → Error: Misconfigured** (0 primary
+  actions) because `form_submission` was demoted to secondary on 2026-12-13.
+  Fix options: turn the account-default goal off (`customerConversionGoals:mutate`,
+  `SUBMIT_LEAD_FORM~WEBSITE` biddable=false — validateOnly returned 200) or leave
+  it. With Maximize clicks goals do not drive bidding. Owner's call.
+- `keyword-gaps` Firestore store still holds 72 docs with `volume: null`.
