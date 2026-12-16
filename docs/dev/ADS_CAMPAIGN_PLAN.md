@@ -217,6 +217,17 @@ ID, and both bookings synced to Calendar. What remains is the **24-hour GA4 → 
 import**, which cannot be observed from this machine. **Do not unpause until a
 real conversion appears in the column.**
 
+**2026-12-16 — a real booking reached GA4.** The owner booked on `/join`
+(`bookings/l88y5lItxF6xdLhjP2uw`, 2026-12-24 09:00, calendar synced). GA4
+realtime (property `524822766`) showed `booking_confirmed` — first time the
+event has ever been observed there. It arrived as **2** because every lead form
+double-fired its events; that is fixed in code (`3128450`, deployed
+`build-2026-12-16-003` — the browser passes its `ga4ClientId` and the API routes
+only fall back to the Measurement Protocol when it is absent). The Ads "All
+conv." column still read 0.00 / Awaiting conversions at 17:20Z — the GA4 → Ads
+import lags up to 24h. **Campaign is still PAUSED** (owner has not yet ordered
+the unpause).
+
 ---
 
 ## 5. Measurement plan
@@ -253,6 +264,9 @@ real conversion appears in the column.**
    on 2026-12-13 fired `booking_confirmed` to `G-5DC2T0DSDW` and to the Ads tag
    `AW-18200615801`; both saved and synced to Calendar. The Ads "All conv."
    column is GA4-imported and lags up to 24h, so it is still unobserved.
+   **Update 2026-12-16:** a new booking (`bookings/l88y5lItxF6xdLhjP2uw`) is the
+   first `booking_confirmed` seen in GA4 realtime (property `524822766`) and is
+   in Firestore; the Ads column still awaits the import.
 5. **`keyword-gaps` store has 72 docs with `volume: null`** (24 competitor-only,
    48 discovery; verified 2026-12-16). Real volumes are now measurable;
    backfilling makes the content plan and the campaign plan agree.

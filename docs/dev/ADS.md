@@ -167,7 +167,13 @@ The Admin API answers on **`v1beta` and `v1alpha`** for `keyEvents` and
   Protocol copy even when the browser's gtag hit had landed. The listener is
   gone and the routes only send their server hit when the browser has no `_ga`
   cookie (`getGa4ClientId()` in `lib/firebase/analytics.ts`, passed as
-  `ga4ClientId`) — i.e. only as the ad-blocker fallback.
+  `ga4ClientId`) — i.e. only as the ad-blocker fallback. Deployed in
+  `build-2026-12-16-003` (commit `3128450`); verified live from the served JS
+  chunks (`ga4ClientId` present, `data-analytics-form` gone).
+- **2026-12-16: first real `booking_confirmed` in GA4.** Booking
+  `bookings/l88y5lItxF6xdLhjP2uw` on `/join` (2026-12-24 09:00) reached GA4
+  realtime — as 2, because of the double count above. Ads "All conv." was still
+  0.00 / Awaiting conversions at 17:20Z (GA4 → Ads import lag ≤24h).
 
 ### Traffic, last 30 days (2026-11-14 → 2026-12-13)
 
