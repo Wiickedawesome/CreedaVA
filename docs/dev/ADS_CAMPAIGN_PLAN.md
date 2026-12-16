@@ -164,7 +164,7 @@ would burn the entire $45 in job-seeker clicks in days.
 | Campaign status | **PAUSED** | Nothing serves until the owner says so |
 | Match types | Exact + Phrase only | Broad will find the job-seeker traps |
 | Ad groups | **4** — Real Estate, Insurance, Legal, Small Business (all ENABLED, $1.50 default bid) | One message per vertical |
-| Negative keywords | **59 phrase-match**, campaign level (48 + 11 added 2026-12-16) | The job-seeker guard, applied |
+| Negative keywords | **66 phrase-match**, campaign level (48 + 11 added 2026-12-16; `pay` replaced by 8 narrower terms — §12) | The job-seeker guard, applied |
 
 **Why maximise-clicks, not maximise-conversions:** smart bidding cannot optimise
 toward an event that has fired fewer than ~15 times in 30 days. At launch there
@@ -202,6 +202,7 @@ booking_confirmed   (page: /join, service, source)
 | GA4 key event created | ✅ `properties/524822766/keyEvents/16542273656`, `ONCE_PER_EVENT`, name `booking_confirmed` |
 | Ads conversion action | ✅ `7943543028` — **ENABLED**, `primary_for_goal = true`, `include_in_conversions_metric = true` |
 | `form_submission` demoted | ✅ `7922952362` now `primary_for_goal = false` (secondary) |
+| Submit lead form goal | 2026-12-16: account-default goal turned **off** (`customerConversionGoals:mutate`, `SUBMIT_LEAD_FORM~WEBSITE` `biddable = false`) — leads come from `booking_confirmed` only; campaign uses 0 of 1 goals |
 | `Clicks to call` | `7923011640` — `primary_for_goal = true`, `include_in_conversions_metric = false`. **Not biddable**: its goal (Contacts, `CONTACT~GOOGLE_HOSTED`) is **Off** at customer level (`customer_conversion_goal.biddable = false`, `campaign_conversion_goal.biddable = false`, 0 campaigns; campaign uses `goalConfigLevel: CUSTOMER`). Immutable: `conversionActions:mutate` → `MUTATE_NOT_ALLOWED` (update and remove), UI action optimization read-only. Dormant — no bidding or reporting effect (verified 2026-12-16) |
 
 Why the key event could be created without the UI: the integration service
@@ -328,8 +329,8 @@ the build, not copied from the plan.
 | Experiments | 0 | defer | ✅ |
 | Auto-tagging (gclid) | enabled, id `18592161971` | unchanged | ✅ |
 
-> Counts above are the 2026-12-13 snapshot. After the 2026-12-16 pass (§12):
-> **108 keyword rows** (102 ENABLED + 6 PAUSED) and **59 phrase negatives**.
+> Counts above are the 2026-12-13 snapshot. After both 2026-12-16 passes (§12):
+> **96 keyword rows** (90 ENABLED + 6 PAUSED) and **66 phrase negatives**.
 
 **Why it had "nothing to run":** 38 assets existed in the account and **not one
 was attached to anything**. They were created for the old PMax campaign and
@@ -559,23 +560,35 @@ the whole time.
 | Campaign negatives added | 12 | `work from home`, `wfh`, `no experience`, `entry level`, `internship`, `glassdoor`, `linkedin`, `monster`, `simplyhired`, `careerjet`, `flexjobs`, plus `hire me` (the documented 48-term list had it, the account never did) |
 | Campaign network | 1 | `networkSettings.targetSearchNetwork = false` — Search Partners had been ON since 2026-12-14 08:06:14Z (set by john@creedava.com) |
 
-**Verified state after the pass:** campaign `24623143338` PAUSED · Search only
+**Verified state after the first pass:** campaign `24623143338` PAUSED · Search only
 (`targetGoogleSearch: true`, `targetSearchNetwork: false`,
 `targetContentNetwork: false`) · CPC ceiling $2.50 · budget $1.50/day ·
 4 ad groups ENABLED · **108 keyword rows (102 ENABLED + 6 PAUSED)** — Small
 Business 50/0, Insurance 16/4, Legal 4/2, Real Estate 32/0 · **59 campaign
 negatives** (all PHRASE negative).
 
-### Still open (flagged, not changed)
+### Second pass — same day (owner approved goal-off + the nice-to-haves)
 
-- `pay` negative is broad — close variants could block "payment/paying" buyer
-  queries. Left as-is (it was in the original list).
-- Duplicate keyword clusters (real-estate ×3, legal ×2, small-biz admin ×2,
-  small-biz VA ×2, realtor-services ×2) share the same auction — trimming is
-  nice-to-have.
-- The Goals page shows **"Submit lead form" → Error: Misconfigured** (0 primary
-  actions) because `form_submission` was demoted to secondary on 2026-12-13.
-  Fix options: turn the account-default goal off (`customerConversionGoals:mutate`,
-  `SUBMIT_LEAD_FORM~WEBSITE` biddable=false — validateOnly returned 200) or leave
-  it. With Maximize clicks goals do not drive bidding. Owner's call.
+| Action | Count | Detail |
+| --- | ---: | --- |
+| Submit lead form goal turned off | 1 | `customerConversionGoals:mutate` → `SUBMIT_LEAD_FORM~WEBSITE` `biddable = false` (was true). Goals page now shows the goal as **Campaigns 0 of 1** (campaign no longer uses it). Leads are captured by the scheduler: `booking_confirmed` is primary + counted. The unattached card still renders "Misconfigured" (the goal category has 0 primary actions; it cannot be deleted via API) — harmless, nothing uses it |
+| Duplicate keyword rows removed | 12 | Exact + phrase each: Real Estate VA `realtor virtual assistant`, `real estate agent virtual assistant` (same 1,300/mo auction as `real estate virtual assistant`, kept), `virtual assistant services for realtors` (same 320/mo auction as `real estate virtual assistant services`, kept); Legal VA `legal virtual assistant` (same 390/mo auction as `virtual legal assistant`, kept); Small Business VA `virtual admin assistant` (same 1,000/mo auction as `virtual administrative assistant`, kept), `small business virtual assistant` (same 1,300/mo auction as `virtual assistant for small business`, kept) |
+| `pay` negative narrowed | 1 → 8 | Removed broad phrase `pay` (close variants could block "payment / paying / pay for virtual assistants" buyer queries); added phrase negatives `pay rate`, `pay scale`, `pay range`, `pay per hour`, `hourly pay`, `average pay`, `get paid to`, `assistant pay` |
+
+**Verified state after both passes (read back from the API 2026-12-16):**
+campaign `24623143338` PAUSED · Search only (`targetGoogleSearch: true`,
+`targetSearchNetwork: false`, `targetContentNetwork: false`) · CPC ceiling
+$2.50 · budget $1.50/day · 4 ad groups ENABLED · **96 keyword rows (90 ENABLED
++ 6 PAUSED)** — Small Business 46/0, Insurance 16/4, Legal 2/2, Real Estate
+26/0 · **66 campaign negatives** (all PHRASE negative) · customer conversion
+goals: `DEFAULT~WEBSITE` and `PHONE_CALL_LEAD~CALL_FROM_ADS` on;
+`SUBMIT_LEAD_FORM~WEBSITE` and `CONTACT~GOOGLE_HOSTED` off.
+
+### Still open
+
+- The Goals page still shows the (unattached) Submit lead form goal card as
+  "Misconfigured"; no campaign uses it (0 of 1) and it cannot be deleted via API.
+- `AI-qualified call leads` (Call from Ads, Primary, belongs to the on
+  `PHONE_CALL_LEAD~CALL_FROM_ADS` goal) appears in the Ads UI but the API
+  `conversion_action` query does not return it.
 - `keyword-gaps` Firestore store still holds 72 docs with `volume: null`.

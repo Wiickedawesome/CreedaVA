@@ -124,8 +124,11 @@ Updated 2026-12-16 (live `conversion_action` + conversion-goal queries).
 became the primary, counted action (`ADS_CAMPAIGN_PLAN.md` §4) — the earlier
 table here showing `form_submission` as primary ✔ counted ✔ was stale.
 `customer_conversion_goal` verified 2026-12-16: `CONTACT~GOOGLE_HOSTED`
-`biddable=false`, `SUBMIT_LEAD_FORM~WEBSITE` `biddable=true` but its only action
-is secondary → the Goals page shows the Submit lead form goal as **Misconfigured**.
+`biddable=false`; `SUBMIT_LEAD_FORM~WEBSITE` was turned **off** on 2026-12-16
+(`biddable=false` via `customerConversionGoals:mutate`) because its only action
+is secondary — the Goals page now reads "Campaigns 0 of 1" for it, although the
+unattached card still renders **Misconfigured** (0 primary actions; not
+deletable via API). `DEFAULT~WEBSITE` and `PHONE_CALL_LEAD~CALL_FROM_ADS` are on.
 The Ads UI also lists an **"AI-qualified call leads"** action (source Call from
 Ads, Primary, in the biddable `PHONE_CALL_LEAD~CALL_FROM_ADS` goal) that the API
 `conversion_action` query does not return.
