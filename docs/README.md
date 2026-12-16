@@ -54,6 +54,7 @@ series below.
 
 | Doc | Covers |
 |---|---|
+| [`SESSION_2026-12-16_HYDRATION_FIX.md`](dev/SESSION_2026-12-16_HYDRATION_FIX.md) | React #418 text-hydration fix: UTC post dates on `/news`, SSR-safe forum relative times; deployed `build-2026-12-16-005`; one open observation on forum read failures. |
 | [`SESSION_2026-12-12.md`](dev/SESSION_2026-12-12.md) | **Current state.** Nine commits of blog/SEO remediation (freshness trigger, word-floor fix, SERP no-op, model + Ads API upgrades), the four silent defects, assistant-conduct rules now enforced outside the repo, the Google Ads blockers, five open items. |
 | [`BLOG_AUDIT_2026-12-12.md`](dev/BLOG_AUDIT_2026-12-12.md) | Eight passes over the blog: citations, image identity, invented figures, composition variety, one keyword source, semantic retrieval, the freshness trigger and on-demand drafting, and an audit that found four silent defects in the SEO surface. |
 | [`ONE_SEO_SYSTEM_2026-12-11.md`](dev/ONE_SEO_SYSTEM_2026-12-11.md) | Why there is one audit, one prompt source, and one metadata generator |

@@ -1,0 +1,102 @@
+# 2026-12-16 — React #418 hydration fix (post dates, forum relative time)
+
+**Status:** deployed. Commit `578a5dd` → App Hosting `build-2026-12-16-005`,
+rollout `rollout-2026-12-16-005` SUCCEEDED, 100% traffic on
+`creeda-va-host-build-2026-12-16-005`. Source maps uploaded (558 files,
+`--app-version 1.0.1`).
+
+---
+
+## What fired
+
+Crashlytics new-issue alert `CPa16tbIh6rDtwE` at `2026-12-16T14:45:47Z`:
+
+> Minified React error #418; args[]=text
+> at r1 (https://creedava.com/_next/static/chunks/09tk3l8c5-hi9.js:1:57605)
+
+The blog post **Human VA vs. AI Assistant: CreedaVA's Hybrid Power**
+(`human-va-vs-ai-assistant-creedava-hybrid`) was published at
+`2026-12-16T14:42:34.243Z` (Firestore `blog/kC3NMh6QdfN33gD3q07n`, status
+`published`) and the page returned HTTP 200 with the full body — **the post did
+not fail to publish**. Three minutes later the alert fired while the post page
+was being viewed.
+
+The chunk in the stack is the production `react-dom` runtime: offset `57605`
+is `throwOnHydrationMismatch`, offset `58633` is
+`prepareToHydrateHostTextInstance`, which calls it with `fromText = true` when
+`textContent` differs from what the client rendered. `#418` + `args[]=text` is
+therefore a **text-node hydration mismatch**, not a server or save failure.
+
+## Root cause — post dates formatted in the browser's timezone
+
+`formatDate()` was duplicated in:
+
+- `app/(marketing)/news/[slug]/blog-post-content.tsx`
+- `app/(marketing)/news/news-list.tsx`
+
+and called `new Date(iso).toLocaleDateString(...)` with no `timeZone`. The
+server renders in UTC; the browser formats in local time. The related post
+*Ready to Grow? Contact CreedaVA Virtual Assistants Today!* has
+`publishedAt = 2026-11-30T03:33:48.274Z`:
+
+- Server HTML: `November 30, 2026`
+- Browser in `America/New_York`: `November 29, 2026` (verified with Node:
+  `TZ=UTC` vs `TZ=America/New_York`)
+
+Every `/news` and `/news/[slug]` page that shows that date mismatched for any
+negative-offset visitor. The new post's own date (`14:42Z`) was fine in US
+timezones; it was the related card that tripped hydration.
+
+## Fix
+
+- New `lib/utils/blog-date.ts` — `formatPostDate()` pins `timeZone: "UTC"`.
+  Both news components use it; the duplicated helpers were removed.
+- New `lib/utils/relative-time.ts` — `timeAgo(date, labels, nowMs)` and
+  `toDate(val)` shared by the forum components. `timeAgo` no longer calls
+  `Date.now()` internally.
+- Forum had the same class of bug: `/forum` and `/forum/[id]` are
+  server-rendered (the live HTML contained `303d ago`) but `Date.now()` was
+  read during render, so cached HTML (`revalidate = 300`) disagreed with the
+  hydrated client whenever the minute/hour/day bucket flipped.
+  - `lib/firebase/forum-server.ts` — `forumServerNow()` supplies the server
+    render time.
+  - `app/(marketing)/forum/page.tsx` and `app/(marketing)/forum/[id]/page.tsx`
+    pass `initialNow={forumServerNow()}`.
+  - `hooks/useHydratedNow.ts` — starts from `initialNow` (so the first client
+    render matches the HTML), switches to `Date.now()` on mount and refreshes
+    every 60 s. Prop threaded through `ForumContent` → `ForumList` and
+    `ForumThreadContent` → `ThreadContent`.
+
+## Verification
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit` | clean |
+| `npm run lint` | clean |
+| `npm run build` | succeeded |
+| `npm test` | **742 passed / 68 files** (3 new test files, 7 new tests: `blog-date`, `relative-time`, `useHydratedNow`) |
+| Live headless Chromium, `timezoneId: America/New_York`, `/news` + post page | HTTP 200, no `#418`/pageerror; dates render as `November 30, 2026` (UTC) |
+| Live `/forum` HTML | contains `303d ago` and the serialized `initialNow`; hydration produces no `#418` |
+| Live JS chunks | contain `timeZone:"UTC"` |
+
+Not verified: Crashlytics side — the existing issue group `CPa16tbIh6rDtwE`
+should stop receiving new events; confirm it goes quiet over the next day.
+
+## Deploy
+
+`git push` of `578a5dd` at `18:14Z` auto-created `build-2026-12-16-005`
+(`source.codebase.hash = 578a5dd16628`), which reached `READY` and
+`rollout-2026-12-16-005` `SUCCEEDED`. Source maps uploaded on the deployed
+commit via `npm run crashlytics:sourcemaps` (firebase-tools 15.35.0, 558 files
+uploaded, local maps deleted).
+
+## Observation — not fixed (needs a decision)
+
+During live verification the browser's App Check token exchange returned 403
+(`content-firebaseappcheck.googleapis.com/...:exchange`), so the client
+Firestore read failed. That exposed a pre-existing behavior: on read failure
+`ForumList.loadThreads()` sets `threads` to `[]` and `ThreadContent.loadThread()`
+sets `thread` to `null`, replacing the server-rendered thread with
+"No posts yet" / "Thread not found". The SSR content should probably be kept
+on a failed refetch instead of being cleared. Left untouched; pending owner
+approval.
