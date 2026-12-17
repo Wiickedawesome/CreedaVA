@@ -3,9 +3,8 @@
  *
  * The work lives in `lib/brand/creative-pipeline.ts`; this handler is auth,
  * validation and error mapping. Auth and budget mirror /api/ai: an admin
- * session plus the image limiter, because a custom photo costs money. Nothing
- * is written to Storage — the PNG comes back as a data URL and the client saves
- * what it keeps.
+ * session plus the image limiter. Nothing is written to Storage — the PNG
+ * comes back as a data URL and the client saves what it keeps.
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -62,6 +61,14 @@ export async function POST(request: NextRequest) {
   }
   const format: CreativeFormat = formatValue;
 
+  // Templates already shown for this brief, so "Design another" moves on.
+  // The newest slugs matter most; the client appends to the list.
+  const avoid = Array.isArray(body.avoid)
+    ? body.avoid
+        .filter((value): value is string => typeof value === "string")
+        .slice(-8)
+    : [];
+
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     console.error("[/api/brand/creative] GEMINI_API_KEY is not set");
@@ -75,6 +82,7 @@ export async function POST(request: NextRequest) {
     new GoogleGenAI({ apiKey }),
     brief,
     format,
+    avoid,
   );
 
   if (!result.ok) {
@@ -84,6 +92,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { plan, image, photoDropped } = result.creative;
-  return NextResponse.json({ plan, image, photoDropped });
+  const { plan, image } = result.creative;
+  return NextResponse.json({ plan, image });
 }

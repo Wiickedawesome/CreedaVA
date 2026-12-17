@@ -1,0 +1,453 @@
+{
+  "Abril Fatface": [
+    {
+      "weight": 400,
+      "file": "abril-fatface-400.ttf"
+    }
+  ],
+  "Allura": [
+    {
+      "weight": 400,
+      "file": "allura-400.ttf"
+    }
+  ],
+  "Amatic SC": [
+    {
+      "weight": 700,
+      "file": "amatic-sc-700.ttf"
+    }
+  ],
+  "Anton": [
+    {
+      "weight": 400,
+      "file": "anton-400.ttf"
+    }
+  ],
+  "Archivo": [
+    {
+      "weight": 700,
+      "file": "archivo-700.ttf"
+    }
+  ],
+  "Archivo Black": [
+    {
+      "weight": 400,
+      "file": "archivo-black-400.ttf"
+    }
+  ],
+  "Bebas Neue": [
+    {
+      "weight": 400,
+      "file": "bebas-neue-400.ttf"
+    }
+  ],
+  "Bodoni Moda": [
+    {
+      "weight": 400,
+      "file": "bodoni-moda-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "bodoni-moda-700.ttf"
+    },
+    {
+      "weight": 400,
+      "style": "italic",
+      "file": "bodoni-moda-400-italic.ttf"
+    }
+  ],
+  "Bungee": [
+    {
+      "weight": 400,
+      "file": "bungee-400.ttf"
+    }
+  ],
+  "Caveat": [
+    {
+      "weight": 400,
+      "file": "caveat-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "caveat-700.ttf"
+    }
+  ],
+  "Cinzel": [
+    {
+      "weight": 400,
+      "file": "cinzel-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "cinzel-700.ttf"
+    }
+  ],
+  "Comfortaa": [
+    {
+      "weight": 400,
+      "file": "comfortaa-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "comfortaa-700.ttf"
+    }
+  ],
+  "Cormorant Garamond": [
+    {
+      "weight": 400,
+      "file": "cormorant-garamond-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "cormorant-garamond-700.ttf"
+    },
+    {
+      "weight": 400,
+      "style": "italic",
+      "file": "cormorant-garamond-400-italic.ttf"
+    }
+  ],
+  "DM Mono": [
+    {
+      "weight": 400,
+      "file": "dm-mono-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "dm-mono-400.ttf"
+    }
+  ],
+  "DM Sans": [
+    {
+      "weight": 400,
+      "file": "dm-sans-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "dm-sans-700.ttf"
+    }
+  ],
+  "Dancing Script": [
+    {
+      "weight": 400,
+      "file": "dancing-script-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "dancing-script-700.ttf"
+    }
+  ],
+  "EB Garamond": [
+    {
+      "weight": 400,
+      "file": "eb-garamond-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "eb-garamond-700.ttf"
+    },
+    {
+      "weight": 400,
+      "style": "italic",
+      "file": "eb-garamond-400-italic.ttf"
+    }
+  ],
+  "Epilogue": [
+    {
+      "weight": 400,
+      "file": "epilogue-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "epilogue-700.ttf"
+    }
+  ],
+  "Figtree": [
+    {
+      "weight": 400,
+      "file": "figtree-400.ttf"
+    }
+  ],
+  "Fraunces": [
+    {
+      "weight": 400,
+      "file": "fraunces-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "fraunces-700.ttf"
+    },
+    {
+      "weight": 400,
+      "style": "italic",
+      "file": "fraunces-400-italic.ttf"
+    }
+  ],
+  "Great Vibes": [
+    {
+      "weight": 400,
+      "file": "great-vibes-400.ttf"
+    }
+  ],
+  "Indie Flower": [
+    {
+      "weight": 400,
+      "file": "indie-flower-400.ttf"
+    }
+  ],
+  "Inter": [
+    {
+      "weight": 400,
+      "file": "inter-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "inter-700.ttf"
+    },
+    {
+      "weight": 400,
+      "style": "italic",
+      "file": "inter-400-italic.ttf"
+    }
+  ],
+  "Kalam": [
+    {
+      "weight": 400,
+      "file": "kalam-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "kalam-700.ttf"
+    }
+  ],
+  "Lobster": [
+    {
+      "weight": 400,
+      "file": "lobster-400.ttf"
+    }
+  ],
+  "Lora": [
+    {
+      "weight": 400,
+      "file": "lora-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "lora-700.ttf"
+    },
+    {
+      "weight": 400,
+      "style": "italic",
+      "file": "lora-400-italic.ttf"
+    }
+  ],
+  "Luckiest Guy": [
+    {
+      "weight": 400,
+      "file": "luckiest-guy-400.ttf"
+    }
+  ],
+  "Manrope": [
+    {
+      "weight": 400,
+      "file": "manrope-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "manrope-700.ttf"
+    }
+  ],
+  "Marcellus": [
+    {
+      "weight": 400,
+      "file": "marcellus-400.ttf"
+    }
+  ],
+  "Marcellus SC": [
+    {
+      "weight": 400,
+      "file": "marcellus-sc-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "marcellus-sc-400.ttf"
+    }
+  ],
+  "Merriweather": [
+    {
+      "weight": 400,
+      "file": "merriweather-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "merriweather-700.ttf"
+    }
+  ],
+  "Monoton": [
+    {
+      "weight": 400,
+      "file": "monoton-400.ttf"
+    }
+  ],
+  "Montserrat": [
+    {
+      "weight": 700,
+      "file": "montserrat-700.ttf"
+    }
+  ],
+  "Nunito": [
+    {
+      "weight": 400,
+      "file": "nunito-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "nunito-700.ttf"
+    }
+  ],
+  "Outfit": [
+    {
+      "weight": 400,
+      "file": "outfit-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "outfit-700.ttf"
+    }
+  ],
+  "Pacifico": [
+    {
+      "weight": 400,
+      "file": "pacifico-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "pacifico-400.ttf"
+    }
+  ],
+  "Parisienne": [
+    {
+      "weight": 700,
+      "file": "parisienne-400.ttf"
+    }
+  ],
+  "Passion One": [
+    {
+      "weight": 400,
+      "file": "passion-one-400.ttf"
+    }
+  ],
+  "Playfair Display": [
+    {
+      "weight": 400,
+      "file": "playfair-display-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "playfair-display-700.ttf"
+    },
+    {
+      "weight": 400,
+      "style": "italic",
+      "file": "playfair-display-400-italic.ttf"
+    }
+  ],
+  "Poppins": [
+    {
+      "weight": 400,
+      "file": "poppins-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "poppins-700.ttf"
+    }
+  ],
+  "Prata": [
+    {
+      "weight": 400,
+      "file": "prata-400.ttf"
+    }
+  ],
+  "Quicksand": [
+    {
+      "weight": 400,
+      "file": "quicksand-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "quicksand-700.ttf"
+    }
+  ],
+  "Raleway": [
+    {
+      "weight": 700,
+      "file": "raleway-700.ttf"
+    }
+  ],
+  "Righteous": [
+    {
+      "weight": 400,
+      "file": "righteous-400.ttf"
+    }
+  ],
+  "Rye": [
+    {
+      "weight": 400,
+      "file": "rye-400.ttf"
+    }
+  ],
+  "Sacramento": [
+    {
+      "weight": 700,
+      "file": "sacramento-400.ttf"
+    }
+  ],
+  "Shadows Into Light": [
+    {
+      "weight": 400,
+      "file": "shadows-into-light-400.ttf"
+    }
+  ],
+  "Sora": [
+    {
+      "weight": 400,
+      "file": "sora-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "sora-700.ttf"
+    }
+  ],
+  "Space Grotesk": [
+    {
+      "weight": 400,
+      "file": "space-grotesk-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "space-grotesk-700.ttf"
+    }
+  ],
+  "Space Mono": [
+    {
+      "weight": 400,
+      "file": "space-mono-400.ttf"
+    },
+    {
+      "weight": 700,
+      "file": "space-mono-700.ttf"
+    }
+  ],
+  "Titan One": [
+    {
+      "weight": 400,
+      "file": "titan-one-400.ttf"
+    }
+  ],
+  "Work Sans": [
+    {
+      "weight": 400,
+      "file": "work-sans-400.ttf"
+    }
+  ]
+}

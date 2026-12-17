@@ -6,20 +6,17 @@ import { Button } from "@/components/ui";
 import {
   FORMATS,
   FORMAT_IDS,
-  LAYOUTS,
   LIMITS,
   creativeFilename,
   type CreativeFormat,
-  type CreativePlan,
 } from "@/lib/brand/creative";
 
 /**
  * Image studio — a brief in, a finished social post out.
  *
- * The AI designs the post: the angle, the composition family, the exact
- * wording, and where the photo comes from. A renderer draws it, so the headline
- * is set in a real font rather than painted by an image model — which is what
- * makes text legible without narrowing the range to a few fixed templates.
+ * The AI picks one of the vendored Canvix templates (366 designs, 52 font
+ * families), rewrites its text boxes for the brief, and writes the caption.
+ * `canvixImage` draws it, so the words are set in real fonts and stay legible.
  *
  * One caption comes back with the image, editable before it is copied. Nothing
  * is uploaded.
@@ -32,10 +29,15 @@ interface RenderedImage {
   filename: string;
 }
 
+interface StudioPlan {
+  template: { slug: string; name: string };
+  caption: string;
+  hashtags: string[];
+}
+
 interface CreativeResponse {
-  plan?: CreativePlan;
+  plan?: StudioPlan;
   image?: RenderedImage;
-  photoDropped?: boolean;
   message?: string;
   error?: string;
 }
@@ -47,10 +49,10 @@ export default function ImageStudioPage() {
   const [format, setFormat] = useState<CreativeFormat>("feed");
 
   const [busy, setBusy] = useState(false);
-  const [plan, setPlan] = useState<CreativePlan | null>(null);
+  const [plan, setPlan] = useState<StudioPlan | null>(null);
+  const [seen, setSeen] = useState<string[]>([]);
   const [image, setImage] = useState<RenderedImage | null>(null);
   const [caption, setCaption] = useState("");
-  const [photoDropped, setPhotoDropped] = useState(false);
 
   const tooLong = brief.length > LIMITS.brief;
   const canGenerate = brief.trim().length >= 10 && !tooLong && !busy;
@@ -61,7 +63,7 @@ export default function ImageStudioPage() {
       const res = await fetch("/api/brand/creative", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brief, format }),
+        body: JSON.stringify({ brief, format, avoid: seen }),
       });
       const data = (await res.json()) as CreativeResponse;
 
@@ -77,10 +79,13 @@ export default function ImageStudioPage() {
         return;
       }
 
-      setPlan(data.plan ?? null);
-      setCaption(data.plan?.caption ?? "");
+      const nextPlan = data.plan ?? null;
+      setPlan(nextPlan);
+      setCaption(nextPlan?.caption ?? "");
       setImage(data.image ?? null);
-      setPhotoDropped(Boolean(data.photoDropped));
+      if (nextPlan) {
+        setSeen((prev) => [...prev, nextPlan.template.slug].slice(-8));
+      }
       toast("Post ready", "success");
     } catch {
       toast("Could not reach the server", "error");
@@ -114,7 +119,7 @@ export default function ImageStudioPage() {
     <div className="space-y-6">
       <PageHeader
         title="Image studio"
-        description="Describe the post. CreedaVA's AI picks the composition and palette, sets the type, and writes the caption."
+        description="Describe the post. CreedaVA's AI picks a template, fills it with your copy, and writes the caption."
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
@@ -186,7 +191,8 @@ export default function ImageStudioPage() {
           </Button>
 
           <p className="text-xs text-gray-50">
-            The AI picks the composition from the brief. Nothing is uploaded.
+            The AI picks a template and fills it from the brief. Nothing is
+            uploaded.
           </p>
         </div>
 
@@ -213,7 +219,7 @@ export default function ImageStudioPage() {
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs text-gray-50">
-                  {image.width}×{image.height} · {LAYOUTS[plan.design.frame]}
+                  {image.width}×{image.height} · {plan.template.name}
                 </p>
                 <Button variant="outline" size="sm" onClick={download}>
                   Download PNG
@@ -229,13 +235,6 @@ export default function ImageStudioPage() {
                 Design another to try again.
               </p>
             </div>
-          )}
-
-          {photoDropped && (
-            <p className="text-xs text-gray-50">
-              The photo did not load, so this was drawn on a flat background.
-              Design another to try again.
-            </p>
           )}
 
           {plan && (

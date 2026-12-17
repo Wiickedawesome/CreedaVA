@@ -1,147 +1,48 @@
 /**
  * The creative pipeline: brief in, rendered post out.
  *
- * Kept out of the route so the same sequence can be exercised without an
- * authenticated request — the renderer is the part most likely to break, and
- * testing it should not require a session cookie.
+ * The design comes from the vendored Canvix template library — 366 premade
+ * templates (see `lib/brand/canvix/`). Three steps:
+ *   1. the planner picks a template that suits the brief and the size
+ *   2. the planner rewrites the template's text boxes for the brief, and
+ *      writes the caption + hashtags
+ *   3. the template is drawn to a PNG by `canvixImage` (Satori)
  *
- * Three steps:
- *   1. the planner model designs the post (idea, composition, wording, caption)
- *   2. the photo slot is filled — a curated Unsplash photo or a model-drawn scene
- *   3. the design is rendered to a PNG at the requested canvas size
+ * Kept out of the route so the same sequence can be exercised without an
+ * authenticated request.
  */
 
 import { GoogleGenAI } from "@google/genai";
-import { creativeImage } from "./creative-render";
-import { fetchPhotoDataUrl, libraryPhotoUrl } from "./creative-photo";
+import { canvixImage, type TextOverrides } from "./canvix-render";
 import {
-  FORMATS,
-  buildPhotoPrompt,
-  buildPlanPrompt,
-  chooseStyle,
-  creativeFilename,
-  parsePlan,
-  type CreativeFormat,
-  type CreativePlan,
-  type Design,
-} from "./creative";
+  templatesForFormat,
+  textSlots,
+  type TextSlot,
+} from "./canvix-templates";
+import { BRAND_RULES, LIMITS, type CreativeFormat } from "./creative";
+import type { TemplateDef } from "./canvix/templates/helpers";
 
-/** Writes the design. Text only, so cost is noise next to an image. */
+/** Writes the copy. Text only, so cost is noise next to an image. */
 export const PLANNER_MODEL = "gemini-3.5-flash-lite";
 
-/** Draws a custom photo slot, in order of preference. */
-const IMAGE_MODELS = ["gemini-nano-banana-3", "gemini-3.1-flash-image"];
+/** A little heat so the same brief does not land on the same template every time. */
+const PICK_TEMPERATURE = 1.0;
+const FILL_TEMPERATURE = 0.9;
 
-export type PlanResult =
-  | { ok: true; plan: CreativePlan }
-  | { ok: false; reason: "planning-failed" | "malformed" };
-
-function isMissingModel(err: unknown): boolean {
-  const text = err instanceof Error ? err.message : String(err);
-  return /not found|unsupported model|does not exist|NOT_FOUND|404/i.test(text);
-}
-
-/**
- * How much the planner is allowed to wander.
- *
- * The words benefit from a little heat — the same brief should not produce a
- * byte-identical headline every time.
- */
-const PLANNER_TEMPERATURE = 1.15;
-
-/** Write the design for a brief. */
-export async function planCreative(
-  ai: GoogleGenAI,
-  brief: string,
-): Promise<PlanResult> {
-  try {
-    const planned = await ai.models.generateContent({
-      model: PLANNER_MODEL,
-      contents: buildPlanPrompt(brief),
-      config: { temperature: PLANNER_TEMPERATURE },
-    });
-    const raw = planned.text ?? "";
-    if (process.env.CREATIVE_DEBUG) {
-      console.log("[creative] raw:", raw);
-    }
-    const plan = parsePlan(raw);
-    if (!plan) return { ok: false, reason: "malformed" };
-
-    // Frame and palette are assigned here, not by the model. See `chooseStyle`.
-    return {
-      ok: true,
-      plan: { ...plan, design: { ...plan.design, ...chooseStyle(brief) } },
-    };
-  } catch (err) {
-    console.error("[creative] planning failed:", err);
-    return { ok: false, reason: "planning-failed" };
-  }
-}
-
-/**
- * Draw a custom photo slot.
- *
- * No logo reference here: this image sits *behind* the composition, and the
- * renderer adds the mark on top. Sending the mark would invite the model to
- * paste it somewhere the layout does not want it.
- */
-async function drawCustomPhoto(
-  ai: GoogleGenAI,
-  prompt: string,
-  format: CreativeFormat,
-): Promise<string | null> {
-  for (const model of IMAGE_MODELS) {
-    try {
-      const res = await ai.models.generateContent({
-        model,
-        contents: prompt,
-        config: {
-          responseModalities: ["IMAGE"],
-          imageConfig: { aspectRatio: FORMATS[format].aspectRatio },
-        },
-      });
-
-      const image = res.candidates?.[0]?.content?.parts?.find(
-        (part) => part.inlineData?.data,
-      );
-      if (!image?.inlineData?.data) continue;
-
-      const mimeType = image.inlineData.mimeType ?? "image/png";
-      return `data:${mimeType};base64,${image.inlineData.data}`;
-    } catch (err) {
-      console.error(`[creative] ${model} failed:`, err);
-      // A missing model is worth one retry on the fallback; anything else
-      // (quota, safety block, bad request) fails the same way everywhere.
-      if (!isMissingModel(err)) break;
-    }
-  }
-  return null;
-}
-
-/** Fill the photo slot, or return null when it cannot be filled. */
-export async function resolvePhoto(
-  ai: GoogleGenAI,
-  design: Design,
-  format: CreativeFormat,
-): Promise<string | null> {
-  if (design.photoSource === "library") {
-    return fetchPhotoDataUrl(libraryPhotoUrl(design.photoId, format));
-  }
-  // A drawn scene needs a subject; without one there is nothing to ask for.
-  if (!design.photoBrief) return null;
-  return drawCustomPhoto(ai, buildPhotoPrompt(design, format), format);
+export interface TemplatePlan {
+  template: { slug: string; name: string };
+  caption: string;
+  hashtags: string[];
 }
 
 export interface RenderedCreative {
-  plan: CreativePlan;
+  plan: TemplatePlan;
   image: {
     dataUrl: string;
     width: number;
     height: number;
     filename: string;
   };
-  /** True when a photo was requested but could not be fetched or drawn. */
-  photoDropped: boolean;
 }
 
 export type CreativeResult =
@@ -150,35 +51,233 @@ export type CreativeResult =
       ok: false;
       reason: "planning-failed" | "malformed" | "render-failed";
       /** Present when the words survive even though the picture did not. */
-      plan?: CreativePlan;
+      plan?: TemplatePlan;
     };
+
+export function buildPickPrompt(
+  brief: string,
+  candidates: TemplateDef[],
+): string {
+  const menu = candidates.map((t) => `  ${t.slug} — ${t.name}`).join("\n");
+  return `You are the art director for CreedaVA. Pick ONE template from this library for a social image.
+
+BRIEF
+${brief}
+
+TEMPLATES (slug — name)
+${menu}
+
+Pick the template whose composition and mood best fits the brief.
+Return ONLY valid JSON, no markdown fence: {"slug": "one slug from the list"}`;
+}
+
+export function buildFillPrompt(brief: string, slots: TextSlot[]): string {
+  const boxes = slots
+    .map(
+      (slot) =>
+        `  ${slot.index} — "${slot.text.replace(/\n/g, "\\n")}" (${slot.text.length} chars)`,
+    )
+    .join("\n");
+  const example = slots
+    .slice(0, 3)
+    .map((slot) => `"${slot.index}": "replacement"`)
+    .join(", ");
+  return `You write the copy for one CreedaVA social post that uses a fixed design template.
+
+BRIEF
+${brief}
+
+${BRAND_RULES}
+
+The template's text boxes are listed below. For every numbered box, write the replacement text for this brief.
+- Keep each text about the same length as the original — the layout was sized for it.
+- If a box holds only a decoration (a quote mark, an arrow, a dash), return it unchanged.
+- The current text is sample copy: never reuse its names, numbers, prices, dates or claims unless the brief has them too.
+
+TEXT BOXES (index — current text — length)
+${boxes}
+
+Return ONLY valid JSON, no markdown fence:
+{
+  "texts": { ${example}, ... },
+  "caption": "2-4 sentences for the post body, no hashtags",
+  "hashtags": ["lowercase", "no leading #", "up to 8"]
+}`;
+}
+
+/** Strip a markdown fence and any prose around the object. */
+function parseJsonObject(raw: string): Record<string, unknown> | null {
+  const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const body = fenced ? fenced[1] : raw;
+  const start = body.indexOf("{");
+  const end = body.lastIndexOf("}");
+  if (start === -1 || end <= start) return null;
+  try {
+    const parsed: unknown = JSON.parse(body.slice(start, end + 1));
+    return typeof parsed === "object" && parsed !== null
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function clampHashtags(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((tag): tag is string => typeof tag === "string")
+    .map((tag) =>
+      tag
+        .replace(/^#+/, "")
+        .replace(/\s+/g, "")
+        .trim()
+        .slice(0, LIMITS.hashtag),
+    )
+    .filter((tag) => tag.length > 0)
+    .slice(0, LIMITS.hashtags);
+}
+
+/** Pick a template from the format's bucket, or null when the request fails. */
+export async function pickTemplate(
+  ai: GoogleGenAI,
+  brief: string,
+  format: CreativeFormat,
+  avoid: string[] = [],
+): Promise<TemplateDef | null> {
+  const candidates = templatesForFormat(format);
+  if (candidates.length === 0) return null;
+
+  // "Design another": avoid the templates already shown for this brief, so
+  // the model is not offered them. Once everything has been shown, start over.
+  const fresh = candidates.filter((t) => !avoid.includes(t.slug));
+  const options = fresh.length > 0 ? fresh : candidates;
+
+  try {
+    const picked = await ai.models.generateContent({
+      model: PLANNER_MODEL,
+      contents: buildPickPrompt(brief, options),
+      config: { temperature: PICK_TEMPERATURE },
+    });
+    const raw = picked.text ?? "";
+    if (process.env.CREATIVE_DEBUG) {
+      console.log("[creative] pick:", raw);
+    }
+    const parsed = parseJsonObject(raw);
+    const slug = typeof parsed?.slug === "string" ? parsed.slug.trim() : "";
+    const match = options.find((t) => t.slug === slug);
+    if (match) return match;
+
+    // The model named something outside the list (or nothing) — still make a
+    // card rather than fail: fall back to a random candidate.
+    return options[Math.floor(Math.random() * options.length)];
+  } catch (err) {
+    console.error("[creative] template pick failed:", err);
+    return null;
+  }
+}
+
+export interface FilledTemplate {
+  overrides: TextOverrides;
+  caption: string;
+  hashtags: string[];
+}
+
+/** Rewrite the template's text boxes with copy for the brief. */
+export async function fillTemplate(
+  ai: GoogleGenAI,
+  template: TemplateDef,
+  brief: string,
+): Promise<
+  | { ok: true; filled: FilledTemplate }
+  | { ok: false; reason: "planning-failed" | "malformed" }
+> {
+  const slots = textSlots(template);
+  try {
+    const res = await ai.models.generateContent({
+      model: PLANNER_MODEL,
+      contents: buildFillPrompt(brief, slots),
+      config: { temperature: FILL_TEMPERATURE },
+    });
+    const raw = res.text ?? "";
+    if (process.env.CREATIVE_DEBUG) {
+      console.log("[creative] fill:", raw);
+    }
+    const parsed = parseJsonObject(raw);
+    if (!parsed) return { ok: false, reason: "malformed" };
+
+    const texts =
+      typeof parsed.texts === "object" && parsed.texts !== null
+        ? (parsed.texts as Record<string, unknown>)
+        : {};
+    const overrides: TextOverrides = {};
+    for (const slot of slots) {
+      const value = texts[String(slot.index)];
+      if (typeof value !== "string") continue;
+      const next = value.trim();
+      if (!next) continue;
+      // The template box was sized for the original string.
+      const maxLength = Math.max(
+        slot.text.length + 24,
+        Math.ceil(slot.text.length * 1.6),
+      );
+      overrides[slot.index] = next.slice(0, maxLength);
+    }
+
+    const caption =
+      typeof parsed.caption === "string"
+        ? parsed.caption.trim().slice(0, LIMITS.caption)
+        : "";
+    if (!caption) return { ok: false, reason: "malformed" };
+
+    return {
+      ok: true,
+      filled: {
+        overrides,
+        caption,
+        hashtags: clampHashtags(parsed.hashtags),
+      },
+    };
+  } catch (err) {
+    console.error("[creative] template fill failed:", err);
+    return { ok: false, reason: "planning-failed" };
+  }
+}
 
 /** Run all three steps. */
 export async function buildCreative(
   ai: GoogleGenAI,
   brief: string,
   format: CreativeFormat,
+  avoid: string[] = [],
 ): Promise<CreativeResult> {
-  const planned = await planCreative(ai, brief);
-  if (!planned.ok) return planned;
+  const template = await pickTemplate(ai, brief, format, avoid);
+  if (!template) return { ok: false, reason: "planning-failed" };
 
-  const { plan } = planned;
-  const photo = await resolvePhoto(ai, plan.design, format);
+  const filled = await fillTemplate(ai, template, brief);
+  if (!filled.ok) return filled;
+
+  const plan: TemplatePlan = {
+    template: { slug: template.slug, name: template.name },
+    caption: filled.filled.caption,
+    hashtags: filled.filled.hashtags,
+  };
 
   try {
-    const rendered = await creativeImage(plan.design, format, photo);
+    const rendered = await canvixImage(template, 0, filled.filled.overrides);
     const bytes = Buffer.from(await rendered.arrayBuffer());
+    const page = template.pages[0];
+    const width = page.width || template.width;
+    const height = page.height || template.height;
     return {
       ok: true,
       creative: {
         plan,
         image: {
           dataUrl: `data:image/png;base64,${bytes.toString("base64")}`,
-          width: FORMATS[format].width,
-          height: FORMATS[format].height,
-          filename: creativeFilename(format),
+          width,
+          height,
+          filename: `creedava-${template.slug}-${width}x${height}.png`,
         },
-        photoDropped: photo === null,
       },
     };
   } catch (err) {

@@ -33,14 +33,17 @@ const BRIEF =
 const RENDERED = {
   ok: true as const,
   creative: {
-    plan: { concept: "Idea", design: {}, caption: "A caption.", hashtags: [] },
+    plan: {
+      template: { slug: "podcast-quote-card", name: "Podcast Quote Card" },
+      caption: "A caption.",
+      hashtags: [],
+    },
     image: {
       dataUrl: "data:image/png;base64,abc",
       width: 1080,
       height: 1080,
-      filename: "creedava-feed-1080x1080-1.png",
+      filename: "creedava-podcast-quote-card-1080x1080.png",
     },
-    photoDropped: false,
   },
 };
 
@@ -104,6 +107,23 @@ describe("POST /api/brand/creative", () => {
       expect.anything(),
       BRIEF,
       "story",
+      [],
+    );
+  });
+
+  it("passes the templates to avoid, dropping non-strings", async () => {
+    await POST(
+      post({
+        brief: BRIEF,
+        format: "feed",
+        avoid: ["podcast-quote-card", 3, "minimal-quote-post"],
+      }),
+    );
+    expect(mockBuildCreative).toHaveBeenCalledWith(
+      expect.anything(),
+      BRIEF,
+      "feed",
+      ["podcast-quote-card", "minimal-quote-post"],
     );
   });
 
@@ -113,6 +133,7 @@ describe("POST /api/brand/creative", () => {
       expect.anything(),
       BRIEF,
       "feed",
+      [],
     );
   });
 
@@ -122,6 +143,7 @@ describe("POST /api/brand/creative", () => {
       expect.anything(),
       BRIEF,
       "feed",
+      [],
     );
   });
 
@@ -130,7 +152,7 @@ describe("POST /api/brand/creative", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as typeof RENDERED.creative;
     expect(body.image.dataUrl).toBe("data:image/png;base64,abc");
-    expect(body.photoDropped).toBe(false);
+    expect(body.plan.template.slug).toBe("podcast-quote-card");
   });
 
   it("maps a planning failure to a 502", async () => {
@@ -151,7 +173,11 @@ describe("POST /api/brand/creative", () => {
     mockBuildCreative.mockResolvedValue({
       ok: false,
       reason: "render-failed",
-      plan: { concept: "Idea", design: {}, caption: "A caption.", hashtags: [] },
+      plan: {
+        template: { slug: "podcast-quote-card", name: "Podcast Quote Card" },
+        caption: "A caption.",
+        hashtags: [],
+      },
     });
     const res = await POST(post({ brief: BRIEF, format: "feed" }));
     expect(res.status).toBe(502);
