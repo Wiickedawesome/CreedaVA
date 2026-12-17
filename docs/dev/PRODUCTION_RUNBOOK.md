@@ -183,6 +183,28 @@ Record in PR/incident doc:
 
 ## Deploy Log
 
+### 2026-12-17 — image studio on the vendored Canvix library (`b7ab31d`, 1.0.3)
+
+Auto-rollout fired; no manual step was needed. `build-2026-12-17-001` carries
+`source.codebase.hash = b7ab31d32f24c99e2540792652d7289d0a1198e2`;
+`rollout-2026-12-17-001` reached `SUCCEEDED` and Cloud Run traffic shows
+`percent: 100` on `creeda-va-host-build-2026-12-17-001`.
+
+| Target | Result |
+|---|---|
+| Next.js app | live (auto-rollout), version `1.0.3` |
+| Firestore / Storage rules, indexes | not deployed: unchanged |
+| Functions | not deployed: unchanged |
+
+Verified against production: CI run `50184266673` and CodeQL `50184264335`
+success; `SITE_URL=https://creedava.com npm run smoke:prod` passed. Source maps
+not uploaded — the 2026-12-16 chunk-name mismatch is still open.
+
+Traps re-confirmed here: the **builds list is paginated oldest-first too** (page
+1 is November), so follow `nextPageToken` before believing nothing built; and
+`info@guianegocios.net` is denied on `creeda-va` — use
+`gcloud --account=john@creedava.com` (and its token for the REST API).
+
 ### 2026-12-14 — server-side GA4 conversions (`8f6b883`)
 
 Auto-rollout fired; no manual step was needed. `build-2026-12-14-005` carries

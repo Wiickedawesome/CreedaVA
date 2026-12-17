@@ -6,14 +6,14 @@ documentation.
 - **`docs/content/`** — article bodies and briefs, not developer documentation.
 - **`docs/dev/`** — everything below.
 
-**Start here → [`dev/SESSION_2026-12-16_HYDRATION_FIX.md`](dev/SESSION_2026-12-16_HYDRATION_FIX.md)**
-is the current state: the React #418 text-hydration fix for `/news` and the
-forum, SSR-safe relative times, preserved server-rendered forum content on
-failed refetches, and version `1.0.2`. If any other doc contradicts it, that
-file wins: its corrections were each measured.
+**Start here → [`dev/SESSION_2026-12-17_STUDIO_CANVIX.md`](dev/SESSION_2026-12-17_STUDIO_CANVIX.md)**
+is the current state: the image studio rebuilt on the vendored Canvix template
+library (366 designs, 52 font families), version `1.0.3`. If any other doc
+contradicts it, that file wins: its corrections were each measured.
 
-*(Previous start-here: [`dev/SESSION_2026-12-12.md`](dev/SESSION_2026-12-12.md)
-— blog/SEO remediation and its open items, superseded as the overall state.)*
+*(Previous start-here: [`dev/SESSION_2026-12-16_HYDRATION_FIX.md`](dev/SESSION_2026-12-16_HYDRATION_FIX.md)
+— the React #418 text-hydration fix for `/news` and the forum, version `1.0.2`,
+superseded as the overall state.)*
 
 ---
 
@@ -55,7 +55,8 @@ series below.
 
 | Doc | Covers |
 |---|---|
-| [`SESSION_2026-12-16_HYDRATION_FIX.md`](dev/SESSION_2026-12-16_HYDRATION_FIX.md) | **Current state.** React #418 text-hydration fix: UTC post dates on `/news`, SSR-safe forum relative times, preserved server-rendered forum content on failed refetches; version `1.0.2`, deployed `build-2026-12-16-007`. |
+| [`SESSION_2026-12-17_STUDIO_CANVIX.md`](dev/SESSION_2026-12-17_STUDIO_CANVIX.md) | **Current state.** Image studio rebuilt on the vendored Canvix template library: 366 templates, 52 font families, category-filtered format buckets, pick→fill→render pipeline; version `1.0.3`. |
+| [`SESSION_2026-12-16_HYDRATION_FIX.md`](dev/SESSION_2026-12-16_HYDRATION_FIX.md) | React #418 text-hydration fix: UTC post dates on `/news`, SSR-safe forum relative times, preserved server-rendered forum content on failed refetches; version `1.0.2`, deployed `build-2026-12-16-007`. |
 | [`SESSION_2026-12-12.md`](dev/SESSION_2026-12-12.md) | Previous session: nine commits of blog/SEO remediation (freshness trigger, word-floor fix, SERP no-op, model + Ads API upgrades), the four silent defects, assistant-conduct rules now enforced outside the repo, the Google Ads blockers, five open items. |
 | [`BLOG_AUDIT_2026-12-12.md`](dev/BLOG_AUDIT_2026-12-12.md) | Eight passes over the blog: citations, image identity, invented figures, composition variety, one keyword source, semantic retrieval, the freshness trigger and on-demand drafting, and an audit that found four silent defects in the SEO surface. |
 | [`ONE_SEO_SYSTEM_2026-12-11.md`](dev/ONE_SEO_SYSTEM_2026-12-11.md) | Why there is one audit, one prompt source, and one metadata generator |
