@@ -4,6 +4,8 @@ import { NextRequest } from "next/server";
 const mockGetAdminUid = vi.fn();
 const mockLimit = vi.fn();
 const mockBuildCreative = vi.fn();
+const mockReadMemory = vi.fn();
+const mockRemember = vi.fn();
 
 vi.mock("@/lib/firebase/admin-session", () => ({
   getAdminUidFromSession: () => mockGetAdminUid(),
@@ -15,6 +17,11 @@ vi.mock("@/app/api/ai/rate-limit", () => ({
 
 vi.mock("@/lib/brand/creative-pipeline", () => ({
   buildCreative: (...args: unknown[]) => mockBuildCreative(...args),
+}));
+
+vi.mock("@/lib/brand/creative-memory", () => ({
+  readDesignMemory: (...args: unknown[]) => mockReadMemory(...args),
+  rememberDesign: (...args: unknown[]) => mockRemember(...args),
 }));
 
 import { POST } from "@/app/api/brand/creative/route";
@@ -30,19 +37,24 @@ function post(body: unknown) {
 const BRIEF =
   "Bilingual 24/7 virtual receptionists for small law firms, answering in under ten seconds.";
 
+const MEMORY = { approved: [], rejected: [], recent: [] };
+
+const PLAN = {
+  composition: "left-aligned headline on brand-deep",
+  caption: "A caption.",
+  hashtags: ["virtualassistant"],
+};
+
 const RENDERED = {
   ok: true as const,
   creative: {
-    plan: {
-      template: { slug: "podcast-quote-card", name: "Podcast Quote Card" },
-      caption: "A caption.",
-      hashtags: [],
-    },
+    plan: PLAN,
+    design: { background: { type: "solid", color: "#06211d" }, elements: [] },
     image: {
       dataUrl: "data:image/png;base64,abc",
       width: 1080,
       height: 1080,
-      filename: "creedava-podcast-quote-card-1080x1080.png",
+      filename: "creedava-feed-1080x1080-1.png",
     },
   },
 };
@@ -53,7 +65,9 @@ describe("POST /api/brand/creative", () => {
     process.env.GEMINI_API_KEY = "test-key";
     mockGetAdminUid.mockResolvedValue("uid-1");
     mockLimit.mockResolvedValue({ allowed: true, remaining: 9 });
+    mockReadMemory.mockResolvedValue(MEMORY);
     mockBuildCreative.mockResolvedValue(RENDERED);
+    mockRemember.mockResolvedValue("doc-1");
   });
 
   afterEach(() => {
@@ -101,58 +115,34 @@ describe("POST /api/brand/creative", () => {
     expect(mockBuildCreative).not.toHaveBeenCalled();
   });
 
-  it("passes the brief and size to the pipeline", async () => {
-    await POST(post({ brief: BRIEF, format: "story" }));
+  it("passes the brief, size and memory to the pipeline", async () => {
+    await POST(post({ brief: `   ${BRIEF}   `, format: "story" }));
+    expect(mockReadMemory).toHaveBeenCalledWith("story");
     expect(mockBuildCreative).toHaveBeenCalledWith(
       expect.anything(),
       BRIEF,
       "story",
-      [],
+      MEMORY,
     );
   });
 
-  it("passes the templates to avoid, dropping non-strings", async () => {
-    await POST(
-      post({
-        brief: BRIEF,
-        format: "feed",
-        avoid: ["podcast-quote-card", 3, "minimal-quote-post"],
-      }),
-    );
-    expect(mockBuildCreative).toHaveBeenCalledWith(
-      expect.anything(),
-      BRIEF,
-      "feed",
-      ["podcast-quote-card", "minimal-quote-post"],
-    );
-  });
-
-  it("ignores a tone the client still sends", async () => {
-    await POST(post({ brief: BRIEF, format: "feed", tone: "playful" }));
-    expect(mockBuildCreative).toHaveBeenCalledWith(
-      expect.anything(),
-      BRIEF,
-      "feed",
-      [],
-    );
-  });
-
-  it("trims the brief before it reaches the model", async () => {
-    await POST(post({ brief: `   ${BRIEF}   `, format: "feed" }));
-    expect(mockBuildCreative).toHaveBeenCalledWith(
-      expect.anything(),
-      BRIEF,
-      "feed",
-      [],
-    );
-  });
-
-  it("returns the rendered post", async () => {
+  it("remembers the design and returns its id with the plan and image", async () => {
     const res = await POST(post({ brief: BRIEF, format: "feed" }));
     expect(res.status).toBe(200);
-    const body = (await res.json()) as typeof RENDERED.creative;
+    expect(mockRemember).toHaveBeenCalledWith({
+      format: "feed",
+      brief: BRIEF,
+      plan: PLAN,
+      design: RENDERED.creative.design,
+    });
+    const body = (await res.json()) as {
+      id: string;
+      plan: typeof PLAN;
+      image: { dataUrl: string };
+    };
+    expect(body.id).toBe("doc-1");
+    expect(body.plan.composition).toBe(PLAN.composition);
     expect(body.image.dataUrl).toBe("data:image/png;base64,abc");
-    expect(body.plan.template.slug).toBe("podcast-quote-card");
   });
 
   it("maps a planning failure to a 502", async () => {
@@ -163,7 +153,7 @@ describe("POST /api/brand/creative", () => {
     expect(body.error).toMatch(/design the post/i);
   });
 
-  it("maps a malformed plan to a 502", async () => {
+  it("maps a malformed design to a 502", async () => {
     mockBuildCreative.mockResolvedValue({ ok: false, reason: "malformed" });
     const res = await POST(post({ brief: BRIEF, format: "feed" }));
     expect(res.status).toBe(502);
@@ -173,11 +163,7 @@ describe("POST /api/brand/creative", () => {
     mockBuildCreative.mockResolvedValue({
       ok: false,
       reason: "render-failed",
-      plan: {
-        template: { slug: "podcast-quote-card", name: "Podcast Quote Card" },
-        caption: "A caption.",
-        hashtags: [],
-      },
+      plan: PLAN,
     });
     const res = await POST(post({ brief: BRIEF, format: "feed" }));
     expect(res.status).toBe(502);

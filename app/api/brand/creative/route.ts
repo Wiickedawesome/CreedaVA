@@ -1,10 +1,12 @@
 /**
- * /api/brand/creative — one brief in, a finished social post out.
+ * /api/brand/creative — one brief in, a designed social post out.
  *
- * The work lives in `lib/brand/creative-pipeline.ts`; this handler is auth,
- * validation and error mapping. Auth and budget mirror /api/ai: an admin
- * session plus the image limiter. Nothing is written to Storage — the PNG
- * comes back as a data URL and the client saves what it keeps.
+ * The art director model designs the post from scratch (see
+ * `lib/brand/creative-pipeline.ts`); this handler is auth, validation, memory
+ * and error mapping. Auth and budget mirror /api/ai: an admin session plus the
+ * image limiter. Nothing is written to Storage — the PNG comes back as a data
+ * URL and the client saves what it keeps. The design itself is remembered in
+ * Firestore so the next prompt can avoid it and learn from the team's votes.
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -13,6 +15,7 @@ import { getAdminUidFromSession } from "@/lib/firebase/admin-session";
 import { checkImageGenerationLimit } from "../../ai/rate-limit";
 import { buildCreative } from "@/lib/brand/creative-pipeline";
 import { LIMITS, isFormat, type CreativeFormat } from "@/lib/brand/creative";
+import { readDesignMemory, rememberDesign } from "@/lib/brand/creative-memory";
 
 const MESSAGES = {
   "planning-failed": "Could not design the post. Try again.",
@@ -61,14 +64,6 @@ export async function POST(request: NextRequest) {
   }
   const format: CreativeFormat = formatValue;
 
-  // Templates already shown for this brief, so "Design another" moves on.
-  // The newest slugs matter most; the client appends to the list.
-  const avoid = Array.isArray(body.avoid)
-    ? body.avoid
-        .filter((value): value is string => typeof value === "string")
-        .slice(-8)
-    : [];
-
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     console.error("[/api/brand/creative] GEMINI_API_KEY is not set");
@@ -78,11 +73,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const memory = await readDesignMemory(format);
   const result = await buildCreative(
     new GoogleGenAI({ apiKey }),
     brief,
     format,
-    avoid,
+    memory,
   );
 
   if (!result.ok) {
@@ -92,6 +88,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { plan, image } = result.creative;
-  return NextResponse.json({ plan, image });
+  const { plan, design, image } = result.creative;
+  const id = await rememberDesign({ format, brief, plan, design });
+  return NextResponse.json({ id, plan, image });
 }

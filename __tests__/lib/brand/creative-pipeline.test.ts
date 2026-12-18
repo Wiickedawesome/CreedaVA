@@ -3,12 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import type { GoogleGenAI } from "@google/genai";
 import {
   buildCreative,
-  buildFillPrompt,
-  buildPickPrompt,
-  fillTemplate,
-  pickTemplate,
+  buildDesignPrompt,
+  memoryPrompt,
 } from "@/lib/brand/creative-pipeline";
-import { templatesForFormat, textSlots } from "@/lib/brand/canvix-templates";
+import type { DesignMemory } from "@/lib/brand/creative-memory";
+import type { FontTable } from "@/lib/brand/creative-design";
 
 /** A fake AI client that answers with the given strings, in order. */
 function fakeAi(responses: string[]) {
@@ -21,142 +20,134 @@ function fakeAi(responses: string[]) {
   return { ai, generateContent };
 }
 
-const PICK_FEED = JSON.stringify({ slug: "podcast-quote-card" });
+const EMPTY_MEMORY: DesignMemory = { approved: [], rejected: [], recent: [] };
 
-describe("prompts", () => {
-  it("lists the candidates and the brief for the pick", () => {
-    const candidates = templatesForFormat("feed");
-    const prompt = buildPickPrompt("New offer", candidates);
-    expect(prompt).toContain("New offer");
-    expect(prompt).toContain("podcast-quote-card");
-  });
+const MEMORY: DesignMemory = {
+  approved: [
+    { id: "a1", brief: "Old brief", composition: "Centred statement on paper", verdict: "approved" },
+  ],
+  rejected: [
+    { id: "a2", brief: "Bad brief", composition: "Busy collage", verdict: "rejected" },
+  ],
+  recent: [
+    { id: "a3", brief: "Recent brief", composition: "Split band", verdict: null },
+  ],
+};
 
-  it("shows every text slot with its index for the fill", () => {
-    const template = templatesForFormat("feed").find(
-      (t) => t.slug === "podcast-quote-card",
-    )!;
-    const slots = textSlots(template);
-    const prompt = buildFillPrompt("New offer", slots);
-    for (const slot of slots) {
-      expect(prompt).toContain(String(slot.index));
-    }
-  });
+const DESIGN = JSON.stringify({
+  composition: "left-aligned headline on brand-deep",
+  background: { type: "solid", color: "#06211D" },
+  elements: [
+    { type: "rect", x: 72, y: 820, width: 420, height: 96, fill: "#005148", cornerRadius: 48 },
+    {
+      type: "text",
+      x: 72,
+      y: 96,
+      width: 936,
+      text: "Stop losing calls after hours",
+      fontFamily: "Poppins",
+      fontSize: 96,
+      bold: true,
+      fill: "#F7F7F2",
+    },
+    { type: "logo", x: 72, y: 64, width: 56, tone: "paper" },
+  ],
+  caption: "A caption.",
+  hashtags: ["virtualassistant"],
 });
 
-describe("pickTemplate", () => {
-  it("returns the template the model named", async () => {
-    const { ai } = fakeAi([PICK_FEED]);
-    const picked = await pickTemplate(ai, "New offer", "feed");
-    expect(picked?.slug).toBe("podcast-quote-card");
+const FONTS: FontTable = {
+  Poppins: { name: "Poppins", weights: [400, 700], hasItalic: false },
+  Inter: { name: "Inter", weights: [400, 700], hasItalic: true },
+};
+
+describe("buildDesignPrompt", () => {
+  it("carries the brief, the canvas, the palette and the available fonts", () => {
+    const prompt = buildDesignPrompt("New offer for small firms", "story", FONTS);
+    expect(prompt).toContain("New offer for small firms");
+    expect(prompt).toContain("1080 × 1920 px");
+    expect(prompt).toContain("#005148");
+    expect(prompt).toContain("CREEDAVA DESIGN SKILL");
+    expect(prompt).toContain("- Poppins (400/700)");
+    expect(prompt).toContain("- Inter (400/700, italic)");
+    expect(prompt).toContain("HARD RULES");
+    expect(prompt).not.toContain("APPROVED EARLIER");
   });
 
-  it("leaves avoided templates out of the menu and never returns them", async () => {
-    const { ai, generateContent } = fakeAi([PICK_FEED]);
-    const picked = await pickTemplate(ai, "New offer", "feed", [
-      "podcast-quote-card",
-    ]);
-    expect(picked).not.toBeNull();
-    expect(picked!.slug).not.toBe("podcast-quote-card");
-    expect(generateContent.mock.calls[0][0].contents).not.toMatch(
-      /^ {2}podcast-quote-card —/m,
-    );
+  it("lists what the team approved, turned down and saw recently", () => {
+    const prompt = buildDesignPrompt("New offer", "feed", FONTS, MEMORY);
+    expect(prompt).toContain("Centred statement on paper");
+    expect(prompt).toContain("Busy collage");
+    expect(prompt).toContain("Split band");
+    expect(prompt).toContain("APPROVED EARLIER");
+    expect(prompt).toContain("TURNED DOWN");
+    expect(prompt).toContain("RECENT COMPOSITIONS");
   });
 
-  it("falls back to a candidate when the model names something unknown", async () => {
-    const { ai } = fakeAi([JSON.stringify({ slug: "not-a-template" })]);
-    const picked = await pickTemplate(ai, "New offer", "feed");
-    expect(picked).not.toBeNull();
-    expect(templatesForFormat("feed").some((t) => t.slug === picked!.slug)).toBe(
-      true,
-    );
-  });
-
-  it("returns null when the model call fails", async () => {
-    const ai = {
-      models: {
-        generateContent: vi.fn(async () => {
-          throw new Error("boom");
-        }),
-      },
-    } as unknown as GoogleGenAI;
-    expect(await pickTemplate(ai, "New offer", "feed")).toBeNull();
-  });
-});
-
-describe("fillTemplate", () => {
-  const template = templatesForFormat("feed").find(
-    (t) => t.slug === "podcast-quote-card",
-  )!;
-
-  function fillResponse(texts: Record<string, string>) {
-    return JSON.stringify({ texts, caption: "A caption.", hashtags: ["#astartup"] });
-  }
-
-  it("maps replacements onto the slot indexes and clamps them", async () => {
-    const slots = textSlots(template);
-    const [first, second] = slots;
-    const { ai } = fakeAi([
-      fillResponse({
-        [String(first.index)]: "x".repeat(500),
-        [String(second.index)]: "",
-      }),
-    ]);
-    const result = await fillTemplate(ai, template, "New offer");
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-
-    const maxFirst = Math.max(
-      first.text.length + 24,
-      Math.ceil(first.text.length * 1.6),
-    );
-    expect(result.filled.overrides[first.index]).toHaveLength(maxFirst);
-    // An empty replacement leaves the template's own text in place.
-    expect(result.filled.overrides[second.index]).toBeUndefined();
-  });
-
-  it("cleans the hashtags", async () => {
-    const { ai } = fakeAi([fillResponse({})]);
-    const result = await fillTemplate(ai, template, "New offer");
-    expect(result.ok && result.filled.hashtags).toEqual(["astartup"]);
-  });
-
-  it("fails as malformed when the caption is missing", async () => {
-    const { ai } = fakeAi([JSON.stringify({ texts: {}, hashtags: [] })]);
-    const result = await fillTemplate(ai, template, "New offer");
-    expect(result).toEqual({ ok: false, reason: "malformed" });
+  it("embeds an approved design as a reference when one is stored", () => {
+    const memory: DesignMemory = {
+      approved: [
+        {
+          id: "a1",
+          brief: "b",
+          composition: "c",
+          verdict: "approved",
+          design: {
+            background: { type: "solid", color: "#06211d" },
+            elements: [
+              {
+                type: "text",
+                x: 0,
+                y: 0,
+                width: 500,
+                text: "Approved headline",
+                fontFamily: "Poppins",
+                fontSize: 64,
+                bold: true,
+                italic: false,
+                fill: "#f7f7f2",
+                align: "left",
+                lineHeight: 1.15,
+                letterSpacing: 0,
+                rotation: 0,
+                opacity: 1,
+              },
+            ],
+          },
+        },
+      ],
+      rejected: [],
+      recent: [],
+    };
+    expect(memoryPrompt(memory)).toContain("Approved headline");
   });
 });
 
 describe("buildCreative", () => {
-  it("picks, fills and renders a PNG", async () => {
-    const template = templatesForFormat("feed").find(
-      (t) => t.slug === "podcast-quote-card",
-    )!;
-    const slots = textSlots(template);
-    const { ai } = fakeAi([
-      PICK_FEED,
-      JSON.stringify({
-        texts: { [String(slots[0].index)]: "“" },
-        caption: "A caption.",
-        hashtags: ["[hashtag]"],
-      }),
-    ]);
-
-    const result = await buildCreative(ai, "New bilingual phone coverage", "feed");
+  it("designs, draws and returns a PNG with the plan", async () => {
+    const { ai, generateContent } = fakeAi([DESIGN]);
+    const result = await buildCreative(ai, "New offer", "feed", EMPTY_MEMORY);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
-    expect(result.creative.plan.template).toEqual({
-      slug: "podcast-quote-card",
-      name: template.name,
-    });
-    expect(result.creative.image.dataUrl).toMatch(
-      /^data:image\/png;base64,/,
+    expect(result.creative.plan.composition).toBe(
+      "left-aligned headline on brand-deep",
     );
-    expect(result.creative.image.filename).toContain("podcast-quote-card");
+    expect(result.creative.plan.caption).toBe("A caption.");
+    expect(result.creative.image.width).toBe(1080);
+    expect(result.creative.image.height).toBe(1080);
+    expect(result.creative.image.filename).toBe("creedava-feed-1080x1080-1.png");
+    expect(result.creative.image.dataUrl.startsWith("data:image/png;base64,")).toBe(true);
+    expect(result.creative.design.elements.length).toBeGreaterThan(0);
+
+    const call = generateContent.mock.calls[0][0];
+    expect(call.contents).toContain("New offer");
+    expect((call.config as { responseMimeType?: string }).responseMimeType).toBe(
+      "application/json",
+    );
   }, 60_000);
 
-  it("reports planning-failed when the template pick fails", async () => {
+  it("reports planning-failed when the model call fails", async () => {
     const ai = {
       models: {
         generateContent: vi.fn(async () => {
@@ -164,7 +155,13 @@ describe("buildCreative", () => {
         }),
       },
     } as unknown as GoogleGenAI;
-    const result = await buildCreative(ai, "New bilingual phone coverage", "feed");
+    const result = await buildCreative(ai, "New offer", "feed");
     expect(result).toEqual({ ok: false, reason: "planning-failed" });
+  });
+
+  it("reports malformed when the response is not a usable design", async () => {
+    const { ai } = fakeAi(["not json at all"]);
+    const result = await buildCreative(ai, "New offer", "feed");
+    expect(result).toEqual({ ok: false, reason: "malformed" });
   });
 });

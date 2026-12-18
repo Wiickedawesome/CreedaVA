@@ -1,0 +1,115 @@
+# 2026-12-17 — Image studio: the AI designs every post (template picker removed)
+
+**Status:** implemented and verified locally. Not yet pushed or deployed.
+Supersedes the template-picker build in `SESSION_2026-12-17_STUDIO_CANVIX.md`.
+
+## Why this replaced the Canvix template picker
+
+The template picker shipped earlier the same day was measured against the
+complaint ("it repeats the same designs / only makes quotes") and failed:
+
+- 366 Canvix templates = **122 designs × 3** (original, Aurora recolour, Ink
+  font swap). The square (feed) bucket reached **18 distinct designs**, of
+  which 5 were quote cards and 9 were locked to other topics (Fitness, Taco,
+  Coffee, Wedding…). Portrait had 5, story 9, landscape 19 (17 slide covers).
+- `avoid` excluded the **slug**, not the design — the model just picked the
+  base's two variants next. **8 live clicks on one brief → 4 designs**:
+  `notes-app-chic`, `notes-app-chic-ink`, `notes-app-chic-aurora`,
+  `minimal-quote-post`, `grand-opening`, `grand-opening-ink`,
+  `grand-opening-aurora`, `monday-motivation`.
+- The pipeline never chose shapes, layout or colours — it only swapped text
+  in a pre-made template.
+
+## What it does now
+
+The art director model (`gemini-3.5-flash-lite`, temperature 1.0) designs the
+post from scratch: background, shapes, positions, colours, fonts, logo and
+every word. Satori draws the result in real fonts.
+
+### New / rewritten
+
+| Path | Role |
+|---|---|
+| `lib/brand/design-system.ts` | `PALETTE` (the `--mk-*` tokens, guarded by a test against `app/globals.css`) and `CANVAS_DESIGN_RULES` — the design skill: colour rules, type scale, spacing, 8 layout patterns, element vocabulary, logo usage. |
+| `lib/brand/creative-design.ts` | Design document model + validator: clamps coordinates/font sizes/opacity, rejects non-palette colours, falls back to a real font, drops invisible shapes, keeps one logo, adds the brand mark (tone chosen by background luminance) when the model omits it. `designToPage()` converts to the Canvix element model. |
+| `lib/brand/creative-pipeline.ts` | One prompt: brief + canvas + `BRAND_RULES` + `CANVAS_DESIGN_RULES` + font list + memory + JSON schema. Returns `{ plan: { composition, caption, hashtags }, design, image }`. Failure reasons unchanged (`planning-failed`, `malformed`, `render-failed` keeps the plan). |
+| `lib/brand/creative-memory.ts` | Learning store: `brand-creatives/{format}/items` in Firestore (no composite index). Every generation is saved (`brief`, `composition`, `design`, `verdict: null`); `readDesignMemory(format)` returns latest 4 approved, 6 rejected and 8 recent. Best-effort — Firestore failure never blocks a render. |
+| `lib/brand/canvix-render.tsx` | `renderPage(page, width, height)` (was `canvixImage(template, …)`), adds an `image` element (the logo mark) and exports `fontFamilies()`. `TextOverrides` removed. |
+| `app/api/brand/creative/route.ts` | Reads memory → `buildCreative(ai, brief, format, memory)` → remembers the design → returns `{ id, plan, image }`. `avoid` is gone (memory replaces it). |
+| `app/api/brand/creative/feedback/route.ts` | **New.** `POST { format, id, verdict: "approved" \| "rejected" }` → `setDesignVerdict`. |
+| `app/(admin)/admin/studio/page.tsx` | Vote buttons ("Looks good" / "Not this"), shows the composition line, no client-side `avoid` state. |
+
+### The design skill (prompt)
+
+- Palette is the marketing `--mk-*` set only (cream paper, white, deep green,
+  ink, accent teal, navy sparingly). Flat colour; one gradient max.
+- House type trio: Poppins 700 headlines, Inter body, DM Mono uppercase
+  eyebrows; one accent family at most.
+- 72 px safe margin, 35–45% whitespace, one alignment axis.
+- 8 layout playbooks (hero left, centred statement, stat card, split band,
+  corner burst, stacked editorial, frame, diagonal) — pick one and vary.
+- Element vocabulary: text, rect, ellipse, triangle, star, line, sticker,
+  logo. Logo rules: always exactly one, 44–80 px, tone `paper` on dark /
+  `brand` or `ink` on light, 72 px margin.
+- 52 fonts listed with the weights actually available (bold is dropped by the
+  validator when a family has no 700 cut).
+
+### The learning loop
+
+1. Generation is saved to the format's memory with `verdict: null`.
+2. The next prompt lists: approved designs (latest one also as full JSON to
+   match the level), rejected compositions, and the last 8 recent
+   compositions to avoid. "Design another" therefore moves layout across
+   reloads and browsers.
+3. Vote in the studio sets the verdict; future prompts learn from it.
+
+## Verification
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit` | 0 |
+| `npm run lint` | 0 |
+| `npm test` | **733 passed / 74 files** |
+| `npx next build` | ok; `/api/brand/creative` + `/api/brand/creative/feedback` present |
+| Live Gemini smoke — feed, story, landscape | 3/3 rendered PNGs |
+| Live variation — 3 feed generations with memory | 3 different layouts (hero-left paper, stacked editorial brand-deep, stat card) |
+
+### Live outputs (OCR'd)
+
+- **feed** — frame layout: paper card on brand-deep. OCR: `CreedaVA |
+  BILINGUAL COVERAGE | Never miss another call after hours. | Small teams stop
+  losing leads without hiring anyone. … | Real people, not software` +
+  ✅ logo present.
+- **story** — stacked editorial on paper. OCR: `CreedaVA | 24/7 BILINGUAL
+  PHONE COVERAGE | Stop losing calls after hours. | … | Get bilingual
+  coverage`.
+- **landscape** — hero left. OCR: `CreedaVA | BILINGUAL PHONE COVERAGE | Stop
+  losing calls after hours | Real people in Belize answering phones in English
+  and Spanish …`.
+- **variation 1–3** — OCR confirms three different headlines/eyebrows and the
+  `CreedaVA` mark in each.
+
+Not verified: the authenticated route in production (auth + limiter + memory
+against real Firestore), and in-browser vote clicks. The route/memory logic is
+covered by unit tests with mocked auth/Firestore.
+
+## Also removed
+
+- `lib/brand/canvix/templates/*` (122 templates + variants), `lib/brand/canvix-templates.ts`,
+  `lib/brand/canvix/editor-utils.ts` — dead once the picker went.
+- Tests: `canvix-templates.test.ts`, old `canvix-render.test.ts` /
+  `creative-pipeline.test.ts` (replaced by `creative-design.test.ts`,
+  `design-system.test.ts`, `creative-memory.test.ts`, new renderer and pipeline
+  tests, feedback route test).
+
+## What else could make it better (not built)
+
+1. **Geometric QA / self-review:** after render, check text boxes for overlap or
+   off-canvas clipping locally, and retry once. Or send the PNG to a vision
+   model for a one-shot critique.
+2. **Photos:** the old `creative-photo.ts` (Unsplash) was removed; an `image`
+   element with search would add real photography variety.
+3. **Iterate on a design:** the response already returns `design`; accept an
+   "edit this" instruction and send the JSON back to the model.
+4. **Multiple variants per click:** 2–3 concepts, then pick.
+5. **Asset library:** service glyphs / logos / stock shapes from the site.

@@ -1,5 +1,11 @@
 # 2026-12-17 — Image studio rebuilt on the vendored Canvix template library
 
+> **SUPERSEDED the same day** by
+> [`SESSION_2026-12-17_STUDIO_AI_DESIGN.md`](SESSION_2026-12-17_STUDIO_AI_DESIGN.md).
+> The template picker only reached ~18 distinct feed designs and repeated them
+> on live clicks; it was replaced by an AI art director that designs each post
+> from scratch. Kept as a record of the measurement.
+
 **Status:** committed `b7ab31d`, App Hosting build `build-2026-12-17-001`
 (version `1.0.3`). Deploy verification is recorded at the bottom of this file.
 

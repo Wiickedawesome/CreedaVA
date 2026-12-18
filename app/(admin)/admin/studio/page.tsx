@@ -12,14 +12,15 @@ import {
 } from "@/lib/brand/creative";
 
 /**
- * Image studio — a brief in, a finished social post out.
+ * Image studio — a brief in, a designed social post out.
  *
- * The AI picks one of the vendored Canvix templates (366 designs, 52 font
- * families), rewrites its text boxes for the brief, and writes the caption.
- * `canvixImage` draws it, so the words are set in real fonts and stay legible.
+ * The AI art director builds every post from scratch: it chooses the layout,
+ * the shapes, the colours, the type, the logo placement and every word (see
+ * `lib/brand/creative-pipeline.ts`). Satori draws the result in real fonts.
  *
- * One caption comes back with the image, editable before it is copied. Nothing
- * is uploaded.
+ * Each generation is remembered server-side, so "Design another" moves to a
+ * new layout. The vote buttons teach the memory: approved designs become the
+ * bar to match, rejected ones are listed as approaches not to repeat.
  */
 
 interface RenderedImage {
@@ -30,17 +31,20 @@ interface RenderedImage {
 }
 
 interface StudioPlan {
-  template: { slug: string; name: string };
+  composition: string;
   caption: string;
   hashtags: string[];
 }
 
 interface CreativeResponse {
+  id?: string | null;
   plan?: StudioPlan;
   image?: RenderedImage;
   message?: string;
   error?: string;
 }
+
+type Verdict = "approved" | "rejected";
 
 export default function ImageStudioPage() {
   const { toast } = useToast();
@@ -50,9 +54,11 @@ export default function ImageStudioPage() {
 
   const [busy, setBusy] = useState(false);
   const [plan, setPlan] = useState<StudioPlan | null>(null);
-  const [seen, setSeen] = useState<string[]>([]);
   const [image, setImage] = useState<RenderedImage | null>(null);
   const [caption, setCaption] = useState("");
+  const [creativeId, setCreativeId] = useState<string | null>(null);
+  const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [voting, setVoting] = useState(false);
 
   const tooLong = brief.length > LIMITS.brief;
   const canGenerate = brief.trim().length >= 10 && !tooLong && !busy;
@@ -63,17 +69,19 @@ export default function ImageStudioPage() {
       const res = await fetch("/api/brand/creative", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brief, format, avoid: seen }),
+        body: JSON.stringify({ brief, format }),
       });
       const data = (await res.json()) as CreativeResponse;
 
       if (!res.ok) {
-        // A failed draw can still carry the design: the words are worth keeping
-        // even when the picture did not come through.
+        // A failed draw can still carry the words: keep them even when the
+        // picture did not come through.
         if (data.plan) {
           setPlan(data.plan);
           setCaption(data.plan.caption);
           setImage(null);
+          setCreativeId(null);
+          setVerdict(null);
         }
         toast(data.error ?? data.message ?? "Could not build the post", "error");
         return;
@@ -83,14 +91,40 @@ export default function ImageStudioPage() {
       setPlan(nextPlan);
       setCaption(nextPlan?.caption ?? "");
       setImage(data.image ?? null);
-      if (nextPlan) {
-        setSeen((prev) => [...prev, nextPlan.template.slug].slice(-8));
-      }
+      setCreativeId(data.id ?? null);
+      setVerdict(null);
       toast("Post ready", "success");
     } catch {
       toast("Could not reach the server", "error");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function vote(next: Verdict) {
+    if (!creativeId || voting) return;
+    setVoting(true);
+    try {
+      const res = await fetch("/api/brand/creative/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ format, id: creativeId, verdict: next }),
+      });
+      if (!res.ok) {
+        toast("Could not save the vote", "error");
+        return;
+      }
+      setVerdict(next);
+      toast(
+        next === "approved"
+          ? "Saved — the next designs will match this"
+          : "Saved — this approach will be avoided",
+        "success",
+      );
+    } catch {
+      toast("Could not reach the server", "error");
+    } finally {
+      setVoting(false);
     }
   }
 
@@ -119,7 +153,7 @@ export default function ImageStudioPage() {
     <div className="space-y-6">
       <PageHeader
         title="Image studio"
-        description="Describe the post. CreedaVA's AI picks a template, fills it with your copy, and writes the caption."
+        description="Describe the post. CreedaVA's AI designs the layout — shapes, type, colour, logo — and writes the caption."
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
@@ -191,8 +225,8 @@ export default function ImageStudioPage() {
           </Button>
 
           <p className="text-xs text-gray-50">
-            The AI picks a template and fills it from the brief. Nothing is
-            uploaded.
+            Each design is built from scratch and remembered, so the next one
+            is different. Nothing is uploaded.
           </p>
         </div>
 
@@ -219,11 +253,29 @@ export default function ImageStudioPage() {
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs text-gray-50">
-                  {image.width}×{image.height} · {plan.template.name}
+                  {image.width}×{image.height} · {plan.composition}
                 </p>
-                <Button variant="outline" size="sm" onClick={download}>
-                  Download PNG
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => vote("approved")}
+                    disabled={!creativeId || voting || verdict !== null}
+                  >
+                    {verdict === "approved" ? "Approved" : "Looks good"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => vote("rejected")}
+                    disabled={!creativeId || voting || verdict !== null}
+                  >
+                    {verdict === "rejected" ? "Noted" : "Not this"}
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={download}>
+                    Download PNG
+                  </Button>
+                </div>
               </div>
             </div>
           )}

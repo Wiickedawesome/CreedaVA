@@ -1,42 +1,42 @@
 /**
- * The creative pipeline: brief in, rendered post out.
+ * The creative pipeline: brief in, a designed post out.
  *
- * The design comes from the vendored Canvix template library — 366 premade
- * templates (see `lib/brand/canvix/`). Three steps:
- *   1. the planner picks a template that suits the brief and the size
- *   2. the planner rewrites the template's text boxes for the brief, and
- *      writes the caption + hashtags
- *   3. the template is drawn to a PNG by `canvixImage` (Satori)
+ * The art director model designs every post from scratch — it decides the
+ * background, the shapes, the positions, the colours, the fonts and every
+ * word. Nothing is picked from a fixed template set. Three steps:
+ *   1. build the prompt from the brief, the brand design skill, the available
+ *      fonts and the team's memory (approved / turned down / recent)
+ *   2. parse the JSON design into a validated design document
+ *   3. draw it to a PNG with Satori (`renderPage`)
  *
- * Kept out of the route so the same sequence can be exercised without an
+ * Kept out of the route so the sequence can be exercised without an
  * authenticated request.
  */
 
 import { GoogleGenAI } from "@google/genai";
-import { canvixImage, type TextOverrides } from "./canvix-render";
+import { fontFamilies, renderPage } from "./canvix-render";
+import { BRAND_RULES, FORMATS, creativeFilename, type CreativeFormat } from "./creative";
+import { CANVAS_DESIGN_RULES } from "./design-system";
 import {
-  templatesForFormat,
-  textSlots,
-  type TextSlot,
-} from "./canvix-templates";
-import { BRAND_RULES, LIMITS, type CreativeFormat } from "./creative";
-import type { TemplateDef } from "./canvix/templates/helpers";
+  designToPage,
+  parseCreativeResponse,
+  type CreativeDesign,
+  type DesignPlan,
+  type FontTable,
+} from "./creative-design";
+import { emptyMemory, type DesignMemory } from "./creative-memory";
 
-/** Writes the copy. Text only, so cost is noise next to an image. */
+export type { DesignPlan } from "./creative-design";
+
+/** Writes the design. Cheap next to an image model. */
 export const PLANNER_MODEL = "gemini-3.5-flash-lite";
 
-/** A little heat so the same brief does not land on the same template every time. */
-const PICK_TEMPERATURE = 1.0;
-const FILL_TEMPERATURE = 0.9;
-
-export interface TemplatePlan {
-  template: { slug: string; name: string };
-  caption: string;
-  hashtags: string[];
-}
+/** A little heat so the same brief does not land on the same layout every time. */
+const DESIGN_TEMPERATURE = 1.0;
 
 export interface RenderedCreative {
-  plan: TemplatePlan;
+  plan: DesignPlan;
+  design: CreativeDesign;
   image: {
     dataUrl: string;
     width: number;
@@ -51,238 +51,171 @@ export type CreativeResult =
       ok: false;
       reason: "planning-failed" | "malformed" | "render-failed";
       /** Present when the words survive even though the picture did not. */
-      plan?: TemplatePlan;
+      plan?: DesignPlan;
     };
 
-export function buildPickPrompt(
-  brief: string,
-  candidates: TemplateDef[],
-): string {
-  const menu = candidates.map((t) => `  ${t.slug} — ${t.name}`).join("\n");
-  return `You are the art director for CreedaVA. Pick ONE template from this library for a social image.
-
-BRIEF
-${brief}
-
-TEMPLATES (slug — name)
-${menu}
-
-Pick the template whose composition and mood best fits the brief.
-Return ONLY valid JSON, no markdown fence: {"slug": "one slug from the list"}`;
+function truncate(text: string, max: number): string {
+  const oneLine = text.replace(/\s+/g, " ").trim();
+  return oneLine.length > max ? `${oneLine.slice(0, max - 1)}…` : oneLine;
 }
 
-export function buildFillPrompt(brief: string, slots: TextSlot[]): string {
-  const boxes = slots
-    .map(
-      (slot) =>
-        `  ${slot.index} — "${slot.text.replace(/\n/g, "\\n")}" (${slot.text.length} chars)`,
-    )
+function fontLines(fonts: FontTable): string {
+  return Object.values(fonts)
+    .map((font) => {
+      const italic = font.hasItalic ? ", italic" : "";
+      return `- ${font.name} (${font.weights.join("/")}${italic})`;
+    })
     .join("\n");
-  const example = slots
-    .slice(0, 3)
-    .map((slot) => `"${slot.index}": "replacement"`)
-    .join(", ");
-  return `You write the copy for one CreedaVA social post that uses a fixed design template.
+}
 
-BRIEF
-${brief}
+/** What the team approved, turned down and saw recently. */
+export function memoryPrompt(memory: DesignMemory): string {
+  const sections: string[] = [];
+
+  if (memory.approved.length > 0) {
+    const lines = [
+      "APPROVED EARLIER — the team liked these. Match their level of finish and direction; do not copy the layout.",
+    ];
+    for (const item of memory.approved) {
+      lines.push(`- "${item.composition}" — brief: "${truncate(item.brief, 80)}"`);
+    }
+    const example = memory.approved.find((item) => item.design);
+    if (example?.design) {
+      lines.push(
+        "An approved design, for reference only — build a new one, never reuse this layout:\n" +
+          JSON.stringify(example.design).slice(0, 5000),
+      );
+    }
+    sections.push(lines.join("\n"));
+  }
+
+  if (memory.rejected.length > 0) {
+    sections.push(
+      [
+        "TURNED DOWN BY THE TEAM — do not repeat these approaches:",
+        ...memory.rejected.map((item) => `- "${item.composition}"`),
+      ].join("\n"),
+    );
+  }
+
+  if (memory.recent.length > 0) {
+    sections.push(
+      [
+        "RECENT COMPOSITIONS — already used. Build a different layout, ground colour and structure:",
+        ...memory.recent.map((item) => `- "${item.composition}"`),
+      ].join("\n"),
+    );
+  }
+
+  return sections.join("\n\n");
+}
+
+export function buildDesignPrompt(
+  brief: string,
+  format: CreativeFormat,
+  fonts: FontTable,
+  memory: DesignMemory = emptyMemory(),
+): string {
+  const spec = FORMATS[format];
+  const memorySection = memoryPrompt(memory);
+
+  return `You are the art director for CreedaVA — a managed virtual-assistant company in Belize serving small businesses in the United States. Design ONE social media graphic from the brief. You choose everything: layout, shapes, colours, type and every word.
+
+CANVAS
+${spec.width} × ${spec.height} px — ${spec.label} (${spec.usage}). Origin (0,0) is the top-left; units are pixels.
 
 ${BRAND_RULES}
 
-The template's text boxes are listed below. For every numbered box, write the replacement text for this brief.
-- Keep each text about the same length as the original — the layout was sized for it.
-- If a box holds only a decoration (a quote mark, an arrow, a dash), return it unchanged.
-- The current text is sample copy: never reuse its names, numbers, prices, dates or claims unless the brief has them too.
+${CANVAS_DESIGN_RULES}
 
-TEXT BOXES (index — current text — length)
-${boxes}
+FONTS — "fontFamily" must be one of these exact names
+${fontLines(fonts)}
+
+ELEMENTS — "elements" draws in order: first is at the back, last is on top
+- text: { "type":"text", "x":72, "y":96, "width":936, "text":"…", "fontFamily":"Poppins", "fontSize":96, "bold":true, "italic":false, "fill":"#F7F7F2", "align":"left", "lineHeight":1.05, "letterSpacing":-2, "rotation":0, "opacity":1 }
+- rect: { "type":"rect", "x":72, "y":820, "width":420, "height":96, "fill":"#005148", "cornerRadius":48, "stroke":"transparent", "strokeWidth":0, "rotation":0, "opacity":1 }
+- ellipse: { "type":"ellipse", "x":760, "y":120, "width":260, "height":260, "fill":"#3FD9C0", "opacity":0.2 }
+- triangle or star: same fields as rect; optional "numPoints" (5) and "innerRatio" (0.5)
+- line: { "type":"line", "x":72, "y":430, "width":300, "stroke":"#3FD9C0", "strokeWidth":4, "dashed":false, "rotation":0 }
+- sticker: { "type":"sticker", "x":820, "y":700, "width":150, "char":"📞", "rotation":0 }
+- logo: { "type":"logo", "x":72, "y":64, "width":56, "tone":"paper" } — "tone" is "brand" | "ink" | "paper" | "white" | "accent"; the mark keeps its own aspect
+- A shape may use "fillGradient":{"type":"linear","from":"#005148","to":"#06211D","angle":135} instead of "fill".
+- Colours accept only the palette hex values above plus "transparent".
+
+${memorySection ? `${memorySection}\n` : ""}HARD RULES
+- Every word comes from the brief. Never invent numbers, names, prices, dates, claims, phone numbers, emails, URLs or QR codes.
+- Include exactly ONE "logo" element.
+- 8 to 24 elements. At least one text element. One clear focal point.
+- Keep text at least 72 px from every edge. No text box may overlap another text.
+- A text box must fit its longest line: at fontSize S, bold Poppins averages about 0.58 × S px per character. Reduce fontSize rather than let a word break.
+- Use only the palette. Text must contrast with what is behind it.
+- Never repeat a composition from the RECENT list above.
 
 Return ONLY valid JSON, no markdown fence:
 {
-  "texts": { ${example}, ... },
-  "caption": "2-4 sentences for the post body, no hashtags",
+  "composition": "one line naming the layout you built, e.g. 'left-aligned headline on brand-deep with an accent star and a pill CTA'",
+  "background": { "type":"solid", "color":"#06211D" },
+  "elements": [ ... ],
+  "caption": "2–4 sentences for the post body, no hashtags",
   "hashtags": ["lowercase", "no leading #", "up to 8"]
-}`;
 }
 
-/** Strip a markdown fence and any prose around the object. */
-function parseJsonObject(raw: string): Record<string, unknown> | null {
-  const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const body = fenced ? fenced[1] : raw;
-  const start = body.indexOf("{");
-  const end = body.lastIndexOf("}");
-  if (start === -1 || end <= start) return null;
-  try {
-    const parsed: unknown = JSON.parse(body.slice(start, end + 1));
-    return typeof parsed === "object" && parsed !== null
-      ? (parsed as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
+BRIEF
+${brief}`;
 }
 
-function clampHashtags(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .filter((tag): tag is string => typeof tag === "string")
-    .map((tag) =>
-      tag
-        .replace(/^#+/, "")
-        .replace(/\s+/g, "")
-        .trim()
-        .slice(0, LIMITS.hashtag),
-    )
-    .filter((tag) => tag.length > 0)
-    .slice(0, LIMITS.hashtags);
-}
-
-/** Pick a template from the format's bucket, or null when the request fails. */
-export async function pickTemplate(
-  ai: GoogleGenAI,
-  brief: string,
-  format: CreativeFormat,
-  avoid: string[] = [],
-): Promise<TemplateDef | null> {
-  const candidates = templatesForFormat(format);
-  if (candidates.length === 0) return null;
-
-  // "Design another": avoid the templates already shown for this brief, so
-  // the model is not offered them. Once everything has been shown, start over.
-  const fresh = candidates.filter((t) => !avoid.includes(t.slug));
-  const options = fresh.length > 0 ? fresh : candidates;
-
-  try {
-    const picked = await ai.models.generateContent({
-      model: PLANNER_MODEL,
-      contents: buildPickPrompt(brief, options),
-      config: { temperature: PICK_TEMPERATURE },
-    });
-    const raw = picked.text ?? "";
-    if (process.env.CREATIVE_DEBUG) {
-      console.log("[creative] pick:", raw);
-    }
-    const parsed = parseJsonObject(raw);
-    const slug = typeof parsed?.slug === "string" ? parsed.slug.trim() : "";
-    const match = options.find((t) => t.slug === slug);
-    if (match) return match;
-
-    // The model named something outside the list (or nothing) — still make a
-    // card rather than fail: fall back to a random candidate.
-    return options[Math.floor(Math.random() * options.length)];
-  } catch (err) {
-    console.error("[creative] template pick failed:", err);
-    return null;
-  }
-}
-
-export interface FilledTemplate {
-  overrides: TextOverrides;
-  caption: string;
-  hashtags: string[];
-}
-
-/** Rewrite the template's text boxes with copy for the brief. */
-export async function fillTemplate(
-  ai: GoogleGenAI,
-  template: TemplateDef,
-  brief: string,
-): Promise<
-  | { ok: true; filled: FilledTemplate }
-  | { ok: false; reason: "planning-failed" | "malformed" }
-> {
-  const slots = textSlots(template);
-  try {
-    const res = await ai.models.generateContent({
-      model: PLANNER_MODEL,
-      contents: buildFillPrompt(brief, slots),
-      config: { temperature: FILL_TEMPERATURE },
-    });
-    const raw = res.text ?? "";
-    if (process.env.CREATIVE_DEBUG) {
-      console.log("[creative] fill:", raw);
-    }
-    const parsed = parseJsonObject(raw);
-    if (!parsed) return { ok: false, reason: "malformed" };
-
-    const texts =
-      typeof parsed.texts === "object" && parsed.texts !== null
-        ? (parsed.texts as Record<string, unknown>)
-        : {};
-    const overrides: TextOverrides = {};
-    for (const slot of slots) {
-      const value = texts[String(slot.index)];
-      if (typeof value !== "string") continue;
-      const next = value.trim();
-      if (!next) continue;
-      // The template box was sized for the original string.
-      const maxLength = Math.max(
-        slot.text.length + 24,
-        Math.ceil(slot.text.length * 1.6),
-      );
-      overrides[slot.index] = next.slice(0, maxLength);
-    }
-
-    const caption =
-      typeof parsed.caption === "string"
-        ? parsed.caption.trim().slice(0, LIMITS.caption)
-        : "";
-    if (!caption) return { ok: false, reason: "malformed" };
-
-    return {
-      ok: true,
-      filled: {
-        overrides,
-        caption,
-        hashtags: clampHashtags(parsed.hashtags),
-      },
-    };
-  } catch (err) {
-    console.error("[creative] template fill failed:", err);
-    return { ok: false, reason: "planning-failed" };
-  }
-}
-
-/** Run all three steps. */
+/** Design one post and draw it. */
 export async function buildCreative(
   ai: GoogleGenAI,
   brief: string,
   format: CreativeFormat,
-  avoid: string[] = [],
+  memory: DesignMemory = emptyMemory(),
 ): Promise<CreativeResult> {
-  const template = await pickTemplate(ai, brief, format, avoid);
-  if (!template) return { ok: false, reason: "planning-failed" };
-
-  const filled = await fillTemplate(ai, template, brief);
-  if (!filled.ok) return filled;
-
-  const plan: TemplatePlan = {
-    template: { slug: template.slug, name: template.name },
-    caption: filled.filled.caption,
-    hashtags: filled.filled.hashtags,
-  };
+  const spec = FORMATS[format];
+  let fonts: FontTable;
+  let raw: string;
 
   try {
-    const rendered = await canvixImage(template, 0, filled.filled.overrides);
+    fonts = await fontFamilies();
+    const response = await ai.models.generateContent({
+      model: PLANNER_MODEL,
+      contents: buildDesignPrompt(brief, format, fonts, memory),
+      config: {
+        temperature: DESIGN_TEMPERATURE,
+        responseMimeType: "application/json",
+      },
+    });
+    raw = response.text ?? "";
+    if (process.env.CREATIVE_DEBUG) {
+      console.log("[creative] design:", raw);
+    }
+  } catch (err) {
+    console.error("[creative] design planning failed:", err);
+    return { ok: false, reason: "planning-failed" };
+  }
+
+  const parsed = parseCreativeResponse(raw, format, fonts);
+  if (!parsed) return { ok: false, reason: "malformed" };
+
+  try {
+    const rendered = await renderPage(designToPage(parsed.design), spec.width, spec.height);
     const bytes = Buffer.from(await rendered.arrayBuffer());
-    const page = template.pages[0];
-    const width = page.width || template.width;
-    const height = page.height || template.height;
     return {
       ok: true,
       creative: {
-        plan,
+        plan: parsed.plan,
+        design: parsed.design,
         image: {
           dataUrl: `data:image/png;base64,${bytes.toString("base64")}`,
-          width,
-          height,
-          filename: `creedava-${template.slug}-${width}x${height}.png`,
+          width: spec.width,
+          height: spec.height,
+          filename: creativeFilename(format),
         },
       },
     };
   } catch (err) {
     console.error("[creative] render failed:", err);
     // The words are still worth returning; the picture can be retried.
-    return { ok: false, reason: "render-failed", plan };
+    return { ok: false, reason: "render-failed", plan: parsed.plan };
   }
 }

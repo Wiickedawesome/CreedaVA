@@ -1,6 +1,6 @@
 {
   "name": "creedava",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "packageManager": "npm@11.12.1",
   "private": true,
   "scripts": {

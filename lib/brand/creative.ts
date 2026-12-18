@@ -2,8 +2,9 @@
  * Shared creative constants: the studio's four output sizes, the character
  * limits, the brand rules every prompt carries, and the download filename.
  *
- * The designs themselves come from the vendored Canvix template library
- * (`lib/brand/canvix/`); `creative-pipeline.ts` picks a template and fills it.
+ * The design itself is built from scratch by the art director model — see
+ * `creative-pipeline.ts` (prompt) and `creative-design.ts` (the element
+ * document it returns).
  */
 
 export type CreativeFormat = "feed" | "portrait" | "story" | "landscape";

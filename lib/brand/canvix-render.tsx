@@ -1,17 +1,17 @@
 /**
- * Renders a vendored Canvix template (see `lib/brand/canvix/`) with Satori.
+ * Draws a design page with Satori (`next/og` `ImageResponse`).
  *
- * Canvix draws its templates with Konva in the browser. Here the same element
- * tree is mapped onto absolutely-positioned divs and inline SVG, drawn by
- * `next/og`'s `ImageResponse`. Only the element types the 366 templates
- * actually use are handled: text, rect, ellipse, triangle, star, path, line and
- * emoji stickers.
+ * The studio's art director produces a design document (see
+ * `creative-design.ts`); this module is the one place that turns its element
+ * tree into pixels. Elements are mapped onto absolutely-positioned divs and
+ * inline SVG: text, rect, ellipse, triangle, star, path, line, emoji stickers
+ * and images (the brand mark).
  *
- * Fonts: Satori cannot read WOFF2, so the template fonts live in
+ * Fonts: Satori cannot read WOFF2, so the 52 families live in
  * `public/fonts/canvix/` as TTF files (fetched by
- * `scripts/fetch-canvix-fonts.mjs`). Only the families the chosen template
- * uses are handed to Satori — handing it all 52 would make every render parse
- * ~11 MB of fonts.
+ * `scripts/fetch-canvix-fonts.mjs`). Only the families the page's text
+ * actually uses are handed to Satori — handing it all of them would make
+ * every render parse ~12 MB of fonts.
  */
 
 import { readFile } from "node:fs/promises";
@@ -20,16 +20,14 @@ import type { CSSProperties } from "react";
 import { ImageResponse } from "next/og";
 import type {
   AnyElement,
+  ImageElement,
   LineElement,
   PageData,
   ShapeElement,
   StickerElement,
   TextElement,
 } from "./canvix/types";
-import type { TemplateDef } from "./canvix/templates/helpers";
-
-/** Text replacements keyed by element index in `page.elements`. */
-export type TextOverrides = Record<number, string>;
+import type { FontFamilyInfo, FontTable } from "./creative-design";
 
 interface FontEntry {
   weight: 400 | 700;
@@ -61,6 +59,24 @@ function loadManifest(): Promise<FontManifest> {
   return manifestPromise;
 }
 
+/**
+ * The font families that can be drawn, with the weights/styles each one has.
+ * The art director's prompt lists these so it can only name fonts that exist.
+ */
+export async function fontFamilies(): Promise<FontTable> {
+  const manifest = await loadManifest();
+  const table: FontTable = {};
+  for (const [name, entries] of Object.entries(manifest)) {
+    const info: FontFamilyInfo = {
+      name,
+      weights: [...new Set(entries.map((entry) => entry.weight))].sort(),
+      hasItalic: entries.some((entry) => entry.style === "italic"),
+    };
+    table[name] = info;
+  }
+  return table;
+}
+
 function loadFontFile(file: string): Promise<Buffer> {
   let cached = fontBufferCache.get(file);
   if (!cached) {
@@ -86,7 +102,7 @@ function pageFamilies(page: PageData): Set<string> {
 }
 
 /** Load only the TTFs a page needs. */
-export async function canvixFonts(page: PageData): Promise<SatoriFont[]> {
+async function pageFonts(page: PageData): Promise<SatoriFont[]> {
   const [manifest, families] = await Promise.all([
     loadManifest(),
     Promise.resolve(pageFamilies(page)),
@@ -226,7 +242,7 @@ function ShapeEl({ el }: { el: ShapeElement }) {
   );
 }
 
-function TextEl({ el, text }: { el: TextElement; text: string }) {
+function TextEl({ el }: { el: TextElement }) {
   return (
     <div
       style={clean({
@@ -250,7 +266,7 @@ function TextEl({ el, text }: { el: TextElement; text: string }) {
         ...rotationStyle(el),
       })}
     >
-      {text}
+      {el.text}
     </div>
   );
 }
@@ -304,17 +320,33 @@ function StickerEl({ el }: { el: StickerElement }) {
   );
 }
 
-function renderElement(el: AnyElement, index: number, overrides: TextOverrides) {
+function ImageEl({ el }: { el: ImageElement }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- next/image is unsupported in ImageResponse
+    <img
+      src={el.src}
+      alt=""
+      width={el.width}
+      height={el.height}
+      style={clean({
+        position: "absolute",
+        left: el.x,
+        top: el.y,
+        width: el.width,
+        height: el.height,
+        borderRadius: el.radius || undefined,
+        ...opacityStyle(el),
+        ...rotationStyle(el),
+      })}
+    />
+  );
+}
+
+function renderElement(el: AnyElement, index: number) {
   if (!el.visible) return null;
   switch (el.type) {
     case "text":
-      return (
-        <TextEl
-          key={el.id || index}
-          el={el}
-          text={overrides[index] ?? el.text}
-        />
-      );
+      return <TextEl key={el.id || index} el={el} />;
     case "rect":
     case "ellipse":
     case "triangle":
@@ -325,8 +357,10 @@ function renderElement(el: AnyElement, index: number, overrides: TextOverrides) 
       return <LineEl key={el.id || index} el={el} />;
     case "sticker":
       return <StickerEl key={el.id || index} el={el} />;
+    case "image":
+      return <ImageEl key={el.id || index} el={el} />;
     default:
-      // image/table/frame/chart/... — none are used by the vendored templates.
+      // table/frame/chart/... — the studio's design document never emits them.
       return null;
   }
 }
@@ -338,21 +372,13 @@ function pageBackground(page: PageData): string | undefined {
   return `linear-gradient(${bg.angle + 90}deg, ${bg.from}, ${bg.to})`;
 }
 
-/**
- * Draw one page of a Canvix template as a PNG.
- *
- * `overrides` swaps the text of individual elements (keyed by their index in
- * `page.elements`) — how the studio fills a template with the AI's copy.
- */
-export async function canvixImage(
-  template: TemplateDef,
-  pageIndex = 0,
-  overrides: TextOverrides = {},
+/** Draw one design page as a PNG. */
+export async function renderPage(
+  page: PageData,
+  width: number,
+  height: number,
 ): Promise<ImageResponse> {
-  const page = template.pages[pageIndex] ?? template.pages[0];
-  const width = page.width || template.width;
-  const height = page.height || template.height;
-  const fonts = await canvixFonts(page);
+  const fonts = await pageFonts(page);
 
   return new ImageResponse(
     (
@@ -365,7 +391,7 @@ export async function canvixImage(
           background: pageBackground(page),
         })}
       >
-        {page.elements.map((el, i) => renderElement(el, i, overrides))}
+        {page.elements.map((el, i) => renderElement(el, i))}
       </div>
     ),
     { width, height, fonts, emoji: "twemoji" },
