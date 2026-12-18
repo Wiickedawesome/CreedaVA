@@ -44,9 +44,15 @@ Rules: flat colour is the house style — solid fills. At most ONE gradient per
   Never use accent as a text colour on a light ground. Body text must contrast ≥4.5:1.
 
 2. TYPOGRAPHY — house trio (pick fontFamily from the list below)
-- Headline: "Poppins" bold 700 — 64–112 px, lineHeight 1.0–1.1, letterSpacing -1 to -3.
-- Body / subhead: "Inter" 400 or 700 — 24–44 px, lineHeight 1.25–1.45.
-- Eyebrow / label / meta: "DM Mono" 700 UPPERCASE — 18–22 px, letterSpacing 2–4.
+- Headline: "Poppins" bold 700 — 76–120 px, lineHeight 1.0–1.1, letterSpacing -1 to -3.
+  On a 1080 square start near 96 px; the headline should own the canvas.
+- Subhead: "Inter" bold 700 — 32–44 px, lineHeight 1.2–1.35.
+- Body copy: "Inter" 400 — 28–36 px, lineHeight 1.3–1.45.
+- Eyebrow / label / meta: "DM Mono" 700 UPPERCASE — 20–24 px, letterSpacing 2–4.
+- CTA pill: label "Inter" 700 — 26–30 px, centred in the pill — text x = pill x,
+  width = pill width, align "center"; pill 80–96 px tall, cornerRadius = height / 2.
+- Round up: when a range feels borderline, go one step larger and bolder, not
+  smaller. Keep the headline bold and generous — the canvas has the room.
 - Any other family on the list is allowed for one accent word only. Never mix
   more than two families in a design.
 - One idea per text block. Headline ≤ 7 words; body ≤ 22 words. No paragraphs.
@@ -54,7 +60,7 @@ Rules: flat colour is the house style — solid fills. At most ONE gradient per
 3. CANVAS & SPACING
 - 72 px outer margin on all sides; nothing important inside 48 px of an edge.
 - Spacing and sizes in multiples of 8.
-- Leave 35–45% of the canvas empty. Whitespace is the layout.
+- Leave 30–40% of the canvas empty. Whitespace is the layout.
 - Align all text to one left edge (or one centre axis) — never both.
 - Bottom area holds either one CTA pill OR one short footer line, not both stacked.
 
@@ -92,7 +98,7 @@ H "Diagonal": one rotated rect (-18° to 18°) bleeding from a corner in
   when there is room.
 - Text element x/y is the TOP-LEFT of the box; "width" is the wrap width.
   A headline at fontSize S fits about 936 / (0.58 × S) characters per line —
-  e.g. 64 px ≈ 25 characters per line on a square. Keep headlines to 1–3 lines;
+  e.g. 96 px ≈ 17 characters per line on a square. Keep headlines to 1–3 lines;
   reduce fontSize before letting a word break awkwardly.
 - Element order is z-order: background shapes first, then text, then logo.
 

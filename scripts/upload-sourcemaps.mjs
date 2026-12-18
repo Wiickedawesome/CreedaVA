@@ -668,6 +668,13 @@ function main() {
       ],
       { cwd: staging },
     );
+  } catch (err) {
+    console.error(
+      "\nThe upload failed. A 403 means the Firebase CLI login has no access to " +
+        `${PROJECT_ID} — see "Upload source maps" in docs/dev/PRODUCTION_RUNBOOK.md ` +
+        "for the GOOGLE_APPLICATION_CREDENTIALS + XDG_CONFIG_HOME workaround.",
+    );
+    throw err;
   } finally {
     rmSync(staging, { recursive: true, force: true });
   }

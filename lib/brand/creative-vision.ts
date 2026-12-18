@@ -47,7 +47,7 @@ Post: ${spec.label} — ${spec.width} × ${spec.height} px (${spec.usage}).
 Brief: ${brief}${designNote}
 
 CHECK, IN THIS ORDER
-1. Legibility — every word is fully visible: not cut off, not covered by a shape or the photo, and readable against whatever is behind it.
+1. Legibility — every word is fully visible: not cut off, not covered by a shape or the photo, and readable against whatever is behind it. Text in a pill or button sits centred inside it, with padding on both sides.
 2. Layout — text boxes do not overlap each other; elements sit inside the canvas with room from the edge; the composition is balanced, not crammed in one corner with a large dead area.
 3. Photo — where a photograph is used: the crop reads at a glance, the subject is not cut awkwardly, and no text sits on top of the photo.
 4. Brand — the logo is present and legible; colours stay in the CreedaVA palette (deep greens #005148 / #06211D, mint #3FD9C0, paper #F7F7F2, navy #002D72, ink #0B2135).

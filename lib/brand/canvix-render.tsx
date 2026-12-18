@@ -242,6 +242,19 @@ function ShapeEl({ el }: { el: ShapeElement }) {
   );
 }
 
+/**
+ * Satori only offsets a line by `textAlign` when the text wrapped into more
+ * than one line (`Z.length > 1` in its text layout), so a single-line centred
+ * or right-aligned box renders flush left — seen 2026-12-18 as pill CTA
+ * labels hugging the pill's left edge. Flex alignment on the box moves the
+ * one-line text; `textAlign` still aligns the lines of a wrapped block.
+ */
+function textCrossAlignment(align: TextElement["align"]) {
+  if (align === "center") return "center";
+  if (align === "right") return "flex-end";
+  return undefined;
+}
+
 function TextEl({ el }: { el: TextElement }) {
   return (
     <div
@@ -252,6 +265,7 @@ function TextEl({ el }: { el: TextElement }) {
         width: el.width,
         display: "flex",
         flexDirection: "column",
+        alignItems: textCrossAlignment(el.align),
         fontFamily: el.fontFamily,
         fontSize: el.fontSize,
         fontWeight: el.bold ? 700 : 400,

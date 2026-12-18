@@ -155,10 +155,15 @@ creating anything; it answers `{"done": true, "name": ""}` when valid.
 `~/.config/configstore/firebase-tools.json`. Every later command then fails with
 `401 invalid authentication credentials` and refreshing it returns
 `invalid_grant / invalid_rapt`. Do not re-auth and expect it to work — use
-`gcloud` + the REST calls above. Diagnose with:
+`gcloud` + the REST calls above. Diagnose with the length and the placeholder
+check below — never print the token value:
 
 ```bash
-python3 -c "import json;print(json.load(open('$HOME/.config/configstore/firebase-tools.json'))['tokens']['access_token'])"
+python3 - <<'PY'
+import json, os
+token = (json.load(open(os.path.expanduser("~/.config/configstore/firebase-tools.json"))).get("tokens") or {}).get("access_token") or ""
+print("length:", len(token), "placeholder:", token == "blocked_by_reauth_policy")
+PY
 ```
 
 ### 2. Cloud Functions, Firestore rules and indexes, Storage rules

@@ -163,6 +163,7 @@ const HARD_RULES = `HARD RULES
 - 8 to 24 elements. At least one text element. One clear focal point.
 - Keep text at least 72 px from every edge. No text box may overlap another text.
 - A text box must fit its longest line: at fontSize S, bold Poppins averages about 0.58 × S px per character. Reduce fontSize rather than let a word break.
+- Follow the §2 type scale; when a size feels borderline, go bigger and bolder, not smaller.
 - Use only the palette. Text must contrast with what is behind it.
 - Never repeat a composition from the RECENT list above.`;
 
