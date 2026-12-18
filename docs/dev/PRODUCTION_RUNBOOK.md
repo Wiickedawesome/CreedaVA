@@ -183,6 +183,25 @@ Record in PR/incident doc:
 
 ## Deploy Log
 
+### 2026-12-18 — studio: AI designs every post, template picker removed (`4d2476c`, 1.0.4)
+
+Auto-rollout fired; no manual step was needed. `build-2026-12-18-001` carries
+`source.codebase.hash = 4d2476cd03df423dc1c8aecb59ed60e4df0aed1b`;
+`rollout-2026-12-18-001` reached `SUCCEEDED` and Cloud Run traffic shows
+`percent: 100` on `creeda-va-host-build-2026-12-18-001`.
+
+| Target | Result |
+|---|---|
+| Next.js app | live (auto-rollout), version `1.0.4` |
+| Firestore / Storage rules, indexes | not deployed: unchanged (`brand-creatives/{format}/items` is written via the Admin SDK — no rule or composite index needed) |
+| Functions | not deployed: unchanged |
+
+Verified against production: CI `50192488` and CodeQL `50192488382` success;
+`SITE_URL=https://creedava.com npm run smoke:prod` passed; both
+`/api/brand/creative` and `/api/brand/creative/feedback` answer `401`
+unauthenticated. Source maps not uploaded — the 2026-12-16 chunk-name mismatch
+is still open.
+
 ### 2026-12-17 — image studio on the vendored Canvix library (`b7ab31d`, 1.0.3)
 
 Auto-rollout fired; no manual step was needed. `build-2026-12-17-001` carries

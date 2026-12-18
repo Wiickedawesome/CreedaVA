@@ -1,7 +1,9 @@
 # 2026-12-17 — Image studio: the AI designs every post (template picker removed)
 
-**Status:** implemented and verified locally. Not yet pushed or deployed.
-Supersedes the template-picker build in `SESSION_2026-12-17_STUDIO_CANVIX.md`.
+**Status:** deployed. Commit `4d2476c` → App Hosting
+`build-2026-12-18-001` / `rollout-2026-12-18-001` `SUCCEEDED`, 100% traffic on
+`creeda-va-host-build-2026-12-18-001`; version `1.0.4`. Supersedes the
+template-picker build in `SESSION_2026-12-17_STUDIO_CANVIX.md`.
 
 ## Why this replaced the Canvix template picker
 
@@ -101,6 +103,24 @@ covered by unit tests with mocked auth/Firestore.
   `creative-pipeline.test.ts` (replaced by `creative-design.test.ts`,
   `design-system.test.ts`, `creative-memory.test.ts`, new renderer and pipeline
   tests, feedback route test).
+
+## Deploy
+
+`git push` of `4d2476c` at 00:27Z auto-created `build-2026-12-18-001`
+(`source.codebase.hash = 4d2476cd03df423dc1c8aecb59ed60e4df0aed1b`), which
+reached `READY`; `rollout-2026-12-18-001` reached `SUCCEEDED` and Cloud Run
+traffic is `percent: 100` on `creeda-va-host-build-2026-12-18-001`.
+
+| Target | Result |
+|---|---|
+| Next.js app | live (auto-rollout), version `1.0.4` |
+| Firestore / Storage rules, indexes | not deployed: unchanged; the new `brand-creatives/{format}/items` writes use the Admin SDK, no rule or composite index needed |
+| Functions | not deployed: unchanged |
+
+Verified after the rollout: CI `50192488` and CodeQL `50192488382` success;
+`SITE_URL=https://creedava.com npm run smoke:prod` passed; `/api/brand/creative`
+and `/api/brand/creative/feedback` both answer `401` unauthenticated (live).
+Source maps not uploaded — the 2026-12-16 chunk-name mismatch is still open.
 
 ## What else could make it better (not built)
 
