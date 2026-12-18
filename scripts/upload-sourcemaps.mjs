@@ -49,6 +49,12 @@
  *
  * A chunk whose two builds cannot be aligned is skipped and named in the
  * output rather than uploading a map that does not match.
+ *
+ * Auth: the upload runs the Firebase CLI, which must act as an account with
+ * access to creeda-va (the machine's global login is info@guianegocios.net and
+ * gets 403). See "Upload source maps" in docs/dev/PRODUCTION_RUNBOOK.md for
+ * the `GOOGLE_APPLICATION_CREDENTIALS` + `XDG_CONFIG_HOME` invocation used on
+ * 2026-12-18.
  */
 
 import { execFileSync } from "node:child_process";
@@ -485,6 +491,18 @@ function lineAt(starts, offset) {
   return low;
 }
 
+/** Map an offset in the map-build chunk to the matching offset in the deployed chunk. */
+function makeOffsetTranslator(events) {
+  return (offset) => {
+    let moved = offset;
+    for (const event of events) {
+      if (event.ai > offset) break;
+      moved += event.delta;
+    }
+    return moved;
+  };
+}
+
 /**
  * Rewrite a map so its generated positions point into the deployed chunk:
  * `a` is the map-build chunk, `b` the deployed one, `events` what
@@ -495,14 +513,7 @@ export function translateMap(map, a, b, events) {
 
   const startsA = lineStarts(a);
   const startsB = lineStarts(b);
-  const translate = (offset) => {
-    let moved = offset;
-    for (const event of events) {
-      if (event.ai > offset) break;
-      moved += event.delta;
-    }
-    return moved;
-  };
+  const translate = makeOffsetTranslator(events);
 
   const segments = decodeMappings(map.mappings).map((segment) => {
     const offsetB = translate(startsA[segment.line] + segment.column);
@@ -516,14 +527,7 @@ export function translateMap(map, a, b, events) {
 /** Share of mapped positions that land on the same character in both chunks. */
 export function alignmentCoverage(a, b, events, map) {
   const startsA = lineStarts(a);
-  const translate = (offset) => {
-    let moved = offset;
-    for (const event of events) {
-      if (event.ai > offset) break;
-      moved += event.delta;
-    }
-    return moved;
-  };
+  const translate = makeOffsetTranslator(events);
   let checked = 0;
   let same = 0;
   for (const segment of decodeMappings(map.mappings)) {

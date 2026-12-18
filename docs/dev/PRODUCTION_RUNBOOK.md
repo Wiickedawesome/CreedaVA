@@ -219,6 +219,30 @@ Record in PR/incident doc:
 
 ## Deploy Log
 
+### 2026-12-18 — Crashlytics source maps now match the deployed chunks (`ebb6bc3`, 1.0.6)
+
+`npm run crashlytics:sourcemaps` rewritten as a two-build upload (see
+*Upload source maps* above and `SESSION_2026-12-16_HYDRATION_FIX.md`).
+`next.config.mjs` gains the opt-in `CRASHLYTICS_BUILD_MATCH` knob
+(`images.unoptimized` only for the map build); no deployed build sets it, so
+the live bundle is unchanged.
+
+Auto-rollout fired; no manual step was needed. `build-2026-12-18-007` carries
+`source.codebase.hash = ebb6bc313eeb1e6328523c5c7183e139ed8a0f84`;
+`rollout-2026-12-18-007` reached `SUCCEEDED`.
+
+| Target | Result |
+|---|---|
+| Next.js app | live (auto-rollout), version `1.0.6` |
+| Firestore / Storage rules, indexes | not deployed: unchanged |
+| Functions | not deployed: unchanged |
+
+Verified against production: CI `50207315451` success;
+`SITE_URL=https://creedava.com npm run smoke:prod` passed. Source maps uploaded
+for `1.0.6`: 89 mapping objects under the deployed chunk names — 16 of the 17
+home-page chunks are covered (the one missing is the polyfills chunk
+`0cz1d0mv5g_q7.js`, which Turbopack emits without a map).
+
 ### 2026-12-18 — studio pass 3: vision self-review + concept-counted budget (`5602cbe`, 1.0.6)
 
 Auto-rollout fired; no manual step was needed. `build-2026-12-18-005` carries
