@@ -224,6 +224,32 @@ Record in PR/incident doc:
 
 ## Deploy Log
 
+### 2026-12-18 — studio: pill text centred, type scale up a notch (`7b50244`, 1.0.7)
+
+The art director's 2026-12-18 `feed` generations had the pill CTA label flush
+left instead of centred — Satori drops `textAlign` on single-line text. Fixed
+in `lib/brand/canvix-render.tsx` (`alignItems` on the text box); design-skill
+type scale nudged up; runbook token diagnostic no longer prints the token.
+Details in `SESSION_2026-12-17_STUDIO_AI_DESIGN.md` — Pass 4.
+
+Auto-rollout fired; no manual step was needed. `build-2026-12-18-009` carries
+`source.codebase.hash = 7b502445eec1a62cc2cb3dc35dff45a0a88741a7`;
+`rollout-2026-12-18-009` reached `SUCCEEDED`, traffic `percent: 100`.
+
+| Target | Result |
+|---|---|
+| Next.js app | live (auto-rollout), version `1.0.7` |
+| Firestore / Storage rules, indexes | not deployed: unchanged |
+| Functions | not deployed: unchanged |
+| Env vars | unchanged |
+
+Verified against production: CI `50307331818` success;
+`SITE_URL=https://creedava.com npm run smoke:prod` passed; both
+`/api/brand/creative` and `/api/brand/creative/feedback` answer `401`
+unauthenticated. Source maps uploaded for `1.0.7` (89 mapping objects under
+the deployed chunk names; 16 of 17 home chunks covered — the polyfills chunk
+`0cz1d0mv5g_q7.js` has no map).
+
 ### 2026-12-18 — Crashlytics source maps now match the deployed chunks (`ebb6bc3`, 1.0.6)
 
 `npm run crashlytics:sourcemaps` rewritten as a two-build upload (see

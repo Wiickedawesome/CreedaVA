@@ -285,3 +285,87 @@ reached `SUCCEEDED`, traffic `percent: 100` on
 success; `smoke:prod` passed; both studio endpoints answer `401` unauthenticated.
 No env, rule, index or function change — the vision review reuses
 `GEMINI_API_KEY`.
+
+## Pass 4 — single-line text alignment (pill CTA), type scale up a notch (2026-12-18, v1.0.7)
+
+**Trigger:** the team's 2026-12-18 `feed` generations (saved in
+`brand-creatives/feed/items`: `nqc0tkrJJqmrbRKWkNE0` brand-deep hero,
+`NwAnvEdugzwOEq1v3yHj` cream editorial) came back with the pill CTA label
+hugging the pill's left edge — "the words aren't in the pill". The team also
+asked for slightly bigger, bolder type.
+
+### Root cause — Satori skips `textAlign` on single-line text
+
+Both design documents were correct: the label box had the pill's x and width
+with `align: "center"`. `lib/brand/canvix-render.tsx` passed `textAlign` to
+Satori, but Satori only offsets a line by `textAlign` when the text wrapped
+into more than one line — its text layout guards the alignment offset with
+`if (Z.length > 1)` (`node_modules/next/dist/compiled/@vercel/og/index.node.js`).
+A single-line centred or right-aligned box therefore renders flush left:
+
+| Design | Pill box | Label | Text rendered (before) | After the fix |
+|---|---|---|---|---|
+| `nqc0tkrJJqmrbRKWkNE0` | x 72–512, 440×72, r 36 | "Real people, not software", 22 px, centre | x 77–345 (gaps 5 / 167) | x 156–426 (gaps 84 / 86) |
+| `NwAnvEdugzwOEq1v3yHj` | x 72–452, 380×72, r 36 | "Delegate Operations", 24 px, centre | x 105–343 (gaps 33 / 109) | x 143–379 (gaps 71 / 73) |
+
+Before spans are OCR boxes on the delivered PNGs; after spans are `sharp`
+pixel spans on the same design documents re-rendered locally (OCR agreed
+within a few px).
+
+### Fix (`lib/brand/canvix-render.tsx`)
+
+`TextEl` now sets `alignItems` from `el.align` — `center` → `center`, `right` →
+`flex-end`; left keeps the default. Flex alignment moves the one-line text box
+inside the element width; `textAlign` still aligns the lines of a wrapped
+block. Regression tests added in `__tests__/lib/brand/canvix-render.test.ts`
+(pixel spans via `sharp`): a centred single-line pill label and a right-aligned
+line must sit within 12 px of centred / flush right, and a wrapped centred
+block must stay centred on 540.
+
+### Type scale up a notch (`lib/brand/design-system.ts`, `creative-pipeline.ts`)
+
+Same review: the type was readable but sat at the bottom of its range and the
+canvas had room. Ranges moved up ~15 % — deliberately "a little bit":
+
+| Element | Before | After |
+|---|---|---|
+| Headline | Poppins 700, 64–112 px | 76–120 px, "start near 96 px on a square" |
+| Subhead | Inter 400/700, 24–44 px | Inter 700, 32–44 px (own line) |
+| Body copy | (same line as subhead) | Inter 400, 28–36 px |
+| Eyebrow / label | DM Mono 700, 18–22 px | 20–24 px |
+| CTA pill | not specified | Inter 700, 26–30 px; pill 80–96 px tall, radius = height / 2, label centred |
+
+Whitespace guidance 35–45 % → 30–40 %; "round up when borderline"; text-fit
+example now 96 px ≈ 17 chars. `HARD_RULES` adds "Follow the §2 type scale; when
+a size feels borderline, go bigger and bolder, not smaller." The vision review
+(item 1 Legibility) now asks whether pill/button text sits centred with padding
+on both sides.
+
+### Also fixed — runbook diagnostic printed the token
+
+`docs/dev/PRODUCTION_RUNBOOK.md` told you to `print(...['tokens']['access_token'])`
+— the token value on stdout. It now prints the token's length and whether it
+is the `blocked_by_reauth_policy` placeholder. `scripts/upload-sourcemaps.mjs`
+prints a one-line hint pointing at the ADC workaround when the upload fails
+(a 403 means the CLI login cannot access `creeda-va`).
+
+### Verification (2026-12-18)
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit` | clean |
+| `npm run lint` | clean |
+| `npm test` | 78 files / 776 tests passed |
+| Re-render of both saved designs (temp test, deleted) | pill labels centred — gaps 84/86 and 71/73 |
+| `npm run crashlytics:sourcemaps` (1.0.7) | 90/90 paired, 89 maps uploaded, 0 failed |
+| Live home chunks vs uploaded 1.0.7 objects | 16 of 17 covered (polyfills `0cz1d0mv5g_q7.js` has no map) |
+| `SITE_URL=https://creedava.com npm run smoke:prod` | passed |
+| `/api/brand/creative`, `/api/brand/creative/feedback` (POST, unauth) | `401` both |
+
+### Deploy (v1.0.7)
+
+`git push` of `7b50244` auto-created `build-2026-12-18-009`;
+`rollout-2026-12-18-009` reached `SUCCEEDED`, traffic `percent: 100` on
+`creeda-va-host-build-2026-12-18-009`. CI `50307331818` success; `smoke:prod`
+passed; both studio endpoints answer `401`. No env, rule, index or function
+change.
