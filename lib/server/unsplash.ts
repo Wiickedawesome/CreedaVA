@@ -59,6 +59,11 @@ function coverUrl(photoId: string): string {
   return `https://${PHOTO_HOST}/${photoId}?w=${THUMBNAIL_WIDTH}&h=${THUMBNAIL_HEIGHT}&fit=crop&auto=format&q=80`;
 }
 
+/** The same CDN crop at an arbitrary box size, always JPEG for the Satori renderer. */
+export function unsplashPhotoUrl(photoId: string, width: number, height: number): string {
+  return `https://${PHOTO_HOST}/${photoId}?w=${width}&h=${height}&fit=crop&auto=format&q=80&fm=jpg`;
+}
+
 function photoIdFromRaw(raw: string | undefined, fallback: string): string {
   if (!raw) return fallback;
   try {
@@ -177,11 +182,17 @@ export function simplifyQuery(query: string): string {
     .join(" ");
 }
 
+type Orientation = "landscape" | "portrait" | "squarish";
+
 /** One search request. Returns [] rather than throwing — a cover is not worth a failure. */
-async function searchOnce(searchTerm: string, apiKey: string): Promise<UnsplashPhotoResult[]> {
+async function searchOnce(
+  searchTerm: string,
+  apiKey: string,
+  orientation: Orientation = "landscape",
+): Promise<UnsplashPhotoResult[]> {
   const params = new URLSearchParams({
     query: searchTerm,
-    orientation: "landscape",
+    orientation,
     per_page: String(RESULTS_PER_PAGE),
     content_filter: "high",
   });
@@ -205,6 +216,78 @@ async function searchOnce(searchTerm: string, apiKey: string): Promise<UnsplashP
     console.error("[unsplash] search threw:", err);
     return [];
   }
+}
+
+export interface PhotoSize {
+  width: number;
+  height: number;
+  /** Unsplash orientation filter; defaults to the box's shape. */
+  orientation?: Orientation;
+}
+
+function orientationFor(width: number, height: number): Orientation {
+  const ratio = width / height;
+  if (ratio > 1.15) return "landscape";
+  if (ratio < 0.87) return "portrait";
+  return "squarish";
+}
+
+/**
+ * Search Unsplash for one unused photo at an arbitrary box size.
+ *
+ * The blog cover is the 16:9 case of this (`findCoverPhoto`); the image
+ * studio asks for the exact crop box of the design element instead. Returns
+ * null when the key is missing, the query is empty, or the request fails —
+ * callers drop the photo rather than failing the render.
+ */
+export async function findPhoto(
+  query: string,
+  size: PhotoSize,
+  usedUrls: string[] = [],
+): Promise<CoverPhoto | null> {
+  const apiKey = process.env.UNSPLASH_ACCESS_KEY;
+  if (!apiKey) {
+    console.error("[unsplash] UNSPLASH_ACCESS_KEY is not set");
+    return null;
+  }
+
+  const searchTerm = query.trim().slice(0, 200);
+  if (!searchTerm) return null;
+
+  const orientation = size.orientation ?? orientationFor(size.width, size.height);
+  const usedPhotoIds = usedUrls
+    .map(unsplashPhotoId)
+    .filter((id): id is string => Boolean(id));
+
+  let photo = chooseUnusedPhoto(
+    await searchOnce(searchTerm, apiKey, orientation),
+    usedPhotoIds,
+  );
+
+  // A long query returns nothing at all; retry once with a short one.
+  if (!photo) {
+    const short = simplifyQuery(searchTerm);
+    if (short && short !== searchTerm) {
+      photo = chooseUnusedPhoto(
+        await searchOnce(short, apiKey, orientation),
+        usedPhotoIds,
+      );
+    }
+  }
+
+  if (!photo) return null;
+
+  await trackDownload(photo.links?.download_location, apiKey);
+
+  // The slug, not `photo.id`: `photoId` must be the same identity
+  // `unsplashPhotoId()` returns from a URL, or the next call cannot skip it.
+  const key = photoKey(photo);
+
+  return {
+    url: unsplashPhotoUrl(key, size.width, size.height),
+    photoId: key,
+    credit: photographerCredit(photo),
+  };
 }
 
 /**

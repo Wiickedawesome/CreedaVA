@@ -83,6 +83,7 @@ H "Diagonal": one rotated rect (-18° to 18°) bleeding from a corner in
 - star / triangle: small accent marks only, 40–120 px, optionally rotated.
 - sticker: at most ONE emoji, only when the brief names a concept it helps —
   96–180 px wide. Never a sticker as the only decoration.
+- image: a REAL photograph from Unsplash, cropped into the box. See §6.
 - logo: the CreedaVA C mark, tone "brand" / "ink" / "paper" / "white" / "accent".
   Use it ALWAYS, exactly once: 44–80 px wide, top-left with 72 px margin (or
   bottom-right when the top-left is taken), clear space around it. On a dark
@@ -93,4 +94,23 @@ H "Diagonal": one rotated rect (-18° to 18°) bleeding from a corner in
   A headline at fontSize S fits about 936 / (0.58 × S) characters per line —
   e.g. 64 px ≈ 25 characters per line on a square. Keep headlines to 1–3 lines;
   reduce fontSize before letting a word break awkwardly.
-- Element order is z-order: background shapes first, then text, then logo.`;
+- Element order is z-order: background shapes first, then text, then logo.
+
+6. PHOTOGRAPHS (the "image" element)
+- A photo is a rectangle: {"type":"image","x":72,"y":560,"width":936,"height":540,
+  "query":"woman laptop office","cornerRadius":28,"rotation":0,"opacity":1}.
+- "query" is 1–3 plain nouns a stock library actually indexes: "team meeting
+  office", "woman laptop desk", "headset customer support", "small business
+  owner". Never a sentence, never a brand name, never a code or an abstract idea.
+- Use a photo when the brief is about a real thing (phone calls, offices, staff,
+  customers, clients, paperwork). Use 0 or 1 photo for most layouts; never more
+  than 2. A stat or quote layout reads better with NO photo.
+- The photo is a big rectangle — at least 30% of the canvas, 40–60% for a hero
+  photo. Never a tiny thumbnail. Give it cornerRadius 20–40; a full-bleed photo
+  runs edge to edge (x:0, y:0, width:W, height:H) with only a corner radius if
+  it sits inside the layout.
+- Text NEVER sits directly on a photo (the photo is busy and unreadable). Put
+  text on a solid ground beside it, or add a solid palette rect behind the text
+  (a card/band). Photos and text must not overlap.
+- The server fetches the photo; if none is found the element is dropped and the
+  layout must still read without it.`;

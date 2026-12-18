@@ -13,15 +13,31 @@ import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { getAdminUidFromSession } from "@/lib/firebase/admin-session";
 import { checkImageGenerationLimit } from "../../ai/rate-limit";
-import { buildCreative } from "@/lib/brand/creative-pipeline";
+import {
+  buildCreative,
+  type RefineRequest,
+} from "@/lib/brand/creative-pipeline";
 import { LIMITS, isFormat, type CreativeFormat } from "@/lib/brand/creative";
 import { readDesignMemory, rememberDesign } from "@/lib/brand/creative-memory";
+
+const MAX_INSTRUCTION = 400;
+
+/** How many concepts one click produces. */
+const CONCEPTS = 2;
 
 const MESSAGES = {
   "planning-failed": "Could not design the post. Try again.",
   malformed: "The design came back malformed. Try again.",
   "render-failed": "Could not draw that composition. Try another angle.",
 } as const;
+
+interface StudioConcept {
+  id: string | null;
+  plan: { composition: string; caption: string; hashtags: string[] };
+  design: unknown;
+  photos: { name: string; url: string }[];
+  image: { dataUrl: string; width: number; height: number; filename: string };
+}
 
 export async function POST(request: NextRequest) {
   const uid = await getAdminUidFromSession();
@@ -64,6 +80,22 @@ export async function POST(request: NextRequest) {
   }
   const format: CreativeFormat = formatValue;
 
+  // A refinement edits the current design instead of starting over: the
+  // client sends the design it has back with a plain-language instruction.
+  const instruction =
+    typeof body.instruction === "string" ? body.instruction.trim().slice(0, MAX_INSTRUCTION) : "";
+  const previous = body.previous;
+  let refine: RefineRequest | undefined;
+  if (instruction) {
+    if (!previous || typeof previous !== "object" || Array.isArray(previous)) {
+      return NextResponse.json(
+        { error: "Send the design to change with the instruction" },
+        { status: 400 },
+      );
+    }
+    refine = { previous, instruction };
+  }
+
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     console.error("[/api/brand/creative] GEMINI_API_KEY is not set");
@@ -74,21 +106,36 @@ export async function POST(request: NextRequest) {
   }
 
   const memory = await readDesignMemory(format);
-  const result = await buildCreative(
-    new GoogleGenAI({ apiKey }),
-    brief,
-    format,
-    memory,
-  );
+  // Two concepts per click, so the studio offers a real choice. A refinement
+  // edits one design and is always a single concept.
+  const count = refine ? 1 : body.concepts === 1 ? 1 : CONCEPTS;
+  const ai = new GoogleGenAI({ apiKey });
+  const concepts: StudioConcept[] = [];
+  let callMemory = memory;
 
-  if (!result.ok) {
-    return NextResponse.json(
-      { error: MESSAGES[result.reason], plan: result.plan },
-      { status: 502 },
-    );
+  for (let i = 0; i < count; i += 1) {
+    const result = await buildCreative(ai, brief, format, callMemory, refine);
+    if (!result.ok) {
+      if (concepts.length === 0) {
+        return NextResponse.json(
+          { error: MESSAGES[result.reason], plan: result.plan },
+          { status: 502 },
+        );
+      }
+      break;
+    }
+    const { plan, design, photos, image } = result.creative;
+    const id = await rememberDesign({ format, brief, plan, design });
+    concepts.push({ id, plan, design, photos, image });
+    // The second concept must not repeat the first one's composition.
+    callMemory = {
+      ...memory,
+      recent: [
+        { id: id ?? "", brief, composition: plan.composition, verdict: null },
+        ...memory.recent,
+      ].slice(0, 8),
+    };
   }
 
-  const { plan, design, image } = result.creative;
-  const id = await rememberDesign({ format, brief, plan, design });
-  return NextResponse.json({ id, plan, image });
+  return NextResponse.json({ ...concepts[0], concepts });
 }

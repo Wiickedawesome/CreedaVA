@@ -208,6 +208,59 @@ describe("parseCreativeResponse", () => {
   });
 });
 
+describe("image elements", () => {
+  function withImage(image: Record<string, unknown>) {
+    return JSON.stringify({
+      composition: "photo card",
+      background: { type: "solid", color: "#F7F7F2" },
+      elements: [
+        { type: "image", x: 72, y: 560, width: 936, height: 540, ...image },
+        { type: "text", x: 72, y: 96, width: 936, text: "Headline", fontSize: 72 },
+      ],
+      caption: "A caption.",
+      hashtags: [],
+    });
+  }
+
+  it("keeps an image with a query and clamps its box", () => {
+    const parsed = parseCreativeResponse(
+      withImage({ query: "woman laptop office", cornerRadius: 28 }),
+      "feed",
+      FONTS,
+    )!;
+    const image = parsed.design.elements.find((el) => el.type === "image");
+    expect(image).toMatchObject({ query: "woman laptop office", radius: 28 });
+  });
+
+  it("drops an image with no query", () => {
+    const parsed = parseCreativeResponse(withImage({}), "feed", FONTS)!;
+    expect(parsed.design.elements.some((el) => el.type === "image")).toBe(false);
+  });
+
+  it("accepts an images.unsplash.com src and credit, ignores any other src", () => {
+    const parsed = parseCreativeResponse(
+      withImage({
+        query: "office",
+        src: "https://images.unsplash.com/photo-1?w=800",
+        credit: { name: "A Photographer", url: "https://unsplash.com/@aphoto?utm_source=creedava" },
+      }),
+      "feed",
+      FONTS,
+    )!;
+    const image = parsed.design.elements.find((el) => el.type === "image");
+    expect(image && image.type === "image" && image.src).toContain("images.unsplash.com/photo-1");
+    expect(image && image.type === "image" && image.credit?.name).toBe("A Photographer");
+
+    const hostile = parseCreativeResponse(
+      withImage({ query: "office", src: "https://evil.example/x.jpg" }),
+      "feed",
+      FONTS,
+    )!;
+    const dropped = hostile.design.elements.find((el) => el.type === "image");
+    expect(dropped && dropped.type === "image" && dropped.src).toBeUndefined();
+  });
+});
+
 describe("designToPage", () => {
   it("converts every element type into a drawable page element", () => {
     const parsed = parseCreativeResponse(

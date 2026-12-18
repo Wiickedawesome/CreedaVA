@@ -50,6 +50,7 @@ const RENDERED = {
   creative: {
     plan: PLAN,
     design: { background: { type: "solid", color: "#06211d" }, elements: [] },
+    photos: [{ name: "A Photographer", url: "https://unsplash.com/@aphoto?utm_source=creedava" }],
     image: {
       dataUrl: "data:image/png;base64,abc",
       width: 1080,
@@ -123,11 +124,34 @@ describe("POST /api/brand/creative", () => {
       BRIEF,
       "story",
       MEMORY,
+      undefined,
     );
   });
 
+  it("passes a refinement with the previous design and instruction", async () => {
+    const previous = { background: { type: "solid", color: "#06211d" }, elements: [] };
+    await POST(
+      post({ brief: BRIEF, format: "feed", instruction: "  make it darker  ", previous }),
+    );
+    expect(mockBuildCreative).toHaveBeenCalledWith(
+      expect.anything(),
+      BRIEF,
+      "feed",
+      MEMORY,
+      { previous, instruction: "make it darker" },
+    );
+  });
+
+  it("rejects an instruction without a previous design", async () => {
+    const res = await POST(
+      post({ brief: BRIEF, format: "feed", instruction: "make it darker" }),
+    );
+    expect(res.status).toBe(400);
+    expect(mockBuildCreative).not.toHaveBeenCalled();
+  });
+
   it("remembers the design and returns its id with the plan and image", async () => {
-    const res = await POST(post({ brief: BRIEF, format: "feed" }));
+    const res = await POST(post({ brief: BRIEF, format: "feed", concepts: 1 }));
     expect(res.status).toBe(200);
     expect(mockRemember).toHaveBeenCalledWith({
       format: "feed",
@@ -138,11 +162,47 @@ describe("POST /api/brand/creative", () => {
     const body = (await res.json()) as {
       id: string;
       plan: typeof PLAN;
+      design: unknown;
+      photos: { name: string }[];
       image: { dataUrl: string };
+      concepts: unknown[];
     };
     expect(body.id).toBe("doc-1");
     expect(body.plan.composition).toBe(PLAN.composition);
+    expect(body.design).toBeDefined();
+    expect(body.photos[0].name).toBe("A Photographer");
     expect(body.image.dataUrl).toBe("data:image/png;base64,abc");
+    expect(body.concepts).toHaveLength(1);
+  });
+
+  it("returns two concepts per click with distinct compositions", async () => {
+    const res = await POST(post({ brief: BRIEF, format: "feed" }));
+    expect(mockBuildCreative).toHaveBeenCalledTimes(2);
+    const first = mockBuildCreative.mock.calls[0][3];
+    const second = mockBuildCreative.mock.calls[1][3];
+    expect(first.recent).toEqual([]);
+    expect(second.recent[0].composition).toBe(PLAN.composition);
+
+    const body = (await res.json()) as { concepts: unknown[] };
+    expect(body.concepts).toHaveLength(2);
+  });
+
+  it("keeps one concept when a refinement is asked for", async () => {
+    const previous = { background: { type: "solid", color: "#06211d" }, elements: [] };
+    await POST(
+      post({ brief: BRIEF, format: "feed", instruction: "make it darker", previous }),
+    );
+    expect(mockBuildCreative).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns the first concept even when the second fails", async () => {
+    mockBuildCreative
+      .mockResolvedValueOnce(RENDERED)
+      .mockResolvedValueOnce({ ok: false, reason: "malformed" });
+    const res = await POST(post({ brief: BRIEF, format: "feed" }));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { concepts: unknown[] };
+    expect(body.concepts).toHaveLength(1);
   });
 
   it("maps a planning failure to a 502", async () => {

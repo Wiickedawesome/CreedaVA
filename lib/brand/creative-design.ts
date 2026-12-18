@@ -14,6 +14,7 @@
 import { LIMITS, FORMATS, type CreativeFormat } from "./creative";
 import { PALETTE } from "./design-system";
 import { brandMarkDataUrl } from "./mark";
+import { unsplashPhotoId } from "@/lib/server/unsplash";
 import {
   createImageElement,
   createLineElement,
@@ -103,6 +104,28 @@ export interface DesignSticker {
   opacity: number;
 }
 
+/**
+ * A real photograph from Unsplash, cropped into the box.
+ *
+ * The model only writes `query` (1–3 words). The server runs the search and
+ * fills `src` + `credit`; on a later refinement the same `src` is reused so
+ * the photo does not change behind the user's back.
+ */
+export interface DesignImage {
+  type: "image";
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  query: string;
+  radius: number;
+  /** images.unsplash.com CDN URL — server-filled, never trusted from model text. */
+  src?: string;
+  credit?: { name: string; url: string };
+  rotation: number;
+  opacity: number;
+}
+
 export type LogoColor = "brand" | "ink" | "paper" | "white" | "accent";
 
 export const LOGO_TONES: Record<LogoColor, string> = {
@@ -128,6 +151,7 @@ export type DesignElement =
   | DesignShape
   | DesignLine
   | DesignSticker
+  | DesignImage
   | DesignLogo;
 
 export interface CreativeDesign {
@@ -429,6 +453,52 @@ function parseLogo(
   };
 }
 
+function parseCredit(value: unknown): DesignImage["credit"] {
+  if (!value || typeof value !== "object") return undefined;
+  const credit = value as Record<string, unknown>;
+  const name = typeof credit.name === "string" ? credit.name.trim().slice(0, 120) : "";
+  const url = typeof credit.url === "string" ? credit.url.trim() : "";
+  if (!name || !/^https:\/\/unsplash\.com\//.test(url)) return undefined;
+  return { name, url: url.slice(0, 300) };
+}
+
+function parseImage(
+  raw: Record<string, unknown>,
+  width: number,
+  height: number,
+): DesignImage | null {
+  const query =
+    typeof raw.query === "string" ? raw.query.replace(/\s+/g, " ").trim().slice(0, 80) : "";
+  if (!query) return null;
+
+  const x = numberIn(raw.x, -width, width);
+  const y = numberIn(raw.y, -height, height);
+  const w = numberIn(raw.width, 60, width * 1.5);
+  const h = numberIn(raw.height, 60, height * 1.5);
+  if (x === null || y === null || w === null || h === null) return null;
+
+  const image: DesignImage = {
+    type: "image",
+    x,
+    y,
+    width: w,
+    height: h,
+    query,
+    radius: numberOr(raw.cornerRadius ?? raw.radius, 0, Math.min(w, h) / 2, 0),
+    rotation: numberOr(raw.rotation, -30, 30, 0),
+    opacity: numberOr(raw.opacity, 0, 1, 1),
+  };
+
+  // Only an images.unsplash.com URL is accepted as a resolved photo — anything
+  // else the model invents is ignored and the server searches for the query.
+  if (typeof raw.src === "string" && unsplashPhotoId(raw.src)) {
+    image.src = raw.src;
+    const credit = parseCredit(raw.credit);
+    if (credit) image.credit = credit;
+  }
+  return image;
+}
+
 function parseElements(
   value: unknown,
   fonts: FontTable,
@@ -447,6 +517,7 @@ function parseElements(
     if (raw.type === "text") element = parseText(raw, fonts, width, height);
     else if (raw.type === "line") element = parseLine(raw, width, height);
     else if (raw.type === "sticker") element = parseSticker(raw, width, height);
+    else if (raw.type === "image") element = parseImage(raw, width, height);
     else if (raw.type === "logo") {
       if (hasLogo) continue;
       hasLogo = true;
@@ -577,6 +648,19 @@ function toCanvixElement(el: DesignElement) {
         rotation: el.rotation,
         opacity: el.opacity,
       });
+    case "image": {
+      // `src` is the data URL the photo resolver set, or the Unsplash URL.
+      if (!el.src) return null;
+      return createImageElement(el.src, el.width, el.height, {
+        x: el.x,
+        y: el.y,
+        width: el.width,
+        height: el.height,
+        radius: el.radius,
+        rotation: el.rotation,
+        opacity: el.opacity,
+      });
+    }
     case "logo": {
       const src = brandMarkDataUrl(LOGO_TONES[el.tone]);
       if (!src) return null;

@@ -15,8 +15,11 @@ import {
  * Image studio — a brief in, a designed social post out.
  *
  * The AI art director builds every post from scratch: it chooses the layout,
- * the shapes, the colours, the type, the logo placement and every word (see
- * `lib/brand/creative-pipeline.ts`). Satori draws the result in real fonts.
+ * the shapes, the photos, the colours, the type, the logo placement and every
+ * word (see `lib/brand/creative-pipeline.ts`). Satori draws the result in real
+ * fonts. A click returns two concepts; the design JSON comes back with the
+ * image, so a refinement ("make the headline bigger") edits the selected
+ * design instead of starting over.
  *
  * Each generation is remembered server-side, so "Design another" moves to a
  * new layout. The vote buttons teach the memory: approved designs become the
@@ -36,15 +39,27 @@ interface StudioPlan {
   hashtags: string[];
 }
 
+interface PhotoCredit {
+  name: string;
+  url: string;
+}
+
+interface Concept {
+  id: string | null;
+  plan: StudioPlan;
+  design: unknown;
+  photos: PhotoCredit[];
+  image: RenderedImage | null;
+}
+
 interface CreativeResponse {
-  id?: string | null;
-  plan?: StudioPlan;
-  image?: RenderedImage;
-  message?: string;
+  concepts?: Concept[];
   error?: string;
 }
 
 type Verdict = "approved" | "rejected";
+
+const MAX_INSTRUCTION = 400;
 
 export default function ImageStudioPage() {
   const { toast } = useToast();
@@ -53,47 +68,56 @@ export default function ImageStudioPage() {
   const [format, setFormat] = useState<CreativeFormat>("feed");
 
   const [busy, setBusy] = useState(false);
-  const [plan, setPlan] = useState<StudioPlan | null>(null);
-  const [image, setImage] = useState<RenderedImage | null>(null);
+  const [concepts, setConcepts] = useState<Concept[]>([]);
+  const [active, setActive] = useState(0);
   const [caption, setCaption] = useState("");
-  const [creativeId, setCreativeId] = useState<string | null>(null);
-  const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [verdicts, setVerdicts] = useState<Record<string, Verdict>>({});
   const [voting, setVoting] = useState(false);
+  const [instruction, setInstruction] = useState("");
+
+  const current = concepts[active] ?? null;
+  const plan = current?.plan ?? null;
+  const image = current?.image ?? null;
+  const photos = current?.photos ?? [];
+  const verdict = current?.id ? (verdicts[current.id] ?? null) : null;
 
   const tooLong = brief.length > LIMITS.brief;
   const canGenerate = brief.trim().length >= 10 && !tooLong && !busy;
+  const canRefine =
+    Boolean(current?.design) && instruction.trim().length >= 3 && !tooLong && !busy;
 
-  async function generate() {
+  /** One request — a fresh pair of concepts, or a refinement of the current one. */
+  async function request(change?: string) {
     setBusy(true);
     try {
+      const body: Record<string, unknown> = { brief, format };
+      if (change) {
+        body.instruction = change;
+        body.previous = current?.design;
+      }
       const res = await fetch("/api/brand/creative", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brief, format }),
+        body: JSON.stringify(body),
       });
       const data = (await res.json()) as CreativeResponse;
 
       if (!res.ok) {
-        // A failed draw can still carry the words: keep them even when the
-        // picture did not come through.
-        if (data.plan) {
-          setPlan(data.plan);
-          setCaption(data.plan.caption);
-          setImage(null);
-          setCreativeId(null);
-          setVerdict(null);
-        }
-        toast(data.error ?? data.message ?? "Could not build the post", "error");
+        toast(data.error ?? "Could not build the post", "error");
         return;
       }
 
-      const nextPlan = data.plan ?? null;
-      setPlan(nextPlan);
-      setCaption(nextPlan?.caption ?? "");
-      setImage(data.image ?? null);
-      setCreativeId(data.id ?? null);
-      setVerdict(null);
-      toast("Post ready", "success");
+      const next = (data.concepts ?? []).filter((concept) => concept.plan);
+      if (next.length === 0) {
+        toast("The design came back empty. Try again.", "error");
+        return;
+      }
+      setConcepts(next);
+      setActive(0);
+      setCaption(next[0].plan.caption);
+      setVerdicts({});
+      if (change) setInstruction("");
+      toast(change ? "Change applied" : "Posts ready", "success");
     } catch {
       toast("Could not reach the server", "error");
     } finally {
@@ -101,20 +125,34 @@ export default function ImageStudioPage() {
     }
   }
 
+  function generate() {
+    return request();
+  }
+
+  function refine() {
+    if (!canRefine) return;
+    return request(instruction.trim().slice(0, MAX_INSTRUCTION));
+  }
+
+  function selectConcept(index: number) {
+    setActive(index);
+    setCaption(concepts[index]?.plan.caption ?? "");
+  }
+
   async function vote(next: Verdict) {
-    if (!creativeId || voting) return;
+    if (!current?.id || voting) return;
     setVoting(true);
     try {
       const res = await fetch("/api/brand/creative/feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ format, id: creativeId, verdict: next }),
+        body: JSON.stringify({ format, id: current.id, verdict: next }),
       });
       if (!res.ok) {
         toast("Could not save the vote", "error");
         return;
       }
-      setVerdict(next);
+      setVerdicts((prev) => ({ ...prev, [current.id as string]: next }));
       toast(
         next === "approved"
           ? "Saved — the next designs will match this"
@@ -153,7 +191,7 @@ export default function ImageStudioPage() {
     <div className="space-y-6">
       <PageHeader
         title="Image studio"
-        description="Describe the post. CreedaVA's AI designs the layout — shapes, type, colour, logo — and writes the caption."
+        description="Describe the post. CreedaVA's AI designs two concepts — shapes, photos, type, colour, logo — and writes the caption."
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
@@ -189,23 +227,23 @@ export default function ImageStudioPage() {
             <p className="mb-2 text-sm font-medium text-gray-100">Size</p>
             <div className="grid grid-cols-2 gap-1.5">
               {FORMAT_IDS.map((id) => {
-                const active = id === format;
+                const activeFormat = id === format;
                 const spec = FORMATS[id];
                 return (
                   <button
                     key={id}
                     type="button"
                     onClick={() => setFormat(id)}
-                    aria-pressed={active}
+                    aria-pressed={activeFormat}
                     className={`rounded-lg border px-3 py-2 text-left transition-colors ${
-                      active
+                      activeFormat
                         ? "border-primary bg-primary/10"
                         : "border-border bg-card hover:bg-gray-20"
                     }`}
                   >
                     <span
                       className={`block text-sm font-medium ${
-                        active ? "text-primary" : "text-gray-100"
+                        activeFormat ? "text-primary" : "text-gray-100"
                       }`}
                     >
                       {spec.label}
@@ -221,18 +259,52 @@ export default function ImageStudioPage() {
           </div>
 
           <Button onClick={generate} disabled={!canGenerate} isLoading={busy}>
-            {plan ? "Design another" : "Design the post"}
+            {concepts.length > 0 ? "Design another" : "Design the post"}
           </Button>
+
+          <div>
+            <label
+              htmlFor="instruction"
+              className="mb-1 block text-sm font-medium text-gray-100"
+            >
+              Change this design
+            </label>
+            <textarea
+              id="instruction"
+              value={instruction}
+              onChange={(e) => setInstruction(e.target.value)}
+              rows={2}
+              disabled={!current?.design}
+              placeholder="Make the headline bigger. Use the dark green ground."
+              className="w-full rounded-md border border-gray-40 bg-card px-4 py-2 text-sm text-gray-100 placeholder:text-gray-50 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+            />
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <span className="text-xs text-gray-50">
+                {current?.design
+                  ? "Edits the design you have — layout, colour, copy or the photo."
+                  : "Design the post first, then edit it here."}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={refine}
+                disabled={!canRefine}
+                isLoading={busy}
+              >
+                Apply change
+              </Button>
+            </div>
+          </div>
 
           <p className="text-xs text-gray-50">
             Each design is built from scratch and remembered, so the next one
-            is different. Nothing is uploaded.
+            is different. Photos come from Unsplash. Nothing is uploaded.
           </p>
         </div>
 
         {/* ── Result ──────────────────────────────────── */}
         <div className="space-y-5">
-          {!plan && (
+          {!current && (
             <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center">
               <p className="text-sm text-gray-70">
                 Your creative and captions will appear here.
@@ -240,7 +312,41 @@ export default function ImageStudioPage() {
             </div>
           )}
 
-          {plan && image && (
+          {concepts.length > 1 && (
+            <div className="grid grid-cols-2 gap-3">
+              {concepts.map((concept, index) => (
+                <button
+                  key={concept.id ?? index}
+                  type="button"
+                  onClick={() => selectConcept(index)}
+                  aria-pressed={index === active}
+                  className={`overflow-hidden rounded-lg border-2 text-left transition-colors ${
+                    index === active
+                      ? "border-primary"
+                      : "border-border hover:border-gray-40"
+                  }`}
+                >
+                  {concept.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- data URL preview
+                    <img
+                      src={concept.image.dataUrl}
+                      alt={`Concept ${index + 1}`}
+                      className="block w-full"
+                    />
+                  ) : (
+                    <div className="p-6 text-center text-xs text-gray-50">
+                      No image
+                    </div>
+                  )}
+                  <span className="block px-2 py-1 text-[11px] text-gray-50">
+                    Concept {index + 1}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {current && image && (
             <div className="space-y-2">
               {/* Plain <img>: next/image would fetch through /_next/image
                   without the admin cookie and get a 401. The source is a data
@@ -253,14 +359,14 @@ export default function ImageStudioPage() {
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs text-gray-50">
-                  {image.width}×{image.height} · {plan.composition}
+                  {image.width}×{image.height} · {plan?.composition}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => vote("approved")}
-                    disabled={!creativeId || voting || verdict !== null}
+                    disabled={!current.id || voting || verdict !== null}
                   >
                     {verdict === "approved" ? "Approved" : "Looks good"}
                   </Button>
@@ -268,7 +374,7 @@ export default function ImageStudioPage() {
                     variant="outline"
                     size="sm"
                     onClick={() => vote("rejected")}
-                    disabled={!creativeId || voting || verdict !== null}
+                    disabled={!current.id || voting || verdict !== null}
                   >
                     {verdict === "rejected" ? "Noted" : "Not this"}
                   </Button>
@@ -277,10 +383,29 @@ export default function ImageStudioPage() {
                   </Button>
                 </div>
               </div>
+              {photos.length > 0 && (
+                <p className="text-[11px] text-gray-50">
+                  Photos:{" "}
+                  {photos.map((photo, i) => (
+                    <span key={photo.url}>
+                      {i > 0 && ", "}
+                      <a
+                        href={photo.url}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="underline hover:text-gray-70"
+                      >
+                        {photo.name}
+                      </a>
+                    </span>
+                  ))}{" "}
+                  on Unsplash
+                </p>
+              )}
             </div>
           )}
 
-          {plan && !image && (
+          {current && !image && (
             <div className="rounded-xl border border-border bg-card p-4">
               <p className="text-sm text-gray-70">
                 The words are ready below, but the image did not come through.
@@ -289,7 +414,7 @@ export default function ImageStudioPage() {
             </div>
           )}
 
-          {plan && (
+          {current && plan && (
             <div className="rounded-xl border border-border bg-card p-4">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-medium uppercase tracking-wide text-gray-50">

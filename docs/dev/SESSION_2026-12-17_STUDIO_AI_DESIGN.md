@@ -133,3 +133,80 @@ Source maps not uploaded — the 2026-12-16 chunk-name mismatch is still open.
    "edit this" instruction and send the JSON back to the model.
 4. **Multiple variants per click:** 2–3 concepts, then pick.
 5. **Asset library:** service glyphs / logos / stock shapes from the site.
+
+## Pass 2 — photos, layout QA, refinement, two concepts (2026-12-17, v1.0.5)
+
+Items 1 (local half), 2, 3 and 4 from the list above are built. 1 (vision half)
+and 5 are not — see the end of this section.
+
+### Photos (Unsplash — same key as the blog)
+
+- `lib/server/unsplash.ts`: new `unsplashPhotoUrl(photoId, width, height)` and
+  `findPhoto(query, size, usedUrls)` — orientation-aware (`orientationFor`:
+  >1.15 landscape, <0.87 portrait, else squarish), `simplifyQuery` retry,
+  tracks the download, skips URLs already in `usedUrls`. Blog functions
+  (`findCoverPhoto`, `chooseUnusedPhoto`) untouched; the functions parity test
+  still pins the shared strings.
+- `lib/brand/creative-design.ts`: new element `{ type: "image", x, y, width,
+  height, query, radius, src?, credit? }`. `parseImage` requires a `query`
+  (≤80 chars), clamps position/size, radius up to half the short side, rotation
+  ±30°; a model-supplied `src` is accepted only if `unsplashPhotoId()` reads a
+  real Unsplash id. `parseCredit` accepts only `https://unsplash.com/…` URLs.
+- `lib/brand/canvix-render.tsx`: `ImageEl` — border radius, opacity, rotation.
+- `lib/brand/creative-photo.ts`: `resolveDesignPhotos(design, usedUrls)` asks
+  Unsplash for a box 1.5× the element size, fetches the photo as a data URL
+  (8 s timeout, must be `image/*` and ≥ 1000 bytes), reuses `el.src` on a
+  refinement, drops the element when the fetch fails, and returns the
+  photographer credits. `photosUsedInMemory(memory)` keeps approved and recent
+  designs' photos out of the next generation.
+- Prompt: new §6 PHOTOGRAPHS in `CANVAS_DESIGN_RULES` — plain-noun queries,
+  0–1 photo typical (max 2), ≥ 30 % of the canvas, corner radius 20–40, never
+  text on a photo.
+
+### Layout QA + one repair pass
+
+- `lib/brand/creative-qa.ts`: `designIssues(design, width, height)` — text
+  under 14 px, text outside the 40 px safe margin (estimated from character
+  count × font size), text/photo boxes overlapping by more than 120 px²,
+  photos under 80 px.
+- `buildCreative` renders the parsed design, and if there are issues, asks
+  once more with `buildCorrectionPrompt` (issues listed) and keeps the
+  correction only when it has fewer issues.
+
+### Refinement ("Change this design")
+
+- `buildRefinePrompt` sends the previous design JSON (capped at 20 000 chars)
+  plus the instruction; prompt says to keep an image element's `src`/`credit`
+  as they are. `POST /api/brand/creative` takes `{ brief, format, instruction,
+  previous }`; an `instruction` without a `previous` object is a 400.
+  `instruction` is capped at 400 chars.
+
+### Two concepts per click
+
+- `app/api/brand/creative/route.ts`: `CONCEPTS = 2`; the loop calls
+  `buildCreative` twice (or once with `concepts: 1` in the body, or for a
+  refinement), remembers each design, and feeds the first concept's
+  `composition` into the second call's memory so the two differ. Response is
+  `{ ...firstConcept, concepts: [...] }`; a failure on the second concept still
+  returns the first.
+- `app/(admin)/admin/studio/page.tsx`: two thumbnail cards to switch between
+  concepts; caption, hashtags, vote, download and refine act on the selected
+  one; photo credits link to the photographer on Unsplash.
+- Cost note: a normal click is now two planning calls + up to two correction
+  calls; the studio limit (`checkImageGenerationLimit`, 10/hour) is unchanged.
+
+### Verification (2026-12-17)
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit` | clean |
+| `npm run lint` | clean |
+| `npm test` | 76 files / 758 tests passed |
+| `functions` unsplash parity | 17 passed |
+| `npx next build` | succeeded |
+| Live Gemini + Unsplash smoke (temp test, deleted) | 1 feed design with a real photo (Petr Macháček, `photo-1553775282-…`) and 1 refinement keeping the same photo |
+
+Still not built: **vision self-review** (a vision model critique of the PNG —
+not added because it would add a second paid call to every click and an
+unmeasured rewrite risk), and the **asset library** (site glyphs/logos as
+shapes).
