@@ -183,6 +183,26 @@ Record in PR/incident doc:
 
 ## Deploy Log
 
+### 2026-12-18 — studio pass 3: vision self-review + concept-counted budget (`5602cbe`, 1.0.6)
+
+Auto-rollout fired; no manual step was needed. `build-2026-12-18-005` carries
+`source.codebase.hash = 5602cbef062176c5d5c56d701e88f5e5e495a27b`;
+`rollout-2026-12-18-005` reached `SUCCEEDED` and Cloud Run traffic shows
+`percent: 100` on `creeda-va-host-build-2026-12-18-005`.
+
+| Target | Result |
+|---|---|
+| Next.js app | live (auto-rollout), version `1.0.6` |
+| Firestore / Storage rules, indexes | not deployed: unchanged |
+| Functions | not deployed: unchanged |
+| Env vars | unchanged: the vision review reuses `GEMINI_API_KEY` |
+
+Verified against production: CI `50199760342` and CodeQL `50199759886` success;
+`SITE_URL=https://creedava.com npm run smoke:prod` passed; both
+`/api/brand/creative` and `/api/brand/creative/feedback` answer `401`
+unauthenticated. Source maps not uploaded — the 2026-12-16 chunk-name mismatch
+is still open.
+
 ### 2026-12-18 — studio pass 2: photos, QA retry, refine, two concepts (`d4fa946`, 1.0.5)
 
 Auto-rollout fired; no manual step was needed. `build-2026-12-18-003` carries

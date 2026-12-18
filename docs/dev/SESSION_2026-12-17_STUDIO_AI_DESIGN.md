@@ -276,3 +276,12 @@ budget check moved after body validation so invalid requests do not spend it.
 | `npm test` | 78 files / 774 tests passed |
 | `npx next build` | succeeded |
 | Live vision smoke (temp test, deleted) | 2 concepts reviewed — 1 pass, 1 flagged (missing CTA, omitted 24/7 point); a broken synthetic render flagged for contrast, dead area and logo |
+
+### Deploy (v1.0.6)
+
+`git push` of `5602cbe` auto-created `build-2026-12-18-005`; `rollout-2026-12-18-005`
+reached `SUCCEEDED`, traffic `percent: 100` on
+`creeda-va-host-build-2026-12-18-005`. CI `50199760342` and CodeQL `50199759886`
+success; `smoke:prod` passed; both studio endpoints answer `401` unauthenticated.
+No env, rule, index or function change — the vision review reuses
+`GEMINI_API_KEY`.
