@@ -11,6 +11,8 @@
  *      corrected pass when something is measurably wrong
  *   4. resolve the Unsplash photos the design asks for (`image` elements)
  *   5. draw it to a PNG with Satori (`renderPage`)
+ *   6. look at the PNG with a vision model, and ask for one correction when it
+ *      flags a visible fault
  *
  * A refinement ("make the headline bigger") sends the previous design back to
  * the model with the instruction and keeps the photographs already chosen.
@@ -29,6 +31,7 @@ import {
   type CreativeDesign,
   type DesignPlan,
   type FontTable,
+  type ParsedCreative,
 } from "./creative-design";
 import { emptyMemory, type DesignMemory } from "./creative-memory";
 import { designIssues } from "./creative-qa";
@@ -36,10 +39,13 @@ import {
   photosUsedInMemory,
   resolveDesignPhotos,
   type PhotoCredit,
+  type ResolvedPhotos,
 } from "./creative-photo";
+import { reviewDesign, type DesignReview } from "./creative-vision";
 
 export type { DesignPlan } from "./creative-design";
 export type { PhotoCredit } from "./creative-photo";
+export type { DesignReview } from "./creative-vision";
 
 /** Writes the design. Cheap next to an image model. */
 export const PLANNER_MODEL = "gemini-3.5-flash-lite";
@@ -57,6 +63,8 @@ export interface RenderedCreative {
   design: CreativeDesign;
   /** Unsplash attribution for each photo the design uses (may be empty). */
   photos: PhotoCredit[];
+  /** What the vision self-review said; null when the review could not run. */
+  review: DesignReview | null;
   image: {
     dataUrl: string;
     width: number;
@@ -198,7 +206,7 @@ BRIEF
 ${brief}`;
 }
 
-/** Prompt for a one-shot correction after `designIssues` found faults. */
+/** Prompt for a one-shot correction after `designIssues` or the vision review found faults. */
 export function buildCorrectionPrompt(
   base: string,
   design: CreativeDesign,
@@ -206,8 +214,10 @@ export function buildCorrectionPrompt(
 ): string {
   return `${base}
 
-CORRECTIONS — the design you just returned has these measurable problems. Fix every one and return the complete corrected design in the same JSON format; keep everything that already works:
+CORRECTIONS — the design you just returned has these problems. Fix every one and return the complete corrected design in the same JSON format; keep everything that already works:
 ${issues.map((issue) => `- ${issue}`).join("\n")}
+
+Keep an image element's "src" and "credit" exactly as they are when its photo should stay; change "query" only when the photo itself should change.
 
 YOUR PREVIOUS DESIGN
 ${JSON.stringify(design).slice(0, MAX_PREVIOUS_DESIGN_CHARS)}`;
@@ -279,6 +289,91 @@ async function askModel(
   }
 }
 
+async function drawPng(
+  design: CreativeDesign,
+  width: number,
+  height: number,
+): Promise<Buffer> {
+  const rendered = await renderPage(designToPage(design), width, height);
+  return Buffer.from(await rendered.arrayBuffer());
+}
+
+/** One corrected design pass from a list of faults; null when it does not parse. */
+async function correctedDesign(
+  ai: GoogleGenAI,
+  basePrompt: string,
+  design: CreativeDesign,
+  issues: string[],
+  format: CreativeFormat,
+  fonts: FontTable,
+): Promise<ParsedCreative | null> {
+  const raw = await askModel(
+    ai,
+    buildCorrectionPrompt(basePrompt, design, issues),
+    REFINE_TEMPERATURE,
+  );
+  return raw === null ? null : parseCreativeResponse(raw, format, fonts);
+}
+
+interface ReviewFixContext {
+  ai: GoogleGenAI;
+  basePrompt: string;
+  brief: string;
+  format: CreativeFormat;
+  fonts: FontTable;
+  usedPhotos: string[];
+  width: number;
+  height: number;
+}
+
+interface ReviewFix {
+  parsed: ParsedCreative;
+  resolved: ResolvedPhotos;
+  bytes: Buffer;
+  review: DesignReview | null;
+}
+
+/**
+ * Act on a failed vision review: one correction, re-resolved photos, re-render
+ * and a second look. Kept only when that second look confirms it improved (or
+ * could not run) — otherwise the first render stands.
+ */
+async function applyReviewFix(
+  ctx: ReviewFixContext,
+  current: { parsed: ParsedCreative; bytes: Buffer; review: DesignReview },
+): Promise<ReviewFix | null> {
+  const fixed = await correctedDesign(
+    ctx.ai,
+    ctx.basePrompt,
+    current.parsed.design,
+    current.review.issues,
+    ctx.format,
+    ctx.fonts,
+  );
+  if (!fixed) return null;
+
+  const resolved = await resolveDesignPhotos(fixed.design, ctx.usedPhotos);
+  let bytes: Buffer;
+  try {
+    bytes = await drawPng(resolved.renderDesign, ctx.width, ctx.height);
+  } catch (err) {
+    console.error("[creative] re-render failed:", err);
+    return null;
+  }
+
+  const review = await reviewDesign(
+    ctx.ai,
+    bytes.toString("base64"),
+    ctx.brief,
+    ctx.format,
+    fixed.plan.composition,
+  );
+  if (review && !review.passed && review.issues.length >= current.review.issues.length) {
+    return null;
+  }
+  return { parsed: fixed, resolved, bytes, review };
+}
+
 /** Design one post and draw it. */
 export async function buildCreative(
   ai: GoogleGenAI,
@@ -304,42 +399,58 @@ export async function buildCreative(
   // One corrected pass when the layout has a measurable fault.
   const issues = designIssues(parsed.design, spec.width, spec.height);
   if (issues.length > 0) {
-    const fixRaw = await askModel(
-      ai,
-      buildCorrectionPrompt(basePrompt, parsed.design, issues),
-      REFINE_TEMPERATURE,
-    );
-    const fixed = fixRaw === null ? null : parseCreativeResponse(fixRaw, format, fonts);
+    const fixed = await correctedDesign(ai, basePrompt, parsed.design, issues, format, fonts);
     if (fixed && designIssues(fixed.design, spec.width, spec.height).length < issues.length) {
       parsed = fixed;
     }
   }
 
-  const { renderDesign, credits } = await resolveDesignPhotos(
-    parsed.design,
-    photosUsedInMemory(memory),
-  );
-
+  const usedPhotos = photosUsedInMemory(memory);
+  let resolved = await resolveDesignPhotos(parsed.design, usedPhotos);
+  let bytes: Buffer;
   try {
-    const rendered = await renderPage(designToPage(renderDesign), spec.width, spec.height);
-    const bytes = Buffer.from(await rendered.arrayBuffer());
-    return {
-      ok: true,
-      creative: {
-        plan: parsed.plan,
-        design: parsed.design,
-        photos: credits,
-        image: {
-          dataUrl: `data:image/png;base64,${bytes.toString("base64")}`,
-          width: spec.width,
-          height: spec.height,
-          filename: creativeFilename(format),
-        },
-      },
-    };
+    bytes = await drawPng(resolved.renderDesign, spec.width, spec.height);
   } catch (err) {
     console.error("[creative] render failed:", err);
     // The words are still worth returning; the picture can be retried.
     return { ok: false, reason: "render-failed", plan: parsed.plan };
   }
+
+  // Vision self-review: look at the finished PNG before handing it back.
+  let review = await reviewDesign(
+    ai,
+    bytes.toString("base64"),
+    brief,
+    format,
+    parsed.plan.composition,
+  );
+
+  if (review && !review.passed) {
+    const fix = await applyReviewFix(
+      { ai, basePrompt, brief, format, fonts, usedPhotos, width: spec.width, height: spec.height },
+      { parsed, bytes, review },
+    );
+    if (fix) {
+      parsed = fix.parsed;
+      resolved = fix.resolved;
+      bytes = fix.bytes;
+      review = fix.review;
+    }
+  }
+
+  return {
+    ok: true,
+    creative: {
+      plan: parsed.plan,
+      design: parsed.design,
+      photos: resolved.credits,
+      review,
+      image: {
+        dataUrl: `data:image/png;base64,${bytes.toString("base64")}`,
+        width: spec.width,
+        height: spec.height,
+        filename: creativeFilename(format),
+      },
+    },
+  };
 }

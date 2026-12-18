@@ -10,8 +10,9 @@ documentation.
 is the current state: the image studio's AI art director designs every post
 from scratch (shapes, layout, colours, type, logo, Unsplash photos), offers two
 concepts per click, refines on request, retries layouts that fail geometry QA,
-and keeps a Firestore memory of what the team approved and rejected. If any
-other doc contradicts it, that file wins: its corrections were each measured.
+looks at every rendered PNG with a vision model before returning it, and keeps
+a Firestore memory of what the team approved and rejected. If any other doc
+contradicts it, that file wins: its corrections were each measured.
 
 *(Previous start-here: [`dev/SESSION_2026-12-17_STUDIO_CANVIX.md`](dev/SESSION_2026-12-17_STUDIO_CANVIX.md)
 — the template-picker build, superseded the same day when it was measured to
@@ -58,7 +59,7 @@ series below.
 
 | Doc | Covers |
 |---|---|
-| [`SESSION_2026-12-17_STUDIO_AI_DESIGN.md`](dev/SESSION_2026-12-17_STUDIO_AI_DESIGN.md) | **Current state.** Image studio: the AI art director designs each post from scratch (background, shapes, layout, type, logo) with the `--mk-*` palette and a design skill; pass 2 adds Unsplash photos, geometry QA with one retry, "change this design" refinement, and two concepts per click; Firestore memory learns from approved/rejected votes; template picker removed. |
+| [`SESSION_2026-12-17_STUDIO_AI_DESIGN.md`](dev/SESSION_2026-12-17_STUDIO_AI_DESIGN.md) | **Current state.** Image studio: the AI art director designs each post from scratch (background, shapes, layout, type, logo) with the `--mk-*` palette and a design skill; pass 2 adds Unsplash photos, geometry QA with one retry, "change this design" refinement, and two concepts per click; pass 3 adds vision self-review of every rendered PNG (one correction when it flags a fault) and a concept-counted image budget; Firestore memory learns from approved/rejected votes; template picker removed. |
 | [`SESSION_2026-12-17_STUDIO_CANVIX.md`](dev/SESSION_2026-12-17_STUDIO_CANVIX.md) | Superseded same day. Template-picker build on the vendored Canvix library (366 templates = 122 × 3); measured to reach only ~18 feed designs and repeat them. |
 | [`SESSION_2026-12-16_HYDRATION_FIX.md`](dev/SESSION_2026-12-16_HYDRATION_FIX.md) | React #418 text-hydration fix: UTC post dates on `/news`, SSR-safe forum relative times, preserved server-rendered forum content on failed refetches; version `1.0.2`, deployed `build-2026-12-16-007`. |
 | [`SESSION_2026-12-12.md`](dev/SESSION_2026-12-12.md) | Previous session: nine commits of blog/SEO remediation (freshness trigger, word-floor fix, SERP no-op, model + Ads API upgrades), the four silent defects, assistant-conduct rules now enforced outside the repo, the Google Ads blockers, five open items. |

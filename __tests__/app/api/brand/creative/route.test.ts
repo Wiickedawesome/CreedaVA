@@ -12,7 +12,7 @@ vi.mock("@/lib/firebase/admin-session", () => ({
 }));
 
 vi.mock("@/app/api/ai/rate-limit", () => ({
-  checkImageGenerationLimit: (uid: string) => mockLimit(uid),
+  checkImageGenerationLimit: (uid: string, units?: number) => mockLimit(uid, units),
 }));
 
 vi.mock("@/lib/brand/creative-pipeline", () => ({
@@ -51,6 +51,7 @@ const RENDERED = {
     plan: PLAN,
     design: { background: { type: "solid", color: "#06211d" }, elements: [] },
     photos: [{ name: "A Photographer", url: "https://unsplash.com/@aphoto?utm_source=creedava" }],
+    review: { passed: true, issues: [] },
     image: {
       dataUrl: "data:image/png;base64,abc",
       width: 1080,
@@ -87,6 +88,26 @@ describe("POST /api/brand/creative", () => {
     const res = await POST(post({ brief: BRIEF, format: "feed" }));
     expect(res.status).toBe(429);
     expect(mockBuildCreative).not.toHaveBeenCalled();
+  });
+
+  it("charges two concepts for a fresh click and one for a refinement", async () => {
+    await POST(post({ brief: BRIEF, format: "feed" }));
+    expect(mockLimit).toHaveBeenCalledWith("uid-1", 2);
+
+    mockLimit.mockClear();
+    await POST(post({ brief: BRIEF, format: "feed", concepts: 1 }));
+    expect(mockLimit).toHaveBeenCalledWith("uid-1", 1);
+
+    mockLimit.mockClear();
+    await POST(
+      post({
+        brief: BRIEF,
+        format: "feed",
+        instruction: "make it darker",
+        previous: { elements: [] },
+      }),
+    );
+    expect(mockLimit).toHaveBeenCalledWith("uid-1", 1);
   });
 
   it("rejects a malformed body", async () => {
@@ -164,6 +185,7 @@ describe("POST /api/brand/creative", () => {
       plan: typeof PLAN;
       design: unknown;
       photos: { name: string }[];
+      review: { passed: boolean } | null;
       image: { dataUrl: string };
       concepts: unknown[];
     };
@@ -171,6 +193,7 @@ describe("POST /api/brand/creative", () => {
     expect(body.plan.composition).toBe(PLAN.composition);
     expect(body.design).toBeDefined();
     expect(body.photos[0].name).toBe("A Photographer");
+    expect(body.review).toEqual({ passed: true, issues: [] });
     expect(body.image.dataUrl).toBe("data:image/png;base64,abc");
     expect(body.concepts).toHaveLength(1);
   });

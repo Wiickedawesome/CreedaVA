@@ -44,11 +44,17 @@ interface PhotoCredit {
   url: string;
 }
 
+interface DesignReview {
+  passed: boolean;
+  issues: string[];
+}
+
 interface Concept {
   id: string | null;
   plan: StudioPlan;
   design: unknown;
   photos: PhotoCredit[];
+  review?: DesignReview | null;
   image: RenderedImage | null;
 }
 
@@ -79,6 +85,7 @@ export default function ImageStudioPage() {
   const plan = current?.plan ?? null;
   const image = current?.image ?? null;
   const photos = current?.photos ?? [];
+  const review = current?.review ?? null;
   const verdict = current?.id ? (verdicts[current.id] ?? null) : null;
 
   const tooLong = brief.length > LIMITS.brief;
@@ -383,6 +390,23 @@ export default function ImageStudioPage() {
                   </Button>
                 </div>
               </div>
+              {review === null && (
+                <p className="text-[11px] text-gray-50">
+                  The self-review could not run for this one — check it before
+                  posting.
+                </p>
+              )}
+              {review?.passed && (
+                <p className="text-[11px] text-gray-50">
+                  Self-review passed — checked for legibility, layout, brand
+                  and facts.
+                </p>
+              )}
+              {review && !review.passed && (
+                <p className="text-[11px] text-error-text">
+                  Self-review flagged: {review.issues.join("; ")}
+                </p>
+              )}
               {photos.length > 0 && (
                 <p className="text-[11px] text-gray-50">
                   Photos:{" "}

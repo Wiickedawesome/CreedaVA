@@ -15,6 +15,7 @@ import { getAdminUidFromSession } from "@/lib/firebase/admin-session";
 import { checkImageGenerationLimit } from "../../ai/rate-limit";
 import {
   buildCreative,
+  type DesignReview,
   type RefineRequest,
 } from "@/lib/brand/creative-pipeline";
 import { LIMITS, isFormat, type CreativeFormat } from "@/lib/brand/creative";
@@ -36,6 +37,7 @@ interface StudioConcept {
   plan: { composition: string; caption: string; hashtags: string[] };
   design: unknown;
   photos: { name: string; url: string }[];
+  review: DesignReview | null;
   image: { dataUrl: string; width: number; height: number; filename: string };
 }
 
@@ -43,14 +45,6 @@ export async function POST(request: NextRequest) {
   const uid = await getAdminUidFromSession();
   if (!uid) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const limited = await checkImageGenerationLimit(uid);
-  if (!limited.allowed) {
-    return NextResponse.json(
-      { error: "Hourly image budget reached. Try again later." },
-      { status: 429 },
-    );
   }
 
   let body: Record<string, unknown>;
@@ -105,10 +99,21 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const memory = await readDesignMemory(format);
   // Two concepts per click, so the studio offers a real choice. A refinement
   // edits one design and is always a single concept.
   const count = refine ? 1 : body.concepts === 1 ? 1 : CONCEPTS;
+
+  // The image budget counts concepts — each one is a planning call plus a
+  // vision review, so a two-concept click costs two units.
+  const limited = await checkImageGenerationLimit(uid, count);
+  if (!limited.allowed) {
+    return NextResponse.json(
+      { error: "Hourly image budget reached. Try again later." },
+      { status: 429 },
+    );
+  }
+
+  const memory = await readDesignMemory(format);
   const ai = new GoogleGenAI({ apiKey });
   const concepts: StudioConcept[] = [];
   let callMemory = memory;
@@ -124,9 +129,9 @@ export async function POST(request: NextRequest) {
       }
       break;
     }
-    const { plan, design, photos, image } = result.creative;
+    const { plan, design, photos, review, image } = result.creative;
     const id = await rememberDesign({ format, brief, plan, design });
-    concepts.push({ id, plan, design, photos, image });
+    concepts.push({ id, plan, design, photos, review, image });
     // The second concept must not repeat the first one's composition.
     callMemory = {
       ...memory,

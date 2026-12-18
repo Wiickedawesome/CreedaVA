@@ -206,10 +206,8 @@ and 5 are not — see the end of this section.
 | `npx next build` | succeeded |
 | Live Gemini + Unsplash smoke (temp test, deleted) | 1 feed design with a real photo (Petr Macháček, `photo-1553775282-…`) and 1 refinement keeping the same photo |
 
-Still not built: **vision self-review** (a vision model critique of the PNG —
-not added because it would add a second paid call to every click and an
-unmeasured rewrite risk), and the **asset library** (site glyphs/logos as
-shapes).
+Still not built: **vision self-review** (built in pass 3 below), and the **asset
+library** (site glyphs/logos as shapes).
 
 ### Deploy (v1.0.5)
 
@@ -219,3 +217,62 @@ reached `SUCCEEDED`, traffic `percent: 100` on
 success; `smoke:prod` passed; both studio endpoints answer `401` unauthenticated.
 No env, rule, index or function change — the route reuses the existing
 `UNSPLASH_ACCESS_KEY` secret.
+
+## Pass 3 — vision self-review, concept-counted budget (2026-12-17, v1.0.6)
+
+The studio now looks at every PNG it produces before returning it, and the image
+budget counts design concepts instead of clicks.
+
+### Vision self-review (`lib/brand/creative-vision.ts`)
+
+- `reviewDesign(ai, pngBase64, brief, format, composition)` sends the rendered
+  PNG as an inline `image/png` part with a six-point checklist (legibility,
+  layout, photo, brand, facts, finish) and asks for
+  `{ verdict: "pass" | "fix", issues: [...], fix: "..." }` at temperature 0.2.
+- Model: `VISION_MODEL = "gemini-3.5-flash-lite"` — the same cheap model as the
+  planner. Measured 2026-12-17 against a live PNG: it describes the post
+  correctly from the image, and on a deliberately broken render it flags the
+  fault it was built to flag (low-contrast headline, dead space, unreadable
+  logo).
+- `parseReview` accepts only actionable "fix" verdicts (a "fix" with no concrete
+  issue is a pass); issues are capped at 4 × 240 chars.
+- Advisory: if the vision call fails, `review` comes back `null` and the design
+  still returns — the studio shows "self-review could not run — check it".
+
+### What the pipeline does with a "fix"
+
+`buildCreative` draws, reviews, and when the verdict is "fix":
+
+1. one correction pass (`buildCorrectionPrompt`, same as geometry QA) — the
+   prompt now also says to keep an image element's `src`/`credit`;
+2. re-resolve photos (the existing photo keeps its URL via `src`), re-render;
+3. a second vision review — the correction is kept only when that second look
+   passes or has fewer issues. Otherwise the first render stands.
+
+So a normal concept is 1 planning call + 1 vision call; a failed review adds up
+to 1 correction + 1 confirming review. `creative-pipeline.test.ts` covers the
+flow with a fake AI client (pass, confirmed fix, rejected fix, vision failure).
+
+### Studio
+
+`review` is on each concept (top-level and in `concepts[]`). Under the image the
+studio shows "Self-review passed …", "Self-review flagged: …" (in the error
+colour) or "The self-review could not run …".
+
+### Budget: counts concepts, 20 / hour
+
+`app/api/ai/rate-limit.ts`: `consumeWindow` takes `units`; `checkImageGenerationLimit(uid, units)`
+charges 1 per concept asked for (2 for a fresh click, 1 for a refinement or
+`concepts: 1`). `IMAGE_GENERATIONS_PER_HOUR` is 20 (was 10) — the same
+ten fresh clicks/hour as before, now with vision review on every concept. The
+budget check moved after body validation so invalid requests do not spend it.
+
+### Verification (2026-12-17)
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit` | clean |
+| `npm run lint` | clean |
+| `npm test` | 78 files / 774 tests passed |
+| `npx next build` | succeeded |
+| Live vision smoke (temp test, deleted) | 2 concepts reviewed — 1 pass, 1 flagged (missing CTA, omitted 24/7 point); a broken synthetic render flagged for contrast, dead area and logo |

@@ -14,13 +14,27 @@ import type { FontTable } from "@/lib/brand/creative-design";
 /** A fake AI client that answers with the given strings, in order. */
 function fakeAi(responses: string[]) {
   const generateContent = vi.fn(
-    async (_args: { model: string; contents: string; config: unknown }) => ({
+    async (_args: { model: string; contents: unknown; config: unknown }) => ({
       text: responses.shift() ?? "",
     }),
   );
   const ai = { models: { generateContent } } as unknown as GoogleGenAI;
   return { ai, generateContent };
 }
+
+const PASS = JSON.stringify({ verdict: "pass", issues: [] });
+const FAIL = JSON.stringify({
+  verdict: "fix",
+  issues: ["the headline loses contrast against the photo behind it"],
+  fix: "move the headline off the photo",
+});
+const FAIL_TWO = JSON.stringify({
+  verdict: "fix",
+  issues: [
+    "the headline loses contrast against the photo behind it",
+    "the logo is too small to read",
+  ],
+});
 
 const EMPTY_MEMORY: DesignMemory = { approved: [], rejected: [], recent: [] };
 
@@ -134,7 +148,7 @@ describe("buildDesignPrompt", () => {
 
 describe("buildCreative", () => {
   it("designs, draws and returns a PNG with the plan", async () => {
-    const { ai, generateContent } = fakeAi([DESIGN]);
+    const { ai, generateContent } = fakeAi([DESIGN, PASS]);
     const result = await buildCreative(ai, "New offer", "feed", EMPTY_MEMORY);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -143,6 +157,7 @@ describe("buildCreative", () => {
       "left-aligned headline on brand-deep",
     );
     expect(result.creative.plan.caption).toBe("A caption.");
+    expect(result.creative.review).toEqual({ passed: true, issues: [] });
     expect(result.creative.image.width).toBe(1080);
     expect(result.creative.image.height).toBe(1080);
     expect(result.creative.image.filename).toBe("creedava-feed-1080x1080-1.png");
@@ -154,6 +169,14 @@ describe("buildCreative", () => {
     expect((call.config as { responseMimeType?: string }).responseMimeType).toBe(
       "application/json",
     );
+
+    // The second call is the vision review, looking at the finished PNG.
+    const reviewCall = generateContent.mock.calls[1][0] as unknown as {
+      contents: { parts: { inlineData?: { mimeType: string; data: string } }[] }[];
+    };
+    const inline = reviewCall.contents[0].parts.find((part) => part.inlineData);
+    expect(inline?.inlineData?.mimeType).toBe("image/png");
+    expect(inline?.inlineData?.data.length).toBeGreaterThan(0);
   }, 60_000);
 
   it("reports planning-failed when the model call fails", async () => {
@@ -195,19 +218,71 @@ describe("buildCreative", () => {
       hashtags: [],
     });
 
-    const { ai, generateContent } = fakeAi([BAD, DESIGN]);
+    const { ai, generateContent } = fakeAi([BAD, DESIGN, PASS]);
     const result = await buildCreative(ai, "New offer", "feed", EMPTY_MEMORY);
     expect(result.ok).toBe(true);
-    expect(generateContent).toHaveBeenCalledTimes(2);
+    expect(generateContent).toHaveBeenCalledTimes(3);
     expect(generateContent.mock.calls[1][0].contents).toContain("CORRECTIONS");
     if (result.ok) expect(result.creative.plan.composition).toBe(
       "left-aligned headline on brand-deep",
     );
   }, 60_000);
 
+  it("corrects once when the vision review flags a fault", async () => {
+    const FIXED = JSON.stringify({
+      ...JSON.parse(DESIGN),
+      composition: "headline above the photo on brand-deep",
+    });
+    const { ai, generateContent } = fakeAi([DESIGN, FAIL, FIXED, PASS]);
+    const result = await buildCreative(ai, "New offer", "feed", EMPTY_MEMORY);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(generateContent).toHaveBeenCalledTimes(4);
+    expect(generateContent.mock.calls[2][0].contents).toContain("CORRECTIONS");
+    expect(generateContent.mock.calls[2][0].contents).toContain(
+      "the headline loses contrast against the photo behind it",
+    );
+    expect(result.creative.plan.composition).toBe(
+      "headline above the photo on brand-deep",
+    );
+    expect(result.creative.review).toEqual({ passed: true, issues: [] });
+  }, 60_000);
+
+  it("keeps the first render when the second review is no better", async () => {
+    const FIXED = JSON.stringify({
+      ...JSON.parse(DESIGN),
+      composition: "headline above the photo on brand-deep",
+    });
+    const { ai } = fakeAi([DESIGN, FAIL, FIXED, FAIL_TWO]);
+    const result = await buildCreative(ai, "New offer", "feed", EMPTY_MEMORY);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.creative.plan.composition).toBe(
+      "left-aligned headline on brand-deep",
+    );
+    expect(result.creative.review).toEqual({
+      passed: false,
+      issues: ["the headline loses contrast against the photo behind it"],
+    });
+  }, 60_000);
+
+  it("returns the design unreviewed when the vision call fails", async () => {
+    const { ai, generateContent } = fakeAi([DESIGN]);
+    const result = await buildCreative(ai, "New offer", "feed", EMPTY_MEMORY);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(generateContent).toHaveBeenCalledTimes(2);
+    expect(result.creative.review).toBeNull();
+    expect(result.creative.plan.composition).toBe(
+      "left-aligned headline on brand-deep",
+    );
+  }, 60_000);
+
   it("sends a refinement back with the previous design and the instruction", async () => {
     const previous = JSON.parse(DESIGN);
-    const { ai, generateContent } = fakeAi([DESIGN]);
+    const { ai, generateContent } = fakeAi([DESIGN, PASS]);
     const result = await buildCreative(ai, "New offer", "feed", EMPTY_MEMORY, {
       previous,
       instruction: "make the headline bigger",
@@ -230,6 +305,7 @@ describe("prompt builders", () => {
     expect(prompt).toContain("BASE");
     expect(prompt).toContain("text runs outside the canvas");
     expect(prompt).toContain("#06211d");
+    expect(prompt).toContain("Keep an image element's \"src\" and \"credit\"");
   });
 
   it("embeds the previous design and the change in the refine prompt", () => {
