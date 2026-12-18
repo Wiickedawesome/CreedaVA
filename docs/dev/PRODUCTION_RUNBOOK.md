@@ -183,6 +183,26 @@ Record in PR/incident doc:
 
 ## Deploy Log
 
+### 2026-12-18 — studio pass 2: photos, QA retry, refine, two concepts (`d4fa946`, 1.0.5)
+
+Auto-rollout fired; no manual step was needed. `build-2026-12-18-003` carries
+`source.codebase.hash = d4fa946c90421145c11ffa4636302fefff8916f9`;
+`rollout-2026-12-18-003` reached `SUCCEEDED` and Cloud Run traffic shows
+`percent: 100` on `creeda-va-host-build-2026-12-18-003`.
+
+| Target | Result |
+|---|---|
+| Next.js app | live (auto-rollout), version `1.0.5` |
+| Firestore / Storage rules, indexes | not deployed: unchanged (no new collections or composite indexes) |
+| Functions | not deployed: unchanged |
+| Env vars | unchanged: the route reads the existing `UNSPLASH_ACCESS_KEY` and `GEMINI_API_KEY` secrets |
+
+Verified against production: CI `50196061374` and CodeQL `50196060348` success;
+`SITE_URL=https://creedava.com npm run smoke:prod` passed; both
+`/api/brand/creative` and `/api/brand/creative/feedback` answer `401`
+unauthenticated. Source maps not uploaded — the 2026-12-16 chunk-name mismatch
+is still open.
+
 ### 2026-12-18 — studio: AI designs every post, template picker removed (`4d2476c`, 1.0.4)
 
 Auto-rollout fired; no manual step was needed. `build-2026-12-18-001` carries

@@ -210,3 +210,12 @@ Still not built: **vision self-review** (a vision model critique of the PNG —
 not added because it would add a second paid call to every click and an
 unmeasured rewrite risk), and the **asset library** (site glyphs/logos as
 shapes).
+
+### Deploy (v1.0.5)
+
+`git push` of `d4fa946` auto-created `build-2026-12-18-003`; `rollout-2026-12-18-003`
+reached `SUCCEEDED`, traffic `percent: 100` on
+`creeda-va-host-build-2026-12-18-003`. CI `50196061374` and CodeQL `50196060348`
+success; `smoke:prod` passed; both studio endpoints answer `401` unauthenticated.
+No env, rule, index or function change — the route reuses the existing
+`UNSPLASH_ACCESS_KEY` secret.
