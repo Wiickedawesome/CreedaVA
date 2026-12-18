@@ -115,31 +115,55 @@ Post-deploy live check in headless Chromium (`America/New_York`): `/forum`,
 `pageerror`; even with the App Check exchange returning 403, the SSR thread
 stays on screen after hydration (304d ago).
 
-## Known issue — Crashlytics source maps keyed to different chunk names
+## Resolved 2026-12-18 — Crashlytics source maps keyed to different chunk names
 
-**Severity:** should-fix. Found 2026-12-16 while verifying this deploy. Not
-caused by this session's app changes and not fixed here (needs a decision).
+**Severity:** should-fix. Found 2026-12-16 while verifying this deploy; fixed
+2026-12-18 and re-uploaded for `1.0.6`.
 
-`npm run crashlytics:sourcemaps` builds with `CRASHLYTICS_SOURCE_MAPS=true`
-(`productionBrowserSourceMaps: true`), which changes Turbopack's chunk
-output: chunks gain a `//# sourceMappingURL=` line, which changes their
-content hash and then cascades into lazy-chunk references. The uploaded maps
-are therefore keyed to different filenames than the deployed bundle:
+The original note blamed `productionBrowserSourceMaps` for changing chunk
+names. That was wrong. A plain flag-off local build also produced names the
+live site did not serve — the local **build environment** was what differed.
+Three facts, each verified by rebuilding until the flag-off names matched the
+live HTML (measured 2026-12-18: 90/90 home chunks and 27/27 across `/`,
+`/pricing`, `/services`, `/about`, `/contact`, `/blog`, `/news`, `/forum`,
+`/login`, `/privacy`, `/terms`):
 
-- Live `/news` HTML serves `09tk3l8c5-hi9.js`, `1a0h6yyw2ywv7.js`, … (20
-  chunks). None of those names exist in the local flag-on build.
-- Uploaded 1.0.2 objects in `firebasecrashlytics-sourcemaps-53722795216-us-central1`
-  are named e.g. `…-1.0.2-_next-static-chunks-06k2pz03os2ik.js.zip`, not the
-  served names.
-- Comparing the flag-on and flag-off builds: 62 of 90 client JS chunks are
-  byte-identical after stripping the `sourceMappingURL` comment, but the
-  other 28 differ because their lazy `static/chunks/…` references point at
-  flag-on hashes.
+1. App Hosting sets the `NEXT_PUBLIC_*` variables from `apphosting.yaml`
+   (`.env.local` has a different `NEXT_PUBLIC_ENABLE_APP_CHECK` and
+   `NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY`, plus an empty VAPID key).
+2. App Hosting injects `__FIREBASE_DEFAULTS__` into `@firebase/util`'s
+   postinstall stub, so the live bundle inlines the web app config
+   (`node_modules/@firebase/util/dist/postinstall.mjs` / `.js`).
+3. App Hosting disables the Next image optimizer unless the config sets
+   `images.unoptimized` to false — visible as `unoptimized:!0` in the live
+   bundle's inlined `process.env.__NEXT_IMAGE_OPTS`.
 
-Effect: Crashlytics stack frames for production chunks (for example
-`09tk3l8c5-hi9.js`) cannot match the uploaded maps, so traces stay minified
-despite a successful upload. The 1.0.1 uploads have the same mismatch.
+Turning source maps on is a third, secondary effect: the `sourceMappingURL`
+comment changes every chunk hash, and some chunks pick up `e.i(47167)`
+(process polyfill) includes. So the two builds no longer share chunk names.
 
-Needs a source-map build whose chunk filenames equal the deployed build's
-(for example generate maps without altering hashes, or map/rename the two
-builds) before `crashlytics:sourcemaps` can be called working.
+The fix is a two-build script (`scripts/upload-sourcemaps.mjs`, 2026-12-18):
+
+- build 1 — matching env, source maps off → the chunk names production serves;
+- build 2 — same env, `CRASHLYTICS_SOURCE_MAPS=true` → the `.js.map` files;
+- pair the two builds chunk-by-chunk (content match, then an alignment that
+  tolerates same-length minifier renames and the `e.i(47167)` include
+  insertions — 78/90 paired by content, 12/90 by alignment, 90/90 total);
+- translate each map's generated positions into the deployed chunk's line and
+  column, stage `<deployed-name>.js` + `<deployed-name>.js.map`, upload with
+  `--clean`.
+
+Measured upload for `1.0.6`: 89 map objects `…-1.0.6-_next-static-chunks-<served-name>.js.zip`
+in `firebasecrashlytics-sourcemaps-53722795216-us-central1`, every name
+matching the deployed chunks and no duplicates. The one unmapped chunk is
+`0cz1d0mv5g_q7.js` (the 112 KB polyfills bundle), which Turbopack emits
+without a source map. Every aligned pair passes the translated-position check
+(≥ 0.98; untranslated pairs collapse to ~0.04).
+
+`next.config.mjs` gained `images.unoptimized: process.env.CRASHLYTICS_BUILD_MATCH === "true" ? true : undefined`
+so only the map upload build sees the App Hosting optimizer default; deployed
+builds are unchanged.
+
+Auth note: the upload needs the Firebase CLI authenticated as an account with
+access to `creeda-va` (the org's default login `info@guianegocios.net` gets
+403).

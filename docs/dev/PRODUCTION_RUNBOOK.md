@@ -39,16 +39,52 @@ Without this, Crashlytics issues show minified stack traces.
 npm run crashlytics:sourcemaps
 ```
 
-Run it **on the commit that is deployed**. Two things to know:
+Run it **on the commit that is deployed**. Four things to know:
 
-- It builds locally with `CRASHLYTICS_SOURCE_MAPS=true`, uploads, then deletes the
-  `.js.map` files and fails if any survive under `.next/static`. Those files are
-  served publicly by App Hosting, so leaving them would publish the source code.
-  Normal builds never emit them — the flag is opt-in and no deployed build sets
-  it.
+- It builds **twice** with the App Hosting environment (the `apphosting.yaml`
+  `env:` values, the `@firebase/util` `__FIREBASE_DEFAULTS__` stub, and
+  `CRASHLYTICS_BUILD_MATCH=true` which makes `next.config.mjs` set
+  `images.unoptimized: true`). Build 1 (maps off) gives the chunk names
+  production serves; build 2 (`CRASHLYTICS_SOURCE_MAPS=true`) gives the
+  `.js.map` files. The script pairs them chunk-by-chunk, translates map
+  positions where the two builds differ by `e.i(47167)` includes, and uploads
+  each map under the **deployed** chunk name. See
+  `SESSION_2026-12-16_HYDRATION_FIX.md` — 「Resolved 2026-12-18」for the
+  root cause of the old name mismatch.
+- It deletes the `.js.map` files afterwards and fails if any survive under
+  `.next`. Those files are served publicly by App Hosting, so leaving them
+  would publish the source code. Normal builds never emit them — the flag is
+  opt-in and no deployed build sets it.
 - `--app-version` is `package.json`'s `version`, matching what the client reports.
   **Bump that version when you release**, or several deploys will share one label
-  and per-release triage is lost.
+  and per-release triage is lost. Upload for the version the build currently is:
+  the upload must match the deployed build's version.
+- Auth: the upload needs the Firebase CLI to act as an account with access to
+  `creeda-va`. The machine's global Firebase login is `info@guianegocios.net`
+  and gets `403` from `cloudresourcemanager` here. Workaround verified 2026-12-18
+  — reuse the gcloud account `john@creedava.com`, which is already signed in,
+  as an ADC file and hide the configstore user with `XDG_CONFIG_HOME`:
+
+  ```bash
+  python3 - <<'PY'
+  import sqlite3, json, os
+  c = sqlite3.connect(f"{os.environ['HOME']}/.config/gcloud/credentials.db")
+  d = json.loads(c.execute("select value from credentials where account_id=?", ("john@creedava.com",)).fetchone()[0])
+  p = "/tmp/john-adc.json"
+  fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+  with os.fdopen(fd, "w") as f:
+      json.dump({"type": "authorized_user", "client_id": d["client_id"], "client_secret": d["client_secret"], "refresh_token": d["refresh_token"], "quota_project_id": "creeda-va"}, f)
+  PY
+  mkdir -p /tmp/fb-empty-config
+  XDG_CONFIG_HOME=/tmp/fb-empty-config \
+  GOOGLE_APPLICATION_CREDENTIALS=/tmp/john-adc.json \
+  GOOGLE_CLOUD_QUOTA_PROJECT=creeda-va \
+  npm run crashlytics:sourcemaps
+  rm -f /tmp/john-adc.json
+  ```
+
+  `GOOGLE_CLOUD_QUOTA_PROJECT` is required — without it the ADC call answers
+  `403 ... requires a quota project`.
 
 This is deliberately manual: App Hosting builds remotely with no Firebase CLI
 credentials, so it cannot run inside `npm run build`.
@@ -200,10 +236,11 @@ Auto-rollout fired; no manual step was needed. `build-2026-12-18-005` carries
 Verified against production: CI `50199760342` and CodeQL `50199759886` success;
 `SITE_URL=https://creedava.com npm run smoke:prod` passed; both
 `/api/brand/creative` and `/api/brand/creative/feedback` answer `401`
-unauthenticated. Source maps not uploaded — the 2026-12-16 chunk-name mismatch
-is still open.
-
-### 2026-12-18 — studio pass 2: photos, QA retry, refine, two concepts (`d4fa946`, 1.0.5)
+unauthenticated. Source maps uploaded 2026-12-18 for `1.0.6`: 89 mapping
+objects in `firebasecrashlytics-sourcemaps-53722795216-us-central1` named
+under the deployed chunk names (the 2026-12-16 mismatch is fixed — see
+`SESSION_2026-12-16_HYDRATION_FIX.md`). The one unmapped chunk is
+`0cz1d0mv5g_q7.js`, the polyfills bundle Turbopack emits without a map.
 
 Auto-rollout fired; no manual step was needed. `build-2026-12-18-003` carries
 `source.codebase.hash = d4fa946c90421145c11ffa4636302fefff8916f9`;

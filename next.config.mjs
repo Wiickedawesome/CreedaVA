@@ -184,6 +184,11 @@ const nextConfig = {
   },
 
   images: {
+    // App Hosting builds default image optimization off (docs: "disabled on
+    // App Hosting unless you explicitly set images.unoptimized to false").
+    // The local map-upload build sets this so its chunk hashes equal the
+    // deployed build's; nothing else sets it.
+    unoptimized: process.env.CRASHLYTICS_BUILD_MATCH === "true" ? true : undefined,
     remotePatterns: [
       {
         protocol: "https",
