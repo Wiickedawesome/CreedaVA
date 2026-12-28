@@ -274,8 +274,9 @@ follows the project that owns the OAuth client, not the account.
 2. **Application Hosting has not shipped this change.** Only `functions` was
    deployed on 2026-12-13; the settings-page copy is still local until the next
    App Hosting build.
-3. **`css-what` 6.2.2 dependency alerts** — dismissed as not-used, with the
-   reason recorded on each alert. Not fixable: `css-what` 8 requires
-   `css-select` 7, and `cheerio-select@2.1.0` imports `css-select`'s private
-   `_compileToken`, which 7 dropped — cheerio fails to load (verified). Revisit
-   when `cheerio-select` supports 8.
+3. ~~**`css-what` 6.2.2 dependency alerts**~~ — **closed 2026-12-28** together
+   with the `domutils` (×6) and `parse5` alerts: `cheerio@1.2.0` was replaced
+   with `node-html-parser@9` (commit `51e7d4d`), whose `css-select@7` chain
+   resolves `domutils@4.1.2` and drops `parse5` entirely. The functions code
+   pair swap is committed; the function deploy is pending a Firebase CLI
+   re-auth as `john@creedava.com` (CLI is signed in as another account).

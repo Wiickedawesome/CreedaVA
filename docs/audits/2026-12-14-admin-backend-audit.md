@@ -366,3 +366,17 @@ All code findings are fixed and deployed:
 7. Crashlytics browser source maps for app version 1.0.1 were uploaded from
    `c5d2733` (`npm run crashlytics:sourcemaps` — 653 files, 0 failed) and
    removed from the local `.next`.
+
+### Subsequent resolution (2026-12-28)
+
+- The remaining functions advisories (6 × `domutils` 3.2.2, 1 × `parse5` 7.3.0)
+  are closed: `cheerio@1.2.0` was replaced with `node-html-parser@9` in commit
+  `51e7d4d`. Its `css-select@7` chain resolves `domutils@4.1.2` (the only fixed
+  line — the 4.1.x fixes are not backported to 3.x) and removes `parse5` from
+  the tree. Ports: `functions/src/html.ts`, `seo/onpage.ts`, `seo/citation.ts`,
+  `seo/serp-analysis.ts`; 305/305 functions tests pass, `npm audit` = 0.
+- Dependabot open alerts on the default branch: **0**.
+- ⚠️ The functions deploy for this change has NOT run: the Firebase CLI is
+  signed in as `radamantys1910@gmail.com`, which cannot see project
+  `creeda-va`. Deployed functions still run the 2026-12-14 build until
+  `firebase deploy --only functions` is run as `john@creedava.com`.
