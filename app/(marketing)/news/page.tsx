@@ -4,6 +4,7 @@ import { getPageSEO } from "@/lib/firebase/seo";
 import { NewsContent } from "./news-content";
 import type { BlogPost } from "@/lib/types/content";
 import { AICitationReadiness } from "@/components/seo/ai-citation-readiness";
+import { BLOG_POSTS_CACHE_TAG } from "@/lib/constants/blog";
 
 export const revalidate = 300;
 
@@ -79,7 +80,7 @@ const getBlogPosts = unstable_cache(
     }
   },
   ["blog-posts"],
-  { revalidate: 300 },
+  { revalidate: 300, tags: [BLOG_POSTS_CACHE_TAG] },
 );
 
 export default async function NewsPage() {

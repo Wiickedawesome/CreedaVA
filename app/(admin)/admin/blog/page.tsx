@@ -46,6 +46,24 @@ const emptyPost: BlogPostFormData = {
   references: [],
 };
 
+/**
+ * Ask the server to expire the blog caches so the change is live on the next visit.
+ *
+ * Best-effort: the pages also revalidate on their own 300 s timer, so a failed
+ * hint costs a few minutes of lag, never the save.
+ */
+async function revalidateNews(slug: string): Promise<void> {
+  try {
+    await fetch("/api/admin/revalidate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slug }),
+    });
+  } catch {
+    // The 300 s revalidate still picks the change up.
+  }
+}
+
 export default function BlogPage() {
   const { data: posts, loading, error, refetch, add, edit, del } = useCollection<BlogPost>("blog", {
     orderByField: "createdAt",
@@ -314,32 +332,54 @@ export default function BlogPage() {
       .filter((reference) => reference.label.length > 0);
   }
 
-  async function handleSave() {
+  /**
+   * Validate and write the open modal's form.
+   *
+   * Returns null after toasting when validation fails. `publish` flips the
+   * status and stamps `publishedAt` in the same write, so editing a draft and
+   * clicking Publish no longer drops the edits that were never saved.
+   */
+  async function persistForm(
+    publish: boolean,
+  ): Promise<{ slug: string; references: BlogReference[]; isPublished: boolean } | null> {
     if (!form.title.trim()) {
       toast("Title is required", "error");
-      return;
+      return null;
     }
     // Derive a URL-safe slug from the title when none was typed — a raw title
     // saved as the slug produced unreachable URLs like /news/My%20Post.
     const slug = slugify(form.slug || form.title);
     if (!slug) {
       toast("Slug is required", "error");
-      return;
+      return null;
     }
 
+    const cover = await resolveCover(form);
+    const references = cleanReferences(form.references);
+    const status = publish ? "published" : form.status;
+    const values = { ...form, ...cover, slug, references, status };
+
+    if (selected) {
+      await edit(
+        selected.id,
+        publish ? { ...values, publishedAt: new Date().toISOString() } : values,
+      );
+    } else {
+      await add(values);
+    }
+
+    return { slug, references, isPublished: status === "published" };
+  }
+
+  async function handleSave() {
     setSaving(true);
     try {
-      const cover = await resolveCover(form);
-      const references = cleanReferences(form.references);
-      if (selected) {
-        await edit(selected.id, { ...form, ...cover, slug, references });
-        toast("Post updated");
-      } else {
-        await add({ ...form, ...cover, slug, references });
-        toast("Post created");
-      }
+      const saved = await persistForm(false);
+      if (!saved) return;
+      toast(selected ? "Post updated" : "Post created");
       setModalOpen(false);
-      warnOnThinContent(form.content ?? "", references);
+      if (saved.isPublished) await revalidateNews(saved.slug);
+      warnOnThinContent(form.content ?? "", saved.references);
     } catch {
       toast("Failed to save post", "error");
     } finally {
@@ -351,23 +391,20 @@ export default function BlogPage() {
     if (!selected) return;
     setPublishing(true);
     try {
-      const cover = await resolveCover(selected);
-      await edit(selected.id, {
-        status: "published",
-        publishedAt: new Date().toISOString(),
-        ...cover,
-      });
+      const saved = await persistForm(true);
+      if (!saved) return;
       // Fire-and-forget: translate the post to Spanish in the background
       translateBlogInBackground(
         selected.id,
-        selected.title,
-        selected.excerpt ?? "",
-        selected.content ?? "",
+        form.title,
+        form.excerpt ?? "",
+        form.content ?? "",
         selected.lang ?? "en",
       );
       toast("Post published!");
       setModalOpen(false);
-      warnOnThinContent(selected.content ?? "", selected.references ?? []);
+      await revalidateNews(saved.slug);
+      warnOnThinContent(form.content ?? "", saved.references);
     } catch {
       toast("Failed to publish", "error");
     } finally {
@@ -383,6 +420,7 @@ export default function BlogPage() {
       toast("Post deleted");
       setDeleteOpen(false);
       setModalOpen(false);
+      if (selected.status === "published") await revalidateNews(selected.slug);
       setSelected(null);
     } catch {
       toast("Failed to delete post", "error");

@@ -13,6 +13,15 @@
 export const BLOG_AUTHOR = "CreedaVA Team";
 
 /**
+ * Cache tag for every blog listing read.
+ *
+ * `/news` wraps its Firestore query in `unstable_cache` (300 s) so the page is
+ * not re-queried on every request. Tagging it lets the admin publish flow
+ * expire that entry on demand instead of waiting out the timer.
+ */
+export const BLOG_POSTS_CACHE_TAG = "blog-posts";
+
+/**
  * Labels older drafts carried, from before the byline was the team's.
  *
  * `"SEO Agent"` is what `content-writer` used to store in `author`.
