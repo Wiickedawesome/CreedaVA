@@ -69,6 +69,15 @@ rounded mask, and a transparent touch icon gets composited onto black.
 
 `app/icon.svg` is kept because browsers like it — not because Google does.
 
+**PWA manifest 2026-12-28.** `app/manifest.ts` pointed both icon entries (`any`
+and `maskable`) at `/creedava-mark.svg` — the transparent source mark, whose
+thin green C sits on whatever background the launcher picks. Both now point at
+`/icon.svg`, the same disc as the favicon. The disc fills the square, so the
+Android maskable crop stays inside the green; the cream C's farthest pixel is
+at 38.9% of the width, inside the 40% safe-zone radius (measured on a 512 px
+render). `theme_color` stays `#005148` (`--mk-brand`), the site-wide brand
+green.
+
 > **Correction 2026-11-30.** This paragraph used to say `lib/utils/structured-data.ts`
 > used `/icon.svg` as the JSON-LD `logo`. It no longer does: the logo is now
 > `${SITE}/apple-icon` (the 180×180 PNG), because Google's logo guidance asks for

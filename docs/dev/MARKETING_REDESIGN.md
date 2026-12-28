@@ -2410,7 +2410,8 @@ now just re-exports it so the two cannot drift.
 PNG-in-ICO container (2.5 kB). The old committed `favicon.ico` was the pre-redesign
 pinwheel (blue/orange/pink) and browsers trust it in bookmarks, so it had to go.
 `app/manifest.ts` icons now point at the mark; `background_color #F7F7F2`,
-`theme_color #005148`. The hand-written `icons` block in `app/layout.tsx` was deleted
+`theme_color #005148`. (2026-12-28: manifest icons moved to `/icon.svg`, the
+circular disc — see `SEARCH_APPEARANCE.md`.) The hand-written `icons` block in `app/layout.tsx` was deleted
 — file-based metadata owns it now.
 
 Measured after: `/opengraph-image` 200 `image/png` 1200×630 (61,888 B);
