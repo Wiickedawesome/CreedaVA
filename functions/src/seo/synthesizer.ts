@@ -72,6 +72,19 @@ export function selectDiscoveryBriefs(
     .map((gap) => ({ ...gap, keyword: gap.keyword! }));
 }
 
+/**
+ * Accept either an ISO string or a Firestore Timestamp.
+ *
+ * `publishedAt` is written as an ISO string, but a hand-edited or legacy post
+ * can carry a Timestamp; JSON-LD requires a string either way.
+ */
+function toIsoDate(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  const toDate = (value as { toDate?: unknown } | null | undefined)?.toDate;
+  if (typeof toDate !== "function") return undefined;
+  return (toDate as () => Date).call(value).toISOString();
+}
+
 export async function runSynthesizer(ctx: SkillContext): Promise<SkillResult> {
   const config = await getAgentConfig();
   const since = new Date(Date.now() - SEVEN_DAYS_MS);
@@ -163,8 +176,11 @@ export async function runSynthesizer(ctx: SkillContext): Promise<SkillResult> {
             name: "CreedaVA",
             url: "https://creedava.com",
           },
-          datePublished: blogData.publishedAt ?? blogData.createdAt?.toDate?.()?.toISOString?.() ?? new Date().toISOString(),
-          dateModified: blogData.updatedAt?.toDate?.()?.toISOString?.() ?? new Date().toISOString(),
+          datePublished:
+            toIsoDate(blogData.publishedAt) ??
+            toIsoDate(blogData.createdAt) ??
+            new Date().toISOString(),
+          dateModified: toIsoDate(blogData.updatedAt) ?? new Date().toISOString(),
           mainEntityOfPage: {
             "@type": "WebPage",
             "@id": `https://creedava.com/news/${blogSlug}`,

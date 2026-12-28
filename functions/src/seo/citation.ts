@@ -8,7 +8,7 @@
  * Quota: ~80 Custom Search queries (one per page sampled).
  */
 
-import * as cheerio from "cheerio";
+import { parse } from "node-html-parser";
 import { db } from "../admin";
 import { syncFindings, type FindingInput } from "./findings";
 import { appliesToPage } from "./page-policy";
@@ -54,24 +54,24 @@ export async function runCitationAudit(ctx: SkillContext): Promise<SkillResult> 
     }
     processed++;
 
-    const $ = cheerio.load(html);
+    const root = parse(html);
     const headings: string[] = [];
-    $("h1,h2,h3").each((_, el) => {
-      const text = $(el).text().trim();
+    for (const el of root.querySelectorAll("h1,h2,h3")) {
+      const text = el.textContent.trim();
       if (text && headings.length < 8) headings.push(text);
-    });
-    const hasFaqSchema = $("script[type='application/ld+json']")
-      .toArray()
-      .some((el) => /"@type"\s*:\s*"FAQPage"/.test($(el).contents().text()));
-    const hasArticleSchema = $("script[type='application/ld+json']")
-      .toArray()
-      .some((el) => /"@type"\s*:\s*"(Article|BlogPosting|NewsArticle)"/.test($(el).contents().text()));
+    }
+    const ldScripts = root.querySelectorAll("script[type='application/ld+json']");
+    const hasFaqSchema = ldScripts.some((el) => /"@type"\s*:\s*"FAQPage"/.test(el.textContent));
+    const hasArticleSchema = ldScripts.some((el) =>
+      /"@type"\s*:\s*"(Article|BlogPosting|NewsArticle)"/.test(el.textContent),
+    );
 
-    const quotableBullets = $("ul li, ol li").length;
-    const paragraphCount = $("p").length;
+    const quotableBullets = root.querySelectorAll("ul li, ol li").length;
+    const paragraphCount = root.querySelectorAll("p").length;
     const hasCitations =
-      $("a[href$='.gov'], a[href*='.gov/'], a[href$='.edu'], a[href*='.edu/'], cite").length > 0;
-    const headingDepth = $("h2,h3,h4").length;
+      root.querySelectorAll("a[href$='.gov'], a[href*='.gov/'], a[href$='.edu'], a[href*='.edu/'], cite")
+        .length > 0;
+    const headingDepth = root.querySelectorAll("h2,h3,h4").length;
 
     // PAA probe — pick the most distinctive H2 and ask Google for "people also ask".
     // Skip for utility/non-content pages where headings are UI labels, not topics.

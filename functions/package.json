@@ -21,11 +21,11 @@
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
-    "cheerio": "^1.2.0",
     "cors": "^2.8.6",
     "firebase-admin": "^13.10.0",
     "firebase-functions": "^7.4.0",
     "googleapis": "^190.0.0",
+    "node-html-parser": "^9.0.24",
     "nodemailer": "^10.3.1"
   },
   "devDependencies": {
@@ -38,6 +38,7 @@
       "@google-cloud/firestore": "8.5.0"
     },
     "css-what": "8.1.0",
+    "domutils": "4.1.2",
     "@google-cloud/storage": {
       "gaxios": "7.1.4",
       "retry-request": "8.0.2",

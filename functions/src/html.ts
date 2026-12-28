@@ -3,7 +3,7 @@
  * admin dashboard.
  */
 
-import * as cheerio from "cheerio";
+import { parse } from "node-html-parser";
 
 /** Escape text for interpolation into an HTML body or attribute. */
 export function escapeHtml(input: string): string {
@@ -53,23 +53,18 @@ const URL_ATTRS = new Set(["href", "src", "xlink:href", "action", "formaction", 
  * admin dashboard.
  *
  * The raw Gmail body is attacker-controlled: anyone who can send mail to the
- * inbox can include scripts, event handlers or javascript: URLs. Cheerio parses
- * the HTML into a real DOM first, then dangerous elements and attributes are
- * removed before it is serialized back to a fragment.
+ * inbox can include scripts, event handlers or javascript: URLs. The parser
+ * builds a DOM first, then dangerous elements and attributes are removed
+ * before it is serialized back to a fragment.
  */
 export function sanitizeEmailHtml(dirty: string): string {
   if (!dirty) return "";
 
-  const $ = cheerio.load(dirty);
-  $(DANGEROUS_TAGS).remove();
+  const root = parse(dirty);
+  for (const element of root.querySelectorAll(DANGEROUS_TAGS)) element.remove();
 
-  $("*").each((_, element) => {
-    const node = $(element);
-    const domElement = element as unknown as {
-      attribs?: Record<string, string>;
-      tagName?: string;
-    };
-    const attribs = domElement.attribs ?? {};
+  for (const element of root.querySelectorAll("*")) {
+    const attribs = element.attributes;
 
     for (const rawName of Object.keys(attribs)) {
       const name = rawName.toLowerCase();
@@ -80,19 +75,20 @@ export function sanitizeEmailHtml(dirty: string): string {
         name === "srcdoc" ||
         (name === "style" && DANGEROUS_STYLE.test(value))
       ) {
-        node.removeAttr(rawName);
+        element.removeAttribute(rawName);
         continue;
       }
       if (URL_ATTRS.has(name) && !SAFE_URL.test(value.trim())) {
-        node.removeAttr(rawName);
+        element.removeAttribute(rawName);
       }
     }
 
-    if (domElement.tagName?.toLowerCase() === "a") {
-      node.attr("rel", "noopener noreferrer nofollow");
-      node.attr("target", "_blank");
+    if (element.tagName.toLowerCase() === "a") {
+      element.setAttribute("rel", "noopener noreferrer nofollow");
+      element.setAttribute("target", "_blank");
     }
-  });
+  }
 
-  return $("body").html() ?? "";
+  const body = root.querySelector("body");
+  return (body ?? root).innerHTML;
 }

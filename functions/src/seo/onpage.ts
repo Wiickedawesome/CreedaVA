@@ -1,15 +1,15 @@
 /**
  * On-page audit skill (Monday).
  *
- * Crawls every URL in /sitemap.xml, parses HTML with cheerio, and writes one
- * onpage-audits doc per URL plus a `findings` row per issue. It never writes
- * `page-seo`: the crawl is suggestion-only, and a finding carries the fix a
- * human can choose to apply.
+ * Crawls every URL in /sitemap.xml, parses HTML with node-html-parser, and
+ * writes one onpage-audits doc per URL plus a `findings` row per issue. It
+ * never writes `page-seo`: the crawl is suggestion-only, and a finding carries
+ * the fix a human can choose to apply.
  *
  * Uses zero Custom Search queries — only direct HTML fetches.
  */
 
-import * as cheerio from "cheerio";
+import { parse, HTMLElement } from "node-html-parser";
 import { db } from "../admin";
 import { syncFindings, type FindingInput, type FindingSuggestion } from "./findings";
 import { appliesToPage } from "./page-policy";
@@ -104,9 +104,9 @@ function stripBom(html: string): string {
  * reading as absent. `parsedNothing()` relies on this distinction: head-empty
  * is a parser problem, document-empty is a fetch problem.
  */
-function inHead($: cheerio.CheerioAPI, selector: string) {
-  const scoped = $(`head ${selector}`);
-  return scoped.length > 0 ? scoped : $(selector);
+function inHead(root: HTMLElement, selector: string): HTMLElement[] {
+  const scoped = root.querySelectorAll(`head ${selector}`);
+  return scoped.length > 0 ? scoped : root.querySelectorAll(selector);
 }
 
 /**
@@ -118,12 +118,12 @@ function inHead($: cheerio.CheerioAPI, selector: string) {
  * Titles nested in an `<svg>` are dropped: every logo carries one for its
  * accessible name, and they are never the page's title.
  */
-function readTitle($: cheerio.CheerioAPI): string | null {
+function readTitle(root: HTMLElement): string | null {
   const textOf = (selector: string) =>
-    $(selector)
-      .toArray()
-      .filter((el) => $(el).closest("svg").length === 0)
-      .map((el) => $(el).text().replace(/\s+/g, " ").trim())
+    root
+      .querySelectorAll(selector)
+      .filter((el) => !el.closest("svg"))
+      .map((el) => el.textContent.replace(/\s+/g, " ").trim())
       .filter(Boolean);
 
   const fromHead = textOf("head title");
@@ -138,10 +138,9 @@ function readTitle($: cheerio.CheerioAPI): string | null {
  * A page can emit more than one <meta name="description">; the first is
  * conventionally authoritative, but an empty first tag is not a missing one.
  */
-function readMetaDescription($: cheerio.CheerioAPI): string | null {
-  const values = inHead($, "meta[name='description']")
-    .toArray()
-    .map((el) => $(el).attr("content")?.trim() ?? "")
+function readMetaDescription(root: HTMLElement): string | null {
+  const values = inHead(root, "meta[name='description']")
+    .map((el) => el.getAttribute("content")?.trim() ?? "")
     .filter(Boolean);
   return values[0] ?? null;
 }
@@ -162,41 +161,45 @@ function readMetaDescription($: cheerio.CheerioAPI): string | null {
  * carrying several paragraphs. Skeleton placeholders contain no text, so
  * combining the two cannot inflate the count.
  */
-function contentScope($: cheerio.CheerioAPI) {
+function contentScopes(root: HTMLElement): HTMLElement[] {
   // Only the streamed nodes outside <main>, so nothing is counted twice.
-  const streamed = $("div[hidden][id^='S:']").filter(
-    (_, el) => $(el).closest("main").length === 0,
-  );
-  const scopes = $("main").add(streamed);
-  return scopes.length > 0 ? scopes : $("body");
+  const streamed = root
+    .querySelectorAll("div[hidden][id^='S:']")
+    .filter((el) => !el.closest("main"));
+  const scopes = root.querySelectorAll("main").concat(streamed);
+  if (scopes.length > 0) return scopes;
+  // A bare fragment has no <body>; its root plays that role.
+  const bodies = root.querySelectorAll("body");
+  return bodies.length > 0 ? bodies : [root];
 }
 
 export function auditOne(url: string, status: number, html: string, ms: number): AuditOutput {
   const pathKey = urlToPathKey(url);
-  const $ = cheerio.load(stripBom(html));
-  const title = readTitle($);
-  const metaDescription = readMetaDescription($);
-  const h1s = $("h1");
-  const canonical = inHead($, "link[rel='canonical']").attr("href")?.trim() || null;
+  const root = parse(stripBom(html));
+  const title = readTitle(root);
+  const metaDescription = readMetaDescription(root);
+  const h1s = root.querySelectorAll("h1");
+  const canonical =
+    inHead(root, "link[rel='canonical']")[0]?.getAttribute("href")?.trim() || null;
 
   const ogTags: { property: string; content: string }[] = [];
-  inHead($, "meta[property^='og:']").each((_, el) => {
-    const property = $(el).attr("property")?.trim();
-    const content = $(el).attr("content")?.trim();
+  for (const el of inHead(root, "meta[property^='og:']")) {
+    const property = el.getAttribute("property")?.trim();
+    const content = el.getAttribute("content")?.trim();
     if (property && content) ogTags.push({ property, content });
-  });
+  }
 
   const hreflangTags: { hreflang: string; href: string }[] = [];
-  inHead($, "link[rel='alternate'][hreflang]").each((_, el) => {
-    const hreflang = $(el).attr("hreflang")?.trim();
-    const href = $(el).attr("href")?.trim();
+  for (const el of inHead(root, "link[rel='alternate'][hreflang]")) {
+    const hreflang = el.getAttribute("hreflang")?.trim();
+    const href = el.getAttribute("href")?.trim();
     if (hreflang && href) hreflangTags.push({ hreflang, href });
-  });
+  }
 
   const jsonLdTypes: string[] = [];
-  $("script[type='application/ld+json']").each((_, el) => {
+  for (const el of root.querySelectorAll("script[type='application/ld+json']")) {
     try {
-      const parsed = JSON.parse($(el).contents().text());
+      const parsed = JSON.parse(el.textContent);
       const items = Array.isArray(parsed) ? parsed : [parsed];
       for (const it of items) {
         const t = (it as Record<string, unknown>)["@type"];
@@ -205,14 +208,14 @@ export function auditOne(url: string, status: number, html: string, ms: number):
     } catch {
       /* ignore malformed JSON-LD */
     }
-  });
+  }
 
   const host = new URL(url).hostname;
   let internalLinks = 0;
   let externalLinks = 0;
-  $("a[href]").each((_, el) => {
-    const href = $(el).attr("href") || "";
-    if (!href || href.startsWith("#") || href.startsWith("mailto:") || href.startsWith("tel:")) return;
+  for (const el of root.querySelectorAll("a[href]")) {
+    const href = el.getAttribute("href") || "";
+    if (!href || href.startsWith("#") || href.startsWith("mailto:") || href.startsWith("tel:")) continue;
     try {
       const abs = new URL(href, url);
       if (abs.hostname === host) internalLinks++;
@@ -220,19 +223,19 @@ export function auditOne(url: string, status: number, html: string, ms: number):
     } catch {
       /* ignore */
     }
-  });
+  }
 
-  const imgs = $("img");
+  const imgs = root.querySelectorAll("img");
   let imagesMissingAlt = 0;
-  imgs.each((_, el) => {
+  for (const el of imgs) {
     // `alt=""` is deliberate: it marks a decorative image so a screen reader
     // skips it, which is the right call for a logo sitting beside the wordmark.
     // Only an absent attribute is a defect. Counting empty values flagged the
     // site logo on all 15 pages, every week, for markup that was already correct.
-    if ($(el).attr("alt") === undefined) imagesMissingAlt++;
-  });
+    if (el.getAttribute("alt") === undefined) imagesMissingAlt++;
+  }
 
-  // Strip non-visible nodes first: cheerio's .text() includes <script> contents,
+  // Strip non-visible nodes first: .textContent includes <script> contents,
   // which would feed inline JSON-LD into bodyText (and then into meta descriptions).
   //
   // Prefer <main> and drop site chrome. Falling back to the whole <body> pulls in
@@ -240,17 +243,29 @@ export function auditOne(url: string, status: number, html: string, ms: number):
   // labels run together ("HomeServicesPricingAbout") and then get truncated into
   // a meta description that ships live. Joining block elements with ". " keeps a
   // sentence boundary between them.
-  const $scope = contentScope($).clone();
-  $scope.find("script, style, noscript, template, nav, footer, header, form, aside").remove();
+  // `clone()` is typed to return a node; element clones stay elements.
+  const scopes = contentScopes(root)
+    .map((scope) => scope.clone())
+    .filter((scope): scope is HTMLElement => scope instanceof HTMLElement);
+  for (const scope of scopes) {
+    scope
+      .querySelectorAll("script, style, noscript, template, nav, footer, header, form, aside")
+      .forEach((el) => el.remove());
+  }
 
-  const blockText = $scope
-    .find("p, li, h1, h2, h3, h4, h5, h6, blockquote, figcaption, td, th")
-    .toArray()
-    .map((el) => $(el).text().replace(/\s+/g, " ").trim())
+  const blockText = scopes
+    .flatMap((scope) =>
+      scope.querySelectorAll("p, li, h1, h2, h3, h4, h5, h6, blockquote, figcaption, td, th"),
+    )
+    .map((el) => el.textContent.replace(/\s+/g, " ").trim())
     .filter(Boolean)
     .join(". ");
 
-  const text = (blockText || $scope.text().replace(/\s+/g, " ").trim()).trim();
+  const fallbackText = scopes
+    .map((scope) => scope.textContent.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join(" ");
+  const text = (blockText || fallbackText).trim();
   const wordCount = text ? text.split(/\s+/).length : 0;
 
   const issues: AuditOutput["issues"] = [];

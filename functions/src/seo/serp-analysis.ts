@@ -2,7 +2,7 @@
  * SERP analysis skill (Wednesday — replaces/augments citation audit slot).
  *
  * For each of the top tracked keywords, probes Brave Search for the #1–3
- * ranking pages, crawls them with cheerio, and compares word count, heading
+ * ranking pages, crawls them with node-html-parser, and compares word count, heading
  * structure, schema types, and image count against our equivalent page.
  *
  * Writes `competitor-content-gap` docs that the Sunday synthesizer converts
@@ -11,7 +11,7 @@
  * Quota: ~40–60 Brave Search queries + direct HTML fetches (free).
  */
 
-import * as cheerio from "cheerio";
+import { parse } from "node-html-parser";
 import { db } from "../admin";
 import { searchWithQuota } from "./search";
 import type { SkillContext, SkillResult } from "./types";
@@ -79,17 +79,18 @@ async function fetchPage(url: string): Promise<string | null> {
 }
 
 function extractMetrics(url: string, html: string): PageMetrics {
-  const $ = cheerio.load(html);
+  const root = parse(html);
 
-  const text = $("body").text().replace(/\s+/g, " ").trim();
+  const body = root.querySelector("body") ?? root;
+  const text = body.textContent.replace(/\s+/g, " ").trim();
   const wordCount = text ? text.split(/\s+/).length : 0;
-  const headingCount = $("h1,h2,h3,h4").length;
-  const imageCount = $("img").length;
+  const headingCount = root.querySelectorAll("h1,h2,h3,h4").length;
+  const imageCount = root.querySelectorAll("img").length;
 
   const schemaTypes: string[] = [];
-  $("script[type='application/ld+json']").each((_, el) => {
+  for (const el of root.querySelectorAll("script[type='application/ld+json']")) {
     try {
-      const parsed = JSON.parse($(el).contents().text());
+      const parsed = JSON.parse(el.textContent);
       const items = Array.isArray(parsed) ? parsed : [parsed];
       for (const it of items) {
         const t = (it as Record<string, unknown>)["@type"];
@@ -98,7 +99,7 @@ function extractMetrics(url: string, html: string): PageMetrics {
     } catch {
       /* ignore */
     }
-  });
+  }
 
   return { url, wordCount, headingCount, imageCount, schemaTypes };
 }
