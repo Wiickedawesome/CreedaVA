@@ -11,13 +11,21 @@
  * Output:    app/favicon.ico  (16 / 32 / 48 / 96 / 192 px, PNG-compressed entries)
  *            app/icon.svg     (the same tile, for engines that prefer SVG)
  *
- * The mark is drawn cream on a solid brand tile rather than green on
- * transparency. A transparent icon is composited onto the browser's own
- * background — white, black, or dark grey depending on theme — and a hairline
- * green C disappears at 16 px; measured, the transparent version read as an
- * empty box in a tab. The tile also matches `app/apple-icon.tsx`, which has
- * always been brand green with a cream C, so the tab, the home screen and the
- * mark now agree.
+ * The mark is drawn cream on a solid brand disc rather than green on
+ * transparency, and the disc is a circle, not a square tile: the favicon is
+ * shown small beside the site name in tabs and search results, where a round
+ * mark reads as a logo rather than a clipped square. The disc uses
+ * `--mk-brand-bright` (#007A6D) instead of `--mk-brand` (#005148) — the darker
+ * green turns nearly black at 16 px, while the brighter one keeps the C legible
+ * and gives the icon some visual life. A transparent icon is composited onto
+ * the browser's own background — white, black, or dark grey depending on theme
+ * — and a hairline green C disappears at 16 px; measured, the transparent
+ * version read as an empty box in a tab.
+ *
+ * `app/apple-icon.tsx` draws the same mark on the same green; keep the two in
+ * sync. Google's favicon picker reads `apple-touch-icon` as well as
+ * `rel="icon"`, and the apple icon used to be a plain text "C" — which is what
+ * Google put next to search results while the tab showed the real mark.
  *
  * Why the 96/192 px entries exist: Google Search reads a site favicon from the
  * `rel="icon"` link on the home page and **does not support SVG** — its
@@ -42,8 +50,8 @@ const ICO_OUT = path.join(ROOT, "app", "favicon.ico");
 const SVG_OUT = path.join(ROOT, "app", "icon.svg");
 
 const SIZES = [16, 32, 48, 96, 192];
-/** Tile ground — `--mk-brand`. */
-const GROUND = "#005148";
+/** Disc ground — `--mk-brand-bright`, the lighter green that survives 16 px. */
+const GROUND = "#007A6D";
 /** Mark ink — `--mk-paper`. */
 const INK = "#F7F7F2";
 /** Mark size as a fraction of the tile, so the C keeps a margin on every side. */
@@ -87,18 +95,22 @@ function buildTileSvg() {
         `translate(${-centreX} ${-centreY})" `,
     );
 
+  const circleX = round(left + side / 2);
+  const circleY = round(top + side / 2);
+  const radius = round(side / 2);
+
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${side} ${side}"
      width="${side}" height="${side}" role="img" aria-labelledby="title desc">
   <title id="title">CreedaVA</title>
-  <desc id="desc">The CreedaVA C mark, cream on the brand green tile.</desc>
-  <rect x="${left}" y="${top}" width="${side}" height="${side}" fill="${GROUND}"/>
+  <desc id="desc">The CreedaVA C mark, cream on a brand green disc.</desc>
+  <circle cx="${circleX}" cy="${circleY}" r="${radius}" fill="${GROUND}"/>
   ${artwork}
 </svg>
 `;
 }
 
-/** One square icon at `size` px: brand ground, cream mark, no transparency. */
+/** One circular icon at `size` px: brand disc, cream mark, transparent corners. */
 async function renderIcon(size) {
   const inner = Math.round(size * MARK_RATIO);
 
@@ -111,15 +123,14 @@ async function renderIcon(size) {
     .toBuffer();
 
   const offset = Math.round((size - inner) / 2);
+  const radius = size / 2;
 
-  return sharp({
-    create: {
-      width: size,
-      height: size,
-      channels: 4,
-      background: GROUND,
-    },
-  })
+  const disc = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">` +
+      `<circle cx="${radius}" cy="${radius}" r="${radius}" fill="${GROUND}"/></svg>`,
+  );
+
+  return sharp(disc)
     .composite([{ input: glyph, left: offset, top: offset }])
     .png()
     .toBuffer();

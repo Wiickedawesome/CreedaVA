@@ -75,7 +75,10 @@ export const SOCIAL_CARDS: Record<string, SocialCardCopy> = {
   "/join": {
     alt: "Book a free consultation with CreedaVA",
     headline: "Book a free 30-minute consultation.",
-    footnote: "No commitment · Tell us what to hand off first",
+    // Not "no commitment": the FAQ states an initial one-year agreement, so
+    // that footnote contradicted the terms. The pain point is real and matches
+    // the comparison section (no payroll tax, W-2/1099, benefits or recruiting).
+    footnote: "Save on hiring & employee taxes · Hire a VA — tell us what to hand off",
     eyebrow: "Get started",
   },
 };
