@@ -101,6 +101,7 @@
     "websocket-driver": "0.8.3",
     "source-map-js": "1.2.2",
     "baseline-browser-mapping": "2.11.34",
-    "minimatch": "^11.0.10"
+    "minimatch": "^11.0.10",
+    "domutils": "4.1.2"
   }
 }
