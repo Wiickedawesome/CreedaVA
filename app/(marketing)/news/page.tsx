@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { adminDb, canUseAdminDb } from "@/lib/firebase-admin";
+import { toBlogPost } from "@/lib/firebase/blog-posts";
 import { getPageSEO } from "@/lib/firebase/seo";
 import { NewsContent } from "./news-content";
 import type { BlogPost } from "@/lib/types/content";
@@ -65,18 +66,16 @@ const getBlogPosts = unstable_cache(
         .where("status", "==", "published")
         .orderBy("publishedAt", "desc")
         .get();
-      return snap.docs.map((doc) => {
-        const data = doc.data();
-        return {
-          id: doc.id,
-          ...data,
-          createdAt: data.createdAt?.toDate?.()?.toISOString?.() ?? data.createdAt,
-          updatedAt: data.updatedAt?.toDate?.()?.toISOString?.() ?? data.updatedAt,
-          publishedAt: data.publishedAt?.toDate?.()?.toISOString?.() ?? data.publishedAt,
-        };
-      }) as (BlogPost & { id: string })[];
-    } catch {
-      return [];
+      return snap.docs.map(toBlogPost);
+    } catch (error) {
+      // A build must not fail over a Firestore blip — the page revalidates at
+      // request time. At runtime, rethrow so Next keeps serving the last good
+      // page instead of rendering an empty "No posts yet".
+      if (process.env.NEXT_PHASE === "phase-production-build") {
+        console.error("[news] blog query failed during build:", error);
+        return [];
+      }
+      throw error;
     }
   },
   ["blog-posts"],

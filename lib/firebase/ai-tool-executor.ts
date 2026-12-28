@@ -307,12 +307,21 @@ registerHandler("update_blog_post", async (args) => {
 });
 
 registerHandler("publish_blog_post", async (args) => {
-  const { update } = await import("./firestore");
-  await update("blog", args.postId as string, {
+  const { fetchOne, update } = await import("./firestore");
+  const { revalidateBlog } = await import("./blog-revalidate");
+
+  const postId = args.postId as string;
+  const existing = await fetchOne<{ slug?: string }>("blog", postId);
+
+  await update("blog", postId, {
     status: "published",
     publishedAt: new Date().toISOString(),
   });
-  return { success: true, postId: args.postId, status: "published" };
+
+  // Expire the ISR caches so the post shows on /news immediately, not in 5 min.
+  if (existing?.slug) await revalidateBlog(existing.slug);
+
+  return { success: true, postId, status: "published" };
 });
 
 // ─── Landing Page Handlers ───────────────────────────

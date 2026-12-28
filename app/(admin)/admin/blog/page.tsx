@@ -16,6 +16,9 @@ import type { Column } from "@/components/admin";
 import { Button, Input } from "@/components/ui";
 import { AIPromptButton, RichTextEditor } from "@/components/admin";
 import { uploadFile } from "@/lib/firebase/storage";
+import { revalidateBlog } from "@/lib/firebase/blog-revalidate";
+import { fetchAll } from "@/lib/firebase/firestore";
+import { where } from "firebase/firestore";
 import type { BlogPost, BlogPostFormData, BlogReference } from "@/lib/types/content";
 import Image from "next/image";
 import { translateBlogInBackground } from "@/lib/firebase/translate";
@@ -45,24 +48,6 @@ const emptyPost: BlogPostFormData = {
   attachments: [],
   references: [],
 };
-
-/**
- * Ask the server to expire the blog caches so the change is live on the next visit.
- *
- * Best-effort: the pages also revalidate on their own 300 s timer, so a failed
- * hint costs a few minutes of lag, never the save.
- */
-async function revalidateNews(slug: string): Promise<void> {
-  try {
-    await fetch("/api/admin/revalidate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slug }),
-    });
-  } catch {
-    // The 300 s revalidate still picks the change up.
-  }
-}
 
 export default function BlogPage() {
   const { data: posts, loading, error, refetch, add, edit, del } = useCollection<BlogPost>("blog", {
@@ -354,6 +339,13 @@ export default function BlogPage() {
       return null;
     }
 
+    // Two posts sharing a slug would overwrite each other's public page.
+    const sameSlug = await fetchAll<BlogPost>("blog", where("slug", "==", slug));
+    if (sameSlug.some((post) => post.id !== selected?.id)) {
+      toast(`Another post already uses the slug "${slug}" — pick a different one`, "error");
+      return null;
+    }
+
     const cover = await resolveCover(form);
     const references = cleanReferences(form.references);
     const status = publish ? "published" : form.status;
@@ -378,7 +370,7 @@ export default function BlogPage() {
       if (!saved) return;
       toast(selected ? "Post updated" : "Post created");
       setModalOpen(false);
-      if (saved.isPublished) await revalidateNews(saved.slug);
+      if (saved.isPublished) await revalidateBlog(saved.slug);
       warnOnThinContent(form.content ?? "", saved.references);
     } catch {
       toast("Failed to save post", "error");
@@ -403,7 +395,7 @@ export default function BlogPage() {
       );
       toast("Post published!");
       setModalOpen(false);
-      await revalidateNews(saved.slug);
+      await revalidateBlog(saved.slug);
       warnOnThinContent(form.content ?? "", saved.references);
     } catch {
       toast("Failed to publish", "error");
@@ -420,7 +412,7 @@ export default function BlogPage() {
       toast("Post deleted");
       setDeleteOpen(false);
       setModalOpen(false);
-      if (selected.status === "published") await revalidateNews(selected.slug);
+      if (selected.status === "published") await revalidateBlog(selected.slug);
       setSelected(null);
     } catch {
       toast("Failed to delete post", "error");

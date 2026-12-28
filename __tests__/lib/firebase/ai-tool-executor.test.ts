@@ -216,6 +216,63 @@ describe("AI Tool Executor", () => {
       const result = await confirmAction("nonexistent-id");
       expect(result.response).toHaveProperty("error");
     });
+
+    it("publishes a blog post and expires the blog caches", async () => {
+      firestoreMocks.fetchOne
+        // 1st call: confirmAction loads the pending action.
+        .mockImplementationOnce(
+          async (_collection: string, docId: string) =>
+            firestoreMocks.pendingActions.get(docId) ?? null,
+        )
+        // 2nd call: the handler loads the post to read its slug.
+        .mockResolvedValueOnce({ id: "post-1", slug: "hello-world" });
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const pending = await executeTool({
+        name: "publish_blog_post",
+        args: { postId: "post-1" },
+      });
+      const actionId = (pending.response as Record<string, unknown>)
+        .actionId as string;
+      const result = await confirmAction(actionId);
+
+      expect(result.response).toHaveProperty("success", true);
+      expect(firestoreMocks.update).toHaveBeenCalledWith(
+        "blog",
+        "post-1",
+        expect.objectContaining({ status: "published" }),
+      );
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/admin/revalidate",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ slug: "hello-world" }),
+        }),
+      );
+      vi.unstubAllGlobals();
+    });
+
+    it("still publishes when the cache revalidation request fails", async () => {
+      firestoreMocks.fetchOne
+        .mockImplementationOnce(
+          async (_collection: string, docId: string) =>
+            firestoreMocks.pendingActions.get(docId) ?? null,
+        )
+        .mockResolvedValueOnce({ id: "post-2", slug: "second-post" });
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+
+      const pending = await executeTool({
+        name: "publish_blog_post",
+        args: { postId: "post-2" },
+      });
+      const actionId = (pending.response as Record<string, unknown>)
+        .actionId as string;
+      const result = await confirmAction(actionId);
+
+      expect(result.response).toHaveProperty("success", true);
+      vi.unstubAllGlobals();
+    });
   });
 
   // ─── rejectAction ──────────────────────────────────
