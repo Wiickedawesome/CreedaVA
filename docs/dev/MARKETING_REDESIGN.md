@@ -2418,6 +2418,11 @@ Measured after: `/opengraph-image` 200 `image/png` 1200×630 (61,888 B);
 `/icon.svg` 200 `image/svg+xml` 7035 B; `/manifest.webmanifest` 200 469 B. Head
 emits favicon.ico + icon.svg + apple-touch-icon + manifest + `theme-color #005148`.
 
+**Superseded 2026-12-28:** the favicon is now a `--mk-brand-bright` (#007A6D)
+circular disc, and `app/apple-icon.tsx` draws the real C mark (it used to render
+a plain text "C", which Google showed in search results). Current state is in
+`docs/dev/SEARCH_APPEARANCE.md`.
+
 ⚠️ The OG mark *looks* pale mint/blue in a preview pane. Pixel sampling says
 `(0,81,72)` on `(247,247,242)` — i.e. exact `#005148` on `#F7F7F2`. The paleness is
 the viewer compositing, not the asset. Same for the favicon pixels.

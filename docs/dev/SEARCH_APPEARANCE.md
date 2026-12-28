@@ -6,7 +6,7 @@ and refreshed on its own schedule, so after a brand change the site can be
 correct for days or weeks while the result still shows the old icon or a stale
 label. This doc records what was measured, so nobody re-debugs it as a site bug.
 
-Last measured: **2026-11-24**.
+Last measured: **2026-12-28**.
 
 ---
 
@@ -40,20 +40,32 @@ single icon Google could read was at the very bottom of its recommended range.
 
 | Output | Contents |
 |---|---|
-| `app/favicon.ico` | 16 / 32 / 48 / 96 / 192 px PNG entries, 11.0 kB |
-| `app/icon.svg` | same tile, vector, for browsers that prefer it |
+| `app/favicon.ico` | 16 / 32 / 48 / 96 / 192 px PNG entries, 14.9 kB |
+| `app/icon.svg` | same disc, vector, for browsers that prefer it |
 
 Head output (measured on the live home page):
 
 ```html
 <link rel="icon" href="/favicon.ico?favicon.…ico" sizes="192x192" type="image/x-icon"/>
 <link rel="icon" href="/icon.svg?icon.…svg" sizes="any" type="image/svg+xml"/>
+<link rel="apple-touch-icon" href="/apple-icon?…" type="image/png" sizes="180x180"/>
 ```
 
-Both draw the C cream (`--mk-paper`, #F7F7F2) on a solid `--mk-brand` tile
-(#005148), matching `app/apple-icon.tsx`. A transparent icon is composited onto
-whatever background the browser uses; at 16 px the old transparent green C read
-as an empty box.
+All three draw the C cream (`--mk-paper`, #F7F7F2) on a `--mk-brand-bright`
+**disc** (#007A6D), a circle with transparent corners. Before 2026-12-28 it was
+a solid `--mk-brand` (#005148) square tile: the darker green read almost black
+at 16 px, and a round mark reads as a logo beside the site name. A transparent
+icon is composited onto whatever background the browser uses; at 16 px the old
+transparent green C read as an empty box — which is why the ground stays filled
+(there just is nothing but the disc in its corners).
+
+**Correction 2026-12-28.** `app/apple-icon.tsx` used to render a plain
+sans-serif letter "C" (fontSize 118). Google's favicon picker reads
+`apple-touch-icon` as well as `rel="icon"`, so search results showed that plain
+letter while the browser tab showed the real mark. The route now draws the same
+cream C mark from `public/creedava-mark.svg` (`brandMarkDataUrl(BRAND_CREAM)`)
+on the same #007A6D ground. It stays square and full-bleed: iOS applies its own
+rounded mask, and a transparent touch icon gets composited onto black.
 
 `app/icon.svg` is kept because browsers like it — not because Google does.
 
