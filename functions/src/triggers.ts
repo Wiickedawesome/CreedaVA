@@ -18,6 +18,7 @@ import { db, getIntegrationConfig, getEmailTransport as getTransport } from "./a
 import { CONFIG } from "./config";
 import { resolveSenderAddress } from "./business-emails";
 import { escapeHtml } from "./html";
+import { buildLeadFromBooking } from "./booking-lead";
 
 // ─── New Lead Notification ───────────────────────────
 // Sends an email to admin when a new lead is captured
@@ -29,6 +30,10 @@ export const onNewLead = onDocumentCreated(
   async (event) => {
     const data = event.data?.data();
     if (!data) return;
+
+    // A booking lead already notified the admin through the booking form's own
+    // notification email, so do not send a second one.
+    if (data.bookingId) return;
 
     try {
       const transport = await getTransport();
@@ -218,6 +223,35 @@ export const onEmailQueued = onDocumentUpdated(
     if (before.status === after.status || after.status !== "queued") return;
 
     await deliverQueuedEmail(event.data!.after.ref, after, event.params.emailId);
+  },
+);
+
+// ─── Booking → Lead ──────────────────────────────────
+// A booking is the same intake form as a lead, plus a slot on the calendar,
+// so every booking also lands in `leads`. A trigger covers every path — the
+// website form, the form webhook and manual CRM entries — not just /api/booking.
+
+export const onBookingCreated = onDocumentCreated(
+  { document: "bookings/{bookingId}", region: "us-east4", memory: CONFIG.DEFAULT_MEMORY },
+  async (event) => {
+    const booking = event.data?.data();
+    if (!booking || !booking.email) return;
+
+    try {
+      // Deterministic id: a retried delivery rewrites the same lead instead of
+      // creating a second one.
+      await db
+        .collection("leads")
+        .doc(`booking-${event.params.bookingId}`)
+        .set({
+          ...buildLeadFromBooking(event.params.bookingId, booking),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+      console.log(`Lead created from booking ${event.params.bookingId}`);
+    } catch (err) {
+      console.error("Booking → lead sync failed:", err);
+    }
   },
 );
 

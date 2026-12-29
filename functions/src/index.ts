@@ -93,7 +93,7 @@ export { syncBlogEmbeddings } from "./blog-embeddings";
 export { onReportDeliveryCreated } from "./report-delivery";
 
 // Firestore triggers (automatic sync)
-export { onNewLead, onNewContact, onEmailQueued, onEmailCreatedQueued, onBookingConfirmed } from "./triggers";
+export { onNewLead, onNewContact, onEmailQueued, onEmailCreatedQueued, onBookingCreated, onBookingConfirmed } from "./triggers";
 
 // Web Search & Market Intelligence (AI access to internet)
 export { webSearch, competitorSearch, industryTrends } from "./web-search";
