@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
     if (type === "generate") {
       const result = await model.generateContent(
         systemInstruction
-          ? { systemInstruction, contents: [{ role: "user", parts: [{ text: userContent ?? "" }] }] }
+          ? { systemInstruction, contents: [{ role: "user", parts: [{ type: "text", text: userContent ?? "" }] }] }
           : userContent ?? "",
       );
       return NextResponse.json({ text: result.response.text() }, { headers: { "X-RateLimit-Remaining": String(remaining) } });
@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
     if (type === "stream") {
       const result = await model.generateContentStream(
         systemInstruction
-          ? { systemInstruction, contents: [{ role: "user", parts: [{ text: userContent ?? "" }] }] }
+          ? { systemInstruction, contents: [{ role: "user", parts: [{ type: "text", text: userContent ?? "" }] }] }
           : userContent ?? "",
       );
       const encoder = new TextEncoder();
@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
       });
       const result = await grounded.generateContent(
         systemInstruction
-          ? { systemInstruction, contents: [{ role: "user", parts: [{ text: userContent ?? "" }] }] }
+          ? { systemInstruction, contents: [{ role: "user", parts: [{ type: "text", text: userContent ?? "" }] }] }
           : userContent ?? "",
       );
       const chunks = result.response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
@@ -137,7 +137,7 @@ export async function POST(req: NextRequest) {
             for await (const chunk of result.stream) {
               const parts = chunk.candidates?.[0]?.content?.parts ?? [];
               for (const part of parts) {
-                if (typeof part.text === "string" && part.text) {
+                if (part.type === "text" && part.text) {
                   text += part.text;
                   send({ type: "text", text: part.text });
                 } else {

@@ -340,7 +340,7 @@ export async function sendMessage(
 
   // 7. Call proxy in tool-calling mode (first round), streaming text to the UI
   const contents: Content[] = [
-    { role: "user", parts: [{ text: trained.userContent }] },
+    { role: "user", parts: [{ type: "text", text: trained.userContent }] },
   ];
 
   let liveText = "";
@@ -408,6 +408,7 @@ export async function sendMessage(
       }
 
       functionResponses.push({
+        type: "functionResponse",
         functionResponse: {
           name: result.name,
           response: result.response,
