@@ -214,6 +214,13 @@ function validatePayload(input: unknown): { ok: true; data: WebhookPayload } | {
   if (formType === "booking") {
     const service = clean(raw.service, 200);
     if (!service) return { ok: false, error: "Service is required" };
+    const bookingTime = clean(raw.time, 10);
+    if (!timeRe.test(bookingTime)) return { ok: false, error: "Valid booking time is required" };
+    const [hours, minutes] = bookingTime.split(":").map(Number);
+    const minutesAfterMidnight = hours * 60 + minutes;
+    if (minutesAfterMidnight < 9 * 60 || minutesAfterMidnight >= 16 * 60) {
+      return { ok: false, error: "Appointments must be scheduled between 9:00 AM and 4:00 PM" };
+    }
     const payload: BookingPayload = {
       formType,
       name,
@@ -221,7 +228,7 @@ function validatePayload(input: unknown): { ok: true; data: WebhookPayload } | {
       phone,
       service,
       date: clean(raw.date, 64),
-      time: clean(raw.time, 10),
+      time: bookingTime,
       notes: clean(raw.notes, 5000),
       source,
     };

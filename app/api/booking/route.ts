@@ -3,6 +3,7 @@ import { adminDb } from "@/lib/firebase-admin";
 import { FieldValue } from "firebase-admin/firestore";
 import { createRateLimiter } from "@/lib/utils/rate-limit";
 import { sendGa4ServerEvent } from "@/lib/server/ga4";
+import { isWithinBookingHours } from "@/lib/utils/booking-hours";
 
 /** Escape HTML entities to prevent XSS in email templates. */
 function escapeHtml(str: string): string {
@@ -80,6 +81,13 @@ export async function POST(req: NextRequest) {
     const cleanTime = clamp(time, MAX_LEN.time);
     const cleanNotes = clamp(notes, MAX_LEN.notes);
     const cleanSource = typeof source === "string" ? source.slice(0, 50) : "join-page";
+
+    if (!isWithinBookingHours(cleanTime)) {
+      return NextResponse.json(
+        { error: "Appointments must be scheduled between 9:00 AM and 4:00 PM" },
+        { status: 400 },
+      );
+    }
     // Set by the browser when gtag loaded (it reads its GA4 client id from the
     // `_ga` cookie). Its presence means the browser fires `booking_confirmed`
     // itself, so the server-side hit below must not fire as well.
@@ -116,6 +124,7 @@ export async function POST(req: NextRequest) {
 
     await adminDb.collection("emails").add({
       recipientEmail: "admins@creedava.com",
+      senderEmail: "contact@creedava.com",
       subject: `New Booking Request — ${safeName}: ${safeService}`,
       body: `
         <div style="font-family:Roboto,sans-serif;max-width:500px;">

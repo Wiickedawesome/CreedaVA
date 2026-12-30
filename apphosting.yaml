@@ -12,8 +12,6 @@ runConfig:
 env:
   - variable: NEXT_PUBLIC_FIREBASE_API_KEY
     value: AIzaSyBGaDhXUnmMfYsjxK9Jh5Tk3vGn78mum3U
-  - variable: GEMINI_API_KEY
-    secret: GEMINI_API_KEY
   # Server-only Unsplash access key: unique blog cover per post.
   - variable: UNSPLASH_ACCESS_KEY
     secret: UNSPLASH_ACCESS_KEY

@@ -15,7 +15,7 @@
  * Based on: https://docs.cloud.google.com/architecture/choose-design-pattern-agentic-ai-system
  */
 
-import type { Content, Part } from "@google/generative-ai";
+import type { Content, Part } from "firebase/ai";
 import { generateText, generateTextStream } from "./ai";
 import {
   getActiveConversation,

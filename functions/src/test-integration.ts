@@ -6,15 +6,12 @@
  */
 
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { defineSecret } from "firebase-functions/params";
 import { google } from "googleapis";
 import * as nodemailer from "nodemailer";
 import { db, getIntegrationConfig, stripSecretFields, verifyAdminToken } from "./admin";
 import { CONFIG } from "./config";
 import { toGA4PropertyResourceName } from "./google-analytics-property";
-
-// Bound so testGemini sees process.env.GEMINI_API_KEY at runtime.
-const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");
+import { firebaseAIModel } from "./firebase-ai";
 
 // ─── Types ───────────────────────────────────────────
 
@@ -229,26 +226,10 @@ async function testWebhooks(): Promise<string> {
   return "Webhook endpoint active — ready to receive form submissions";
 }
 
-async function testGemini(_config: Record<string, string>): Promise<string> {
-  // Gemini is configured via Firebase Secret (GEMINI_API_KEY), not via Firestore.
-  // We pull from process.env directly here so this test works without a Firestore doc.
-  const apiKey = process.env.GEMINI_API_KEY || _config.apiKey;
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY secret not set");
-  }
-  // Use the lightweight models.list endpoint instead of a generation call to keep
-  // the test free of token usage and content-filter variance.
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}&pageSize=1`,
-    { method: "GET" },
-  );
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Gemini API ${res.status}: ${err.slice(0, 200)}`);
-  }
-  const data = (await res.json()) as { models?: Array<{ name?: string }> };
-  const first = data.models?.[0]?.name || "models/?";
-  return `Gemini API connected (first model: ${first})`;
+async function testFirebaseAI(): Promise<string> {
+  const model = firebaseAIModel("gemini-2.5-flash");
+  const result = await model.generateContent("Reply with OK.");
+  return result.response.text().trim() ? "Firebase AI connected" : "Firebase AI returned an empty response";
 }
 
 async function testWebSearch(config: Record<string, string>): Promise<string> {
@@ -288,13 +269,13 @@ const TESTS: Record<string, (config: Record<string, string>) => Promise<string>>
   "google-drive": testDrive,
   "web-search": testWebSearch,
   "webhooks": testWebhooks,
-  "gemini": testGemini,
+  "firebase-ai": testFirebaseAI,
 };
 
 // ─── Main Cloud Function ─────────────────────────────
 
 export const testIntegration = onCall(
-  { region: "us-east4", timeoutSeconds: 30, memory: CONFIG.DEFAULT_MEMORY, secrets: [GEMINI_API_KEY] },
+  { region: "us-east4", timeoutSeconds: 30, memory: CONFIG.DEFAULT_MEMORY },
   async (request): Promise<TestResult> => {
     verifyAdminToken(request.auth?.token);
 
@@ -315,7 +296,7 @@ interface VerifyAllResult {
 }
 
 export const verifyAllIntegrations = onCall(
-  { region: "us-east4", timeoutSeconds: 60, memory: "512MiB", secrets: [GEMINI_API_KEY] },
+  { region: "us-east4", timeoutSeconds: 60, memory: "512MiB" },
   async (request): Promise<VerifyAllResult> => {
     verifyAdminToken(request.auth?.token);
 
@@ -354,13 +335,11 @@ export const verifyAllIntegrations = onCall(
 // ─── Shared test runner ──────────────────────────────
 
 async function runSingleTest(provider: string): Promise<TestResult> {
-  // Gemini is configured via Firebase Secret, not Firestore. Skip the
-  // integration-doc lookup and run the test directly against process.env.
-  if (provider === "gemini") {
+  if (provider === "firebase-ai") {
     try {
-      const details = await TESTS.gemini({});
-      await db.collection("integrations").doc("gemini").set({
-        provider: "gemini",
+      const details = await TESTS["firebase-ai"]({});
+      await db.collection("integrations").doc("firebase-ai").set({
+        provider: "firebase-ai",
         enabled: true,
         configSource: "secret",
         lastTestedAt: new Date().toISOString(),
@@ -370,8 +349,8 @@ async function runSingleTest(provider: string): Promise<TestResult> {
       return { success: true, provider, message: "Connected", details, testedAt: new Date().toISOString() };
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : String(err);
-      await db.collection("integrations").doc("gemini").set({
-        provider: "gemini",
+      await db.collection("integrations").doc("firebase-ai").set({
+        provider: "firebase-ai",
         lastTestedAt: new Date().toISOString(),
         lastTestSuccess: false,
         lastTestMessage: errorMsg,

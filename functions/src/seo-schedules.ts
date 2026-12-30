@@ -16,7 +16,7 @@
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { runSeoAgent } from "./seo-agent";
-import { GEMINI_API_KEY, UNSPLASH_ACCESS_KEY } from "./seo/params";
+import { UNSPLASH_ACCESS_KEY } from "./seo/params";
 import { ALLOWED_ADMIN_DOMAIN, VALID_SKILLS } from "./seo/types";
 import type { AgentSkill } from "./seo/types";
 
@@ -26,7 +26,7 @@ const TZ = "America/Belize";
 // ─── Daily schedules ─────────────────────────────────
 
 export const seoAgentMon = onSchedule(
-  { schedule: "0 3 * * 1", timeZone: TZ, region: REGION, memory: "1GiB", timeoutSeconds: 540, secrets: [GEMINI_API_KEY] },
+  { schedule: "0 3 * * 1", timeZone: TZ, region: REGION, memory: "1GiB", timeoutSeconds: 540 },
   async () => {
     await runSeoAgent({ skill: "onpage-audit", source: "scheduled" });
   },
@@ -37,14 +37,14 @@ export const seoAgentMon = onSchedule(
 // 2026-12-01: the 2026-11-30 04:30 run was still `in-progress` 42 hours later,
 // because the instance was killed mid-run and never wrote a terminal status.
 export const seoAgentMonRanks = onSchedule(
-  { schedule: "30 3 * * 1", timeZone: TZ, region: REGION, memory: "1GiB", timeoutSeconds: 540, secrets: [GEMINI_API_KEY] },
+  { schedule: "30 3 * * 1", timeZone: TZ, region: REGION, memory: "1GiB", timeoutSeconds: 540 },
   async () => {
     await runSeoAgent({ skill: "rank-history", source: "scheduled" });
   },
 );
 
 export const seoAgentTue = onSchedule(
-  { schedule: "0 2 * * 2", timeZone: TZ, region: REGION, memory: "512MiB", timeoutSeconds: 540, secrets: [GEMINI_API_KEY] },
+  { schedule: "0 2 * * 2", timeZone: TZ, region: REGION, memory: "512MiB", timeoutSeconds: 540 },
   async () => {
     await runSeoAgent({ skill: "keyword-gaps", source: "scheduled" });
   },
@@ -53,42 +53,42 @@ export const seoAgentTue = onSchedule(
 // Zero-impression discovery. Runs after the gap analysis because it is the only
 // skill that can surface a term the site does not already rank for.
 export const seoAgentTueDiscover = onSchedule(
-  { schedule: "0 3 * * 2", timeZone: TZ, region: REGION, memory: "512MiB", timeoutSeconds: 540, secrets: [GEMINI_API_KEY] },
+  { schedule: "0 3 * * 2", timeZone: TZ, region: REGION, memory: "512MiB", timeoutSeconds: 540 },
   async () => {
     await runSeoAgent({ skill: "keyword-discovery", source: "scheduled" });
   },
 );
 
 export const seoAgentWed = onSchedule(
-  { schedule: "0 2 * * 3", timeZone: TZ, region: REGION, memory: "512MiB", timeoutSeconds: 540, secrets: [GEMINI_API_KEY] },
+  { schedule: "0 2 * * 3", timeZone: TZ, region: REGION, memory: "512MiB", timeoutSeconds: 540 },
   async () => {
     await runSeoAgent({ skill: "citation-audit", source: "scheduled" });
   },
 );
 
 export const seoAgentWedSerp = onSchedule(
-  { schedule: "0 3 * * 3", timeZone: TZ, region: REGION, memory: "1GiB", timeoutSeconds: 540, secrets: [GEMINI_API_KEY] },
+  { schedule: "0 3 * * 3", timeZone: TZ, region: REGION, memory: "1GiB", timeoutSeconds: 540 },
   async () => {
     await runSeoAgent({ skill: "serp-analysis", source: "scheduled" });
   },
 );
 
 export const seoAgentThu = onSchedule(
-  { schedule: "0 2 * * 4", timeZone: TZ, region: REGION, memory: "512MiB", timeoutSeconds: 540, secrets: [GEMINI_API_KEY] },
+  { schedule: "0 2 * * 4", timeZone: TZ, region: REGION, memory: "512MiB", timeoutSeconds: 540 },
   async () => {
     await runSeoAgent({ skill: "backlinks-resources", source: "scheduled" });
   },
 );
 
 export const seoAgentFri = onSchedule(
-  { schedule: "0 2 * * 5", timeZone: TZ, region: REGION, memory: "512MiB", timeoutSeconds: 540, secrets: [GEMINI_API_KEY] },
+  { schedule: "0 2 * * 5", timeZone: TZ, region: REGION, memory: "512MiB", timeoutSeconds: 540 },
   async () => {
     await runSeoAgent({ skill: "backlinks-competitor", source: "scheduled" });
   },
 );
 
 export const seoAgentSat = onSchedule(
-  { schedule: "0 2 * * 6", timeZone: TZ, region: REGION, memory: "512MiB", timeoutSeconds: 540, secrets: [GEMINI_API_KEY] },
+  { schedule: "0 2 * * 6", timeZone: TZ, region: REGION, memory: "512MiB", timeoutSeconds: 540 },
   async () => {
     await runSeoAgent({ skill: "brand-mentions", source: "scheduled" });
   },
@@ -98,7 +98,7 @@ export const seoAgentSat = onSchedule(
 // schedule that needs Unsplash: the curated pool is twelve photos and the
 // article contract asks for 4–6 images per post.
 export const seoAgentSun = onSchedule(
-  { schedule: "0 2 * * 0", timeZone: TZ, region: REGION, memory: "1GiB", timeoutSeconds: 540, secrets: [GEMINI_API_KEY, UNSPLASH_ACCESS_KEY] },
+  { schedule: "0 2 * * 0", timeZone: TZ, region: REGION, memory: "1GiB", timeoutSeconds: 540, secrets: [UNSPLASH_ACCESS_KEY] },
   async () => {
     await runSeoAgent({ skill: "synthesizer", source: "scheduled" });
   },
@@ -106,7 +106,7 @@ export const seoAgentSun = onSchedule(
 
 // ─── Manual "Run now" callable ──────────────────────
 
-export const seoAgentRun = onCall({ region: REGION, memory: "1GiB", timeoutSeconds: 540, secrets: [GEMINI_API_KEY, UNSPLASH_ACCESS_KEY] }, async (req) => {
+export const seoAgentRun = onCall({ region: REGION, memory: "1GiB", timeoutSeconds: 540, secrets: [UNSPLASH_ACCESS_KEY] }, async (req) => {
   const email = req.auth?.token?.email;
   if (!email || !ALLOWED_ADMIN_DOMAIN.test(email)) {
     throw new HttpsError("permission-denied", "Admin access required.");

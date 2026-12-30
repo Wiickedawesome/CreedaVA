@@ -8,8 +8,7 @@
  *   - /outreach-emails drafts for top backlink-prospects
  *   - a /reports doc summarizing the week
  *
- * Quota: 0 Custom Search queries. Uses Gemini for prose generation only when
- * GEMINI_API_KEY is configured.
+ * Quota: 0 Custom Search queries. Uses Firebase AI for prose generation.
  */
 
 import { db } from "../admin";

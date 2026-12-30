@@ -284,6 +284,7 @@ export const onBookingConfirmed = onDocumentUpdated(
       await transport.sendMail({
         from: `"CreedaVA" <${CONFIG.NOTIFICATION_SENDER}>`,
         to: after.email,
+        replyTo: CONFIG.NOTIFICATION_SENDER,
         subject: `Booking Confirmed — ${after.service} on ${dateStr}`,
         html: `
           <div style="font-family: Roboto, sans-serif; max-width: 500px;">

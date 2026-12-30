@@ -11,7 +11,7 @@
  * The pipeline acts on "fix" with one correction pass (`creative-pipeline.ts`).
  */
 
-import type { GoogleGenAI } from "@google/genai";
+import type { CreativeAIClient } from "./ai-client";
 import { FORMATS, type CreativeFormat } from "./creative";
 import { parseJsonObject } from "./creative-design";
 
@@ -84,7 +84,7 @@ export function parseReview(raw: string): DesignReview | null {
 
 /** Ask the vision model to judge the rendered PNG. Null when the call fails. */
 export async function reviewDesign(
-  ai: GoogleGenAI,
+  ai: CreativeAIClient,
   pngBase64: string,
   brief: string,
   format: CreativeFormat,

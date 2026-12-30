@@ -10,7 +10,8 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { GoogleGenAI } from "@google/genai";
+import { firebaseAIModel } from "@/lib/firebase/ai-server";
+import type { CreativeAIClient } from "@/lib/brand/ai-client";
 import { getAdminUidFromSession } from "@/lib/firebase/admin-session";
 import { checkImageGenerationLimit } from "../../ai/rate-limit";
 import {
@@ -90,15 +91,6 @@ export async function POST(request: NextRequest) {
     refine = { previous, instruction };
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    console.error("[/api/brand/creative] GEMINI_API_KEY is not set");
-    return NextResponse.json(
-      { error: "Image generation is temporarily unavailable" },
-      { status: 503 },
-    );
-  }
-
   // Two concepts per click, so the studio offers a real choice. A refinement
   // edits one design and is always a single concept.
   const count = refine ? 1 : body.concepts === 1 ? 1 : CONCEPTS;
@@ -114,7 +106,22 @@ export async function POST(request: NextRequest) {
   }
 
   const memory = await readDesignMemory(format);
-  const ai = new GoogleGenAI({ apiKey });
+  const ai: CreativeAIClient = {
+    models: {
+      async generateContent(request) {
+        const model = firebaseAIModel(request.model, {
+          generationConfig: {
+            temperature: request.config?.temperature,
+            responseMimeType: request.config?.responseMimeType,
+          },
+        });
+        const result = await model.generateContent(
+          request.contents as Parameters<typeof model.generateContent>[0],
+        );
+        return { text: result.response.text() };
+      },
+    },
+  };
   const concepts: StudioConcept[] = [];
   let callMemory = memory;
 

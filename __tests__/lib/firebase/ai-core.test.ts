@@ -12,18 +12,10 @@ const mockGenerateTextStream = vi.fn();
 const mockGenerateContent = vi.fn();
 let mockFetch: ReturnType<typeof vi.spyOn>;
 
-vi.mock("@google/generative-ai", () => {
-  const mockModel = {
-    generateContent: (...args: unknown[]) => mockGenerateContent(...args),
-  };
-  return {
-    GoogleGenerativeAI: vi.fn(function () {
-      return { getGenerativeModel: vi.fn(() => mockModel) };
-    }),
-    FunctionCallingMode: { AUTO: "AUTO", ANY: "ANY", NONE: "NONE" },
-    SchemaType: { STRING: "STRING", NUMBER: "NUMBER", INTEGER: "INTEGER", BOOLEAN: "BOOLEAN", ARRAY: "ARRAY" },
-  };
-});
+vi.mock("firebase/ai", () => ({
+  FunctionCallingMode: { AUTO: "AUTO", ANY: "ANY", NONE: "NONE" },
+  SchemaType: { STRING: "STRING", NUMBER: "NUMBER", INTEGER: "INTEGER", BOOLEAN: "BOOLEAN", ARRAY: "ARRAY" },
+}));
 
 vi.mock("@/lib/firebase/ai-tools", () => ({
   ALL_TOOLS: { functionDeclarations: [] },
@@ -101,7 +93,6 @@ const makeConvo = (overrides = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  process.env.NEXT_PUBLIC_GEMINI_API_KEY = "test-key";
   clearCache(); // Ensure cache is clean between tests
 
   // Mock the AI proxy endpoint used by callChatStreamProxy in ai-core.ts

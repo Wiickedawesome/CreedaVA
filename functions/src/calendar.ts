@@ -109,9 +109,19 @@ interface BookingData {
   notes?: string;
 }
 
+function isWithinBookingHours(time: string): boolean {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
+  if (!match) return false;
+  const minutes = Number(match[1]) * 60 + Number(match[2]);
+  return minutes >= 9 * 60 && minutes < 16 * 60;
+}
+
 function bookingToEvent(booking: BookingData): calendar_v3.Schema$Event {
   const startDate = new Date(booking.date);
   if (booking.time) {
+    if (!isWithinBookingHours(booking.time)) {
+      throw new Error("Booking time is outside 9:00 AM–4:00 PM");
+    }
     const [hours, minutes] = booking.time.split(":").map(Number);
     startDate.setHours(hours || 9, minutes || 0, 0, 0);
   } else {
@@ -350,7 +360,7 @@ export const getAvailableSlots = onRequest(
           for (let d = 0; d < 60 && fallbackSlots.length < 300; d++) {
             const dow = cur.getDay();
             if (dow >= 1 && dow <= 5) {
-              for (let h = 9; h < 17; h++) {
+              for (let h = 9; h < 16; h++) {
                 const slotStart = new Date(cur);
                 slotStart.setHours(h, 0, 0, 0);
                 if (slotStart.getTime() > nowTs) {
@@ -384,7 +394,7 @@ export const getAvailableSlots = onRequest(
 
         const busySlots = busyRes.data.calendars?.[calendarId]?.busy || [];
 
-        // Generate available 1-hour slots (Mon-Fri 9am-5pm Belize time)
+        // Generate available 1-hour slots (Mon-Fri 9am-4pm Belize time)
         const slots: { date: string; time: string; available: boolean }[] = [];
         const cursor = new Date(now);
         cursor.setHours(0, 0, 0, 0);
@@ -394,7 +404,7 @@ export const getAvailableSlots = onRequest(
         for (let d = 0; d < 60; d++) {
           const day = cursor.getDay();
           if (day >= 1 && day <= 5) { // Mon-Fri
-            for (let hour = 9; hour < 17; hour++) {
+            for (let hour = 9; hour < 16; hour++) {
               const slotStart = new Date(cursor);
               slotStart.setHours(hour, 0, 0, 0);
               const slotEnd = new Date(slotStart.getTime() + 60 * 60 * 1000);

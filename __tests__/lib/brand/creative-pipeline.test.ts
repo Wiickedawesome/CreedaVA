@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
-import type { GoogleGenAI } from "@google/genai";
+import type { CreativeAIClient } from "@/lib/brand/ai-client";
 import {
   buildCorrectionPrompt,
   buildCreative,
@@ -18,7 +18,7 @@ function fakeAi(responses: string[]) {
       text: responses.shift() ?? "",
     }),
   );
-  const ai = { models: { generateContent } } as unknown as GoogleGenAI;
+  const ai = { models: { generateContent } } as unknown as CreativeAIClient;
   return { ai, generateContent };
 }
 
@@ -186,7 +186,7 @@ describe("buildCreative", () => {
           throw new Error("boom");
         }),
       },
-    } as unknown as GoogleGenAI;
+    } as unknown as CreativeAIClient;
     const result = await buildCreative(ai, "New offer", "feed");
     expect(result).toEqual({ ok: false, reason: "planning-failed" });
   });

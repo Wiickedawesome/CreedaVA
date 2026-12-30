@@ -297,7 +297,7 @@ describe("handleFormWebhook", () => {
 
 describe("getAvailableSlots", () => {
   describe("fallback slot generation (calendar not configured)", () => {
-    test("generates weekday slots Mon-Fri 9am-5pm", () => {
+    test("generates weekday slots Mon-Fri 9am-4pm", () => {
       const cur = new Date("2026-07-06T00:00:00Z"); // Monday
       const slots: { date: string; time: string; available: boolean }[] = [];
       const nowTs = cur.getTime();
@@ -306,7 +306,7 @@ describe("getAvailableSlots", () => {
       for (let d = 0; d < 60 && slots.length < 300; d++) {
         const dow = cur.getDay();
         if (dow >= 1 && dow <= 5) {
-          for (let h = 9; h < 17; h++) {
+          for (let h = 9; h < 16; h++) {
             const slotStart = new Date(cur);
             slotStart.setHours(h, 0, 0, 0);
             if (slotStart.getTime() > nowTs) {
@@ -330,11 +330,11 @@ describe("getAvailableSlots", () => {
         expect(d.getDay()).not.toBe(6); // not Saturday
       }
 
-      // All times are 9-17
+      // All times are 9-16
       for (const slot of slots) {
         const hour = parseInt(slot.time);
         expect(hour).toBeGreaterThanOrEqual(9);
-        expect(hour).toBeLessThan(17);
+        expect(hour).toBeLessThan(16);
       }
     });
 
@@ -348,7 +348,7 @@ describe("getAvailableSlots", () => {
       for (let d = 0; d < 30; d++) {
         const dow = cur.getDay();
         if (dow >= 1 && dow <= 5) {
-          for (let h = 9; h < 17; h++) {
+          for (let h = 9; h < 16; h++) {
             const slotStart = new Date(cur);
             slotStart.setHours(h, 0, 0, 0);
             if (slotStart.getTime() <= now) {

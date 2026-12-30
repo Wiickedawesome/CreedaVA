@@ -18,16 +18,15 @@ vi.mock("@/lib/firebase/ai-tools", () => ({
   ALL_TOOLS: { functionDeclarations: [] },
 }));
 
-vi.mock("@google/generative-ai", () => ({
-  GoogleGenerativeAI: vi.fn(function () {
-    return {
-      getGenerativeModel: vi.fn(() => ({
-        generateContentStream: (...args: unknown[]) =>
-          mockGenerateContentStream(...args),
-      })),
-    };
-  }),
+vi.mock("firebase/ai", () => ({
   FunctionCallingMode: { AUTO: "AUTO" },
+}));
+
+vi.mock("@/lib/firebase/ai-server", () => ({
+  firebaseAIModel: vi.fn(() => ({
+    generateContentStream: (...args: unknown[]) =>
+      mockGenerateContentStream(...args),
+  })),
 }));
 
 import { POST } from "@/app/api/ai/route";
@@ -60,7 +59,6 @@ function parseNdjson(body: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  process.env.GEMINI_API_KEY = "test-key";
   mockGetAdminUid.mockResolvedValue("uid-1");
   mockRateLimit.mockResolvedValue({ allowed: true, remaining: 42 });
 });

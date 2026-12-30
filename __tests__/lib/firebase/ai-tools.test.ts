@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-// ai-tools.ts imports from @google/generative-ai but only uses types + SchemaType enum.
+// ai-tools.ts imports Firebase AI types and SchemaType.
 // No Firebase mocks needed — this module is purely declarative.
 
 import {

@@ -6,9 +6,8 @@
  * in the /blog collection with status="draft" so admins can review and
  * publish.
  *
- * - GEMINI_API_KEY writes the body. Without it the brief is skipped and counted
- *   as a failed attempt — a placeholder draft is worse than no draft, because it
- *   looks finished.
+ * - Firebase AI writes the body. Failures are skipped rather than replaced with
+ *   placeholder drafts that look finished.
  * - UNSPLASH_ACCESS_KEY sources a unique cover and body images. Without it the
  *   twelve-photo curated pool is used instead.
  *
@@ -42,6 +41,7 @@ import {
 // generator pushes. The writer used to restate them here in compressed prose,
 // which is how the two surfaces drifted apart.
 import { BLOG_BODY_RULES_2026, PROMPT_VERSION, promptFingerprint } from "./content-rules";
+import { firebaseAIModel } from "../firebase-ai";
 
 interface BriefDoc {
   id: string;
@@ -423,16 +423,6 @@ async function composeBlogDraft(brief: BriefDoc, usedImages: string[]): Promise<
       ? brief.recommendedOutline
       : defaultOutline(keyword);
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    console.warn(
-      "[seo-agent] GEMINI_API_KEY missing — skipping brief",
-      brief.id,
-      "rather than writing a placeholder post.",
-    );
-    return null;
-  }
-
   try {
     const composition = compositionGuidance(await loadExistingSignatures());
 
@@ -453,8 +443,7 @@ async function composeBlogDraft(brief: BriefDoc, usedImages: string[]): Promise<
     let demand = "";
 
     for (let attempt = 1; attempt <= REWRITE_ATTEMPTS; attempt++) {
-      const draft = await tryGemini(
-        apiKey,
+      const draft = await tryFirebaseAI(
         keyword,
         outline,
         usedImages,
@@ -492,7 +481,7 @@ async function composeBlogDraft(brief: BriefDoc, usedImages: string[]): Promise<
 
     return best;
   } catch (err) {
-    console.warn("[seo-agent] Gemini draft failed for brief", brief.id, err);
+    console.warn("[seo-agent] Firebase AI draft failed for brief", brief.id, err);
     return null;
   }
 }
@@ -506,17 +495,15 @@ async function composeBlogDraft(brief: BriefDoc, usedImages: string[]): Promise<
 async function trackUsedPhotos(
   images: DraftImages,
   content: string,
-  apiKey: string,
 ): Promise<void> {
   if (images.photos.length === 0) return;
   const used = images.photos.filter(
     (photo) => photo.url === images.cover.url || bodyReferencesUrl(content, photo.url),
   );
-  await trackUnsplashDownloads(used, apiKey);
+  await trackUnsplashDownloads(used, process.env.UNSPLASH_ACCESS_KEY ?? "");
 }
 
-async function tryGemini(
-  apiKey: string,
+async function tryFirebaseAI(
   keyword: string,
   outline: string[],
   usedImages: string[],
@@ -524,44 +511,12 @@ async function tryGemini(
   demand = "",
   composition = "",
 ): Promise<BlogDraft | null> {
-  const mod = (await import("@google/generative-ai")) as unknown as {
-    GoogleGenerativeAI: new (k: string) => {
-      getGenerativeModel: (o: {
-        model: string;
-        generationConfig?: {
-          maxOutputTokens?: number;
-          temperature?: number;
-          thinkingConfig?: { thinkingBudget?: number };
-          /** Forces syntactically valid JSON; see the note on the call below. */
-          responseMimeType?: string;
-        };
-      }) => {
-        generateContent: (p: string) => Promise<{
-          response: { text: () => string };
-        }>;
-      };
-    };
+  const model = firebaseAIModel("gemini-2.5-flash");
+  model.generationConfig = {
+    maxOutputTokens: 32768,
+    temperature: 0.7,
+    responseMimeType: "application/json",
   };
-  const genAI = new mod.GoogleGenerativeAI(apiKey);
-  // Measured 2026-12-12 against the live model list: `gemini-3.8-flash` is the
-  // newest text model that answers a JSON request cleanly, and it only does so
-  // with thinking disabled — with the default budget it hit MAX_TOKENS at 256
-  // output tokens on a 23-token reply. The explicit ceiling and zero budget are
-  // both load-bearing, not caution.
-  //
-  // `responseMimeType: "application/json"` is likewise load-bearing: the same
-  // model produced invalid JSON at character 8,506 of a long article (an
-  // unescaped quote inside the body HTML), and a prompt that asks politely for
-  // JSON does not prevent that. The API does.
-  const model = genAI.getGenerativeModel({
-    model: "gemini-3.8-flash",
-    generationConfig: {
-      maxOutputTokens: 32768,
-      temperature: 0.7,
-      thinkingConfig: { thinkingBudget: 0 },
-      responseMimeType: "application/json",
-    },
-  });
   const images = await resolveImages(keyword, usedImages);
   if (images.short) {
     console.warn(
@@ -685,7 +640,7 @@ ${demand ? `\n- ALSO: ${demand}` : ""}
   // The cover is reserved before generation rather than chosen by the model, so
   // it cannot collide with a body image — the failure mode that produced the
   // same photo twice in one post.
-  await trackUsedPhotos(images, content, apiKey);
+  await trackUsedPhotos(images, content);
 
   const droppedBlocks = countUnsourcedBlocks(String(parsed.content));
   if (droppedBlocks > 0) {
@@ -863,9 +818,6 @@ async function findPostBySlug(
  * stamps so the post records which rules produced it.
  */
 export async function rewriteBlogPost(slug: string): Promise<RewriteResult> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return { slug, written: false, reason: "GEMINI_API_KEY missing" };
-
   const ref = await findPostBySlug(slug);
   if (!ref) return { slug, written: false, reason: "post not found" };
 
@@ -918,8 +870,7 @@ export async function rewriteBlogPost(slug: string): Promise<RewriteResult> {
     // A malformed reply must not erase what the body still has to fix, so the
     // two demands are joined rather than one replacing the other.
     const demand = contractDemand;
-    const candidate = await tryGemini(
-      apiKey,
+    const candidate = await tryFirebaseAI(
       title,
       outline,
       usedImages,

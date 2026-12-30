@@ -8,7 +8,7 @@
  * instead of executing immediately.
  */
 
-import type { FunctionCall } from "@google/generative-ai";
+import type { FunctionCall } from "firebase/ai";
 import {
   evaluateAction,
   logToolInvocation,

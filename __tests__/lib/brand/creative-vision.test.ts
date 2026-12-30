@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
-import type { GoogleGenAI } from "@google/genai";
+import type { CreativeAIClient } from "@/lib/brand/ai-client";
 import {
   buildReviewPrompt,
   parseReview,
@@ -73,7 +73,7 @@ describe("reviewDesign", () => {
     const generateContent = vi.fn(async (_args: unknown) => ({
       text: '{"verdict":"pass","issues":[]}',
     }));
-    const ai = { models: { generateContent } } as unknown as GoogleGenAI;
+    const ai = { models: { generateContent } } as unknown as CreativeAIClient;
 
     const review = await reviewDesign(ai, "AAAA", "Brief", "feed", "centred statement");
     expect(review).toEqual({ passed: true, issues: [] });
@@ -95,7 +95,7 @@ describe("reviewDesign", () => {
           throw new Error("boom");
         }),
       },
-    } as unknown as GoogleGenAI;
+    } as unknown as CreativeAIClient;
     expect(await reviewDesign(ai, "AAAA", "Brief", "feed")).toBeNull();
   });
 });

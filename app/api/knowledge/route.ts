@@ -6,11 +6,9 @@
  * — and once posts grew to ~2,000 words it also matched whole articles instead
  * of the paragraph that answers the question.
  *
- * This route does real nearest-neighbour retrieval:
- *   1. embed the query with `text-embedding-004`
- *   2. fetch the stored chunk vectors (written by `scripts/backfill-embeddings.mjs`)
- *   3. score every chunk by cosine similarity
- *   4. return the best passages
+ * Semantic retrieval is currently unavailable until Firebase AI provides a
+ * supported embeddings surface in this runtime. The caller falls back to local
+ * lexical retrieval instead of using a direct Gemini API key.
  *
  * It is exact kNN, not approximate. At a few thousand chunks that is both
  * faster and more accurate than an ANN index, and it needs no index to exist —
@@ -24,9 +22,6 @@
  */
 
 import { NextResponse } from "next/server";
-import { adminDb, canUseAdminDb } from "@/lib/firebase-admin";
-import { getAdminUidFromSession } from "@/lib/firebase/admin-session";
-import { cosineSimilarity, embedQuery } from "@/lib/server/embeddings";
 import type { KnowledgeSource } from "@/lib/types/ai";
 
 /** Hard ceiling so a crafted request cannot ask for the entire corpus. */
@@ -53,9 +48,7 @@ function asNumberArray(value: unknown): number[] | null {
 }
 
 export async function POST(req: Request): Promise<Response> {
-  if (!canUseAdminDb) {
-    return NextResponse.json({ error: "Retrieval unavailable" }, { status: 503 });
-  }
+  return NextResponse.json({ error: "Semantic retrieval unavailable" }, { status: 503 });
 
   // 1. Auth — same rule as /api/ai: signed-in admin only, because the corpus
   // holds unpublished drafts.

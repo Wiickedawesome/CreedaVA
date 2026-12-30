@@ -19,7 +19,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { db } from "./admin";
 import { CONFIG } from "./config";
 import { runSeoAgent, type RunOutcome } from "./seo-agent";
-import { GEMINI_API_KEY, UNSPLASH_ACCESS_KEY } from "./seo/params";
+import { UNSPLASH_ACCESS_KEY } from "./seo/params";
 import { ALLOWED_ADMIN_DOMAIN, VALID_SKILLS, type AgentSkill } from "./seo/types";
 
 const REGION = "us-east4";
@@ -201,7 +201,7 @@ export const onSeoRunRequested = onDocumentCreated(
     timeoutSeconds: 540,
     // Any skill can be requested from chat, including the synthesizer that
     // writes blog drafts — and those drafts now source images from Unsplash.
-    secrets: [GEMINI_API_KEY, UNSPLASH_ACCESS_KEY],
+    secrets: [UNSPLASH_ACCESS_KEY],
   },
   async (event) => {
     const snap = event.data;

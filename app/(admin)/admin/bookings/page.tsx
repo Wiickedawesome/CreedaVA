@@ -16,6 +16,7 @@ import { Button, Input } from "@/components/ui";
 import { cloudListCalendarEvents, cloudRetrySyncBooking } from "@/lib/firebase/cloud-functions";
 import type { Booking } from "@/lib/types/crm";
 import { statusVariant, BOOKING_STATUSES } from "@/lib/types/crm";
+import { isWithinBookingHours } from "@/lib/utils/booking-hours";
 
 export default function BookingsPage() {
   const { data: bookings, loading, error, refetch, add, edit, del } = useCollection<Booking>("bookings", {
@@ -165,6 +166,10 @@ export default function BookingsPage() {
       toast("Name and Email are required", "error");
       return;
     }
+    if (!isWithinBookingHours(form.time)) {
+      toast("Appointments must be between 9:00 AM and 4:00 PM", "error");
+      return;
+    }
     setSaving(true);
     try {
       await add({
@@ -228,6 +233,10 @@ export default function BookingsPage() {
 
   async function handleSave() {
     if (!selected) return;
+    if (!isWithinBookingHours(form.time)) {
+      toast("Appointments must be between 9:00 AM and 4:00 PM", "error");
+      return;
+    }
     setSaving(true);
     try {
       await edit(selected.id, {
@@ -449,7 +458,7 @@ export default function BookingsPage() {
             <Input label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
             <Input label="Service" value={form.service} onChange={(e) => setForm({ ...form, service: e.target.value })} />
             <Input label="Date" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
-            <Input label="Time" type="time" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} />
+            <Input label="Time" type="time" min="09:00" max="15:59" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} />
           </div>
           <div>
             <label className="block text-xs font-medium text-gray-70 mb-1">Notes</label>
@@ -492,7 +501,7 @@ export default function BookingsPage() {
               <Input label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
               <Input label="Service" value={form.service} onChange={(e) => setForm({ ...form, service: e.target.value })} />
               <Input label="Date" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
-              <Input label="Time" type="time" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} />
+              <Input label="Time" type="time" min="09:00" max="15:59" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} />
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-70 mb-1">Notes</label>

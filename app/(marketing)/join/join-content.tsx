@@ -38,7 +38,7 @@ interface Slot {
 
 const SLOTS_URL = "/getAvailableSlots";
 
-/** Generates Mon–Fri 9am–5pm slots for the next 60 days when the
+/** Generates Mon–Fri 9am–4pm slots for the next 60 days when the
  *  server-side calendar integration is unavailable. Bookings still
  *  write to Firestore — nothing is lost. */
 function generateFallbackSlots(): Slot[] {
@@ -50,7 +50,7 @@ function generateFallbackSlots(): Slot[] {
   for (let d = 0; d < 60 && slots.length < 300; d++) {
     const dow = cursor.getDay();
     if (dow >= 1 && dow <= 5) {
-      for (let h = 9; h < 17; h++) {
+      for (let h = 9; h < 16; h++) {
         const slotStart = new Date(cursor);
         slotStart.setHours(h, 0, 0, 0);
         if (slotStart.getTime() > nowTs) {

@@ -16,7 +16,7 @@ import {
   SchemaType,
   type FunctionDeclaration,
   type FunctionDeclarationsTool,
-} from "@google/generative-ai";
+} from "firebase/ai";
 
 // ─── Risk Classification ─────────────────────────────
 

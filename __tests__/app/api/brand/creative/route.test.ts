@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
 const mockGetAdminUid = vi.fn();
@@ -64,16 +64,11 @@ const RENDERED = {
 describe("POST /api/brand/creative", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env.GEMINI_API_KEY = "test-key";
     mockGetAdminUid.mockResolvedValue("uid-1");
     mockLimit.mockResolvedValue({ allowed: true, remaining: 9 });
     mockReadMemory.mockResolvedValue(MEMORY);
     mockBuildCreative.mockResolvedValue(RENDERED);
     mockRemember.mockResolvedValue("doc-1");
-  });
-
-  afterEach(() => {
-    delete process.env.GEMINI_API_KEY;
   });
 
   it("rejects a request with no session", async () => {
@@ -128,13 +123,6 @@ describe("POST /api/brand/creative", () => {
   it("rejects an unknown format", async () => {
     const res = await POST(post({ brief: BRIEF, format: "square" }));
     expect(res.status).toBe(400);
-  });
-
-  it("reports a missing API key rather than calling the model", async () => {
-    delete process.env.GEMINI_API_KEY;
-    const res = await POST(post({ brief: BRIEF, format: "feed" }));
-    expect(res.status).toBe(503);
-    expect(mockBuildCreative).not.toHaveBeenCalled();
   });
 
   it("passes the brief, size and memory to the pipeline", async () => {

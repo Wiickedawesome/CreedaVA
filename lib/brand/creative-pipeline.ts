@@ -21,7 +21,7 @@
  * authenticated request.
  */
 
-import { GoogleGenAI } from "@google/genai";
+import type { CreativeAIClient } from "./ai-client";
 import { fontFamilies, renderPage } from "./canvix-render";
 import { BRAND_RULES, FORMATS, creativeFilename, type CreativeFormat } from "./creative";
 import { CANVAS_DESIGN_RULES } from "./design-system";
@@ -269,7 +269,7 @@ ${brief}`;
 }
 
 async function askModel(
-  ai: GoogleGenAI,
+  ai: CreativeAIClient,
   prompt: string,
   temperature: number,
 ): Promise<string | null> {
@@ -301,7 +301,7 @@ async function drawPng(
 
 /** One corrected design pass from a list of faults; null when it does not parse. */
 async function correctedDesign(
-  ai: GoogleGenAI,
+  ai: CreativeAIClient,
   basePrompt: string,
   design: CreativeDesign,
   issues: string[],
@@ -317,7 +317,7 @@ async function correctedDesign(
 }
 
 interface ReviewFixContext {
-  ai: GoogleGenAI;
+  ai: CreativeAIClient;
   basePrompt: string;
   brief: string;
   format: CreativeFormat;
@@ -377,7 +377,7 @@ async function applyReviewFix(
 
 /** Design one post and draw it. */
 export async function buildCreative(
-  ai: GoogleGenAI,
+  ai: CreativeAIClient,
   brief: string,
   format: CreativeFormat,
   memory: DesignMemory = emptyMemory(),
