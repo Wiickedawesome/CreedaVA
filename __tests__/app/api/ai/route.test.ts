@@ -70,7 +70,9 @@ describe("POST /api/ai — chat-stream", () => {
     };
     mockGenerateContentStream.mockResolvedValue({
       stream: (async function* () {
-        yield chunk([{ text: "Let me check" }]);
+        // The SDK types every text part as { type: "text", text } — the route
+        // relies on `part.type` to tell text from function-call parts.
+        yield chunk([{ type: "text", text: "Let me check" }]);
         yield chunk([functionPart]);
       })(),
     });
@@ -89,7 +91,7 @@ describe("POST /api/ai — chat-stream", () => {
   it("emits an error event when the stream fails mid-response", async () => {
     mockGenerateContentStream.mockResolvedValue({
       stream: (async function* () {
-        yield chunk([{ text: "Partial" }]);
+        yield chunk([{ type: "text", text: "Partial" }]);
         throw new Error("upstream reset");
       })(),
     });

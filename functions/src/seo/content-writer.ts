@@ -511,10 +511,21 @@ async function tryFirebaseAI(
   demand = "",
   composition = "",
 ): Promise<BlogDraft | null> {
-  const model = firebaseAIModel("gemini-2.5-flash");
+  // Measured 2026-12-12 against the live model list: `gemini-3.8-flash` is the
+  // newest text model that answers a JSON request cleanly, and it only does so
+  // with thinking disabled — with the default budget it hit MAX_TOKENS at 256
+  // output tokens on a 23-token reply. The explicit ceiling and zero budget are
+  // both load-bearing, not caution.
+  //
+  // `responseMimeType: "application/json"` is likewise load-bearing: the same
+  // model produced invalid JSON at character 8,506 of a long article (an
+  // unescaped quote inside the body HTML), and a prompt that asks politely for
+  // JSON does not prevent that. The API does.
+  const model = firebaseAIModel("gemini-3.8-flash");
   model.generationConfig = {
     maxOutputTokens: 32768,
     temperature: 0.7,
+    thinkingConfig: { thinkingBudget: 0 },
     responseMimeType: "application/json",
   };
   const images = await resolveImages(keyword, usedImages);

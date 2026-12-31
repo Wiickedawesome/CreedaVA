@@ -36,7 +36,20 @@ interface Slot {
   available: boolean;
 }
 
-const SLOTS_URL = "/getAvailableSlots";
+/**
+ * `/getAvailableSlots` used to be a same-origin Next.js rewrite. The rewrite
+ * proxy (httpxy, Node http parser) died intermittently with
+ * `HPE_HEADER_OVERFLOW` — 2026-12-21 and 2026-12-31 — returning 500 and firing
+ * the Cloud Run error alert each time, while the Cloud Function itself had
+ * answered 200. The function is CORS-enabled (`cors({ origin: true })`),
+ * App Check-protected, and the CSP `connect-src` already allows this origin,
+ * so the browser calls it directly instead of through the Next server.
+ */
+const FUNCTIONS_BASE = (
+  process.env.NEXT_PUBLIC_FIREBASE_FUNCTIONS_URL ||
+  "https://us-east4-creeda-va.cloudfunctions.net"
+).replace(/\/$/, "");
+const SLOTS_URL = `${FUNCTIONS_BASE}/getAvailableSlots`;
 
 /** Generates Mon–Fri 9am–4pm slots for the next 60 days when the
  *  server-side calendar integration is unavailable. Bookings still

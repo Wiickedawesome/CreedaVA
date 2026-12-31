@@ -15,7 +15,10 @@ import { ALL_TOOLS } from "@/lib/firebase/ai-tools";
 import { getAdminUidFromSession } from "@/lib/firebase/admin-session";
 import { checkRateLimit, checkGroundedSearchLimit } from "./rate-limit";
 
-const MODEL = "gemini-2.5-flash";
+// Measured 2026-12-12: gemini-3.8-flash is the newest text model that answers
+// the admin prompts cleanly; it spends output tokens on thinking unless the
+// budget is zeroed.
+const MODEL = "gemini-3.8-flash";
 const THINKING_OFF = { thinkingConfig: { thinkingBudget: 0 } } as GenerationConfig;
 
 export async function POST(req: NextRequest) {

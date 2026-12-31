@@ -227,7 +227,7 @@ async function testWebhooks(): Promise<string> {
 }
 
 async function testFirebaseAI(): Promise<string> {
-  const model = firebaseAIModel("gemini-2.5-flash");
+  const model = firebaseAIModel("gemini-3.8-flash");
   const result = await model.generateContent("Reply with OK.");
   return result.response.text().trim() ? "Firebase AI connected" : "Firebase AI returned an empty response";
 }
