@@ -9,13 +9,18 @@
  * Minting signs a JWT with the runtime service account, so that account needs
  * `iam.serviceAccounts.signBlob` — granted by binding
  * `roles/iam.serviceAccountTokenCreator` to the account itself.
+ *
+ * Backend is Agent Platform (Vertex), not Gemini Developer API: measured
+ * 2026-12-31 the Developer API answers `429 Your prepayment credits are
+ * depleted` for every model, while Agent Platform bills the Cloud project and
+ * answers. `gemini-2.5-flash` does not exist there — use the 3.x ids.
  */
 
 import { deleteApp, initializeServerApp, type FirebaseServerApp } from "firebase/app";
 import {
   getAI,
   getGenerativeModel,
-  GoogleAIBackend,
+  AgentPlatformBackend,
   type AI,
   type GenerativeModel,
   type ModelParams,
@@ -49,7 +54,7 @@ async function mintServerAI(): Promise<AI> {
     },
     { appCheckToken: token },
   );
-  const ai = getAI(serverApp, { backend: new GoogleAIBackend() });
+  const ai = getAI(serverApp, { backend: new AgentPlatformBackend() });
 
   const previous = cached;
   cached = { ai, serverApp, expiresAt: Date.now() + ttlMillis };

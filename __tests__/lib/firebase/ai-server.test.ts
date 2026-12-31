@@ -12,7 +12,7 @@ vi.mock("firebase/app", () => ({
 }));
 
 vi.mock("firebase/ai", () => ({
-  GoogleAIBackend: class GoogleAIBackend {},
+  AgentPlatformBackend: class AgentPlatformBackend {},
   getAI: (...args: unknown[]) => mockGetAI(...args),
   getGenerativeModel: (...args: unknown[]) => mockGetGenerativeModel(...args),
 }));

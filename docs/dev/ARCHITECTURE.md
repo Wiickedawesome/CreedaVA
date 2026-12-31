@@ -169,7 +169,10 @@ Standalone login page (no nav/footer). Supports Google sign-in restricted to `@c
 ### AI (Firebase AI / Gemini)
 
 - All model calls go through `/api/ai` so the key never reaches the browser.
-- Firebase AI SDK (`firebase/ai`, `GoogleAIBackend`) with Gemini 3.8 Flash.
+- Firebase AI SDK (`firebase/ai`, `AgentPlatformBackend` — Vertex) with Gemini
+  3.8 Flash and 3.5 Flash Lite. The Gemini Developer API backend is out of
+  prepayment credits (`429`, measured 2026-12-31); Agent Platform bills the
+  Cloud project. `gemini-2.5-flash` does not exist on Agent Platform.
   Gemini 3.x spends output tokens on thinking unless
   `thinkingConfig: { thinkingBudget: 0 }` is set. The SEO writer also sets
   `responseMimeType: "application/json"`: measured 2026-12-12, a long article
