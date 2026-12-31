@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
   const ai: CreativeAIClient = {
     models: {
       async generateContent(request) {
-        const model = firebaseAIModel(request.model, {
+        const model = await firebaseAIModel(request.model, {
           generationConfig: {
             temperature: request.config?.temperature,
             responseMimeType: request.config?.responseMimeType,

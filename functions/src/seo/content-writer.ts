@@ -521,7 +521,7 @@ async function tryFirebaseAI(
   // model produced invalid JSON at character 8,506 of a long article (an
   // unescaped quote inside the body HTML), and a prompt that asks politely for
   // JSON does not prevent that. The API does.
-  const model = firebaseAIModel("gemini-3.8-flash");
+  const model = await firebaseAIModel("gemini-3.8-flash");
   model.generationConfig = {
     maxOutputTokens: 32768,
     temperature: 0.7,

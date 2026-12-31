@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const model = firebaseAIModel(MODEL, {
+    const model = await firebaseAIModel(MODEL, {
       generationConfig: THINKING_OFF,
     });
 
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
       if (!groundedLimit.allowed) {
         return NextResponse.json({ error: "Daily grounded search limit reached. Try again tomorrow." }, { status: 429 });
       }
-      const grounded = firebaseAIModel(MODEL, {
+      const grounded = await firebaseAIModel(MODEL, {
         generationConfig: THINKING_OFF,
         tools: [{ googleSearch: {} }],
       });
@@ -117,7 +117,7 @@ export async function POST(req: NextRequest) {
       if (!systemInstruction || !Array.isArray(contents)) {
         return NextResponse.json({ error: "chat type requires systemInstruction and contents" }, { status: 400 });
       }
-      const chatModel = firebaseAIModel(MODEL, {
+      const chatModel = await firebaseAIModel(MODEL, {
         generationConfig: THINKING_OFF,
         tools: [ALL_TOOLS as never],
         toolConfig: { functionCallingConfig: { mode: FunctionCallingMode.AUTO } },

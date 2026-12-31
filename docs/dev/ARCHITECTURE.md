@@ -166,48 +166,31 @@ Standalone login page (no nav/footer). Supports Google sign-in restricted to `@c
 - Triggers: Firestore document writes
 - Scheduled: Cron-based background tasks
 
-### AI (Gemini)
+### AI (Firebase AI / Gemini)
 
 - All model calls go through `/api/ai` so the key never reaches the browser.
-- Firebase AI SDK with Gemini 3.8 Flash. Gemini 3.x spends output tokens on
-  thinking unless `thinkingConfig: { thinkingBudget: 0 }` is set, and SDK 0.24.1
-  does not type that field, so it is passed through explicitly. The SEO writer
-  also sets `responseMimeType: "application/json"`: measured 2026-12-12, a long
-  article came back with an unescaped quote and failed to parse.
-- Embeddings stay on `gemini-embedding-001`. `gemini-embedding-002` is listed by
-  the API but answers `404 … not found for API version v1beta` — the list is not
-  evidence a model is callable.
+- Firebase AI SDK (`firebase/ai`, `GoogleAIBackend`) with Gemini 3.8 Flash.
+  Gemini 3.x spends output tokens on thinking unless
+  `thinkingConfig: { thinkingBudget: 0 }` is set. The SEO writer also sets
+  `responseMimeType: "application/json"`: measured 2026-12-12, a long article
+  came back with an unescaped quote and failed to parse.
+- **App Check is mandatory** for Firebase AI Logic (auto-enforced Nov 2026).
+  Server code has no reCAPTCHA attestation, so `lib/firebase/ai-server.ts`
+  (Next) and `functions/src/firebase-ai.ts` (Cloud Functions) mint a short-lived
+  token with the Admin SDK `createToken` and pass it to `initializeServerApp`.
+  That requires `iam.serviceAccounts.signBlob` on the runtime service account
+  — granted by binding `roles/iam.serviceAccountTokenCreator` to the account
+  itself (both the App Hosting and Cloud Functions SAs have it).
 - Auto-translates forum/blog content to supported locales
 - Lazy-loaded to reduce bundle size (`ai-lazy.ts`)
 - Two modes: fire-and-forget (after create) and on-demand (first view)
 
-**Retrieval (`/api/knowledge`)** — the assistant answers from Creeda's own corpus
-using semantic search, not keyword matching:
-
-| Piece | Where |
-|---|---|
-| chunking (900 chars, 150 overlap) | `lib/utils/text-chunks.ts` |
-| embeddings (`gemini-embedding-001`, 768 dims) | `lib/server/embeddings.ts` |
-| exact kNN over stored vectors | `app/api/knowledge/route.ts` |
-| vectors | `ai-embeddings` (default-deny in rules; admin SDK only) |
-| freshness | `syncBlogEmbeddings` (`functions/src/blog-embeddings.ts`) |
-| curated passages | `scripts/backfill-embeddings.mjs --apply` |
-
-Exact kNN, deliberately: at a few thousand chunks it beats an ANN index and
-needs no index to exist. Past ~10k chunks, swap in `findNearest`; the vectors are
-already the right shape. Keyword ranking remains as an explicit fallback.
-
-The corpus maintains itself for blog content: an `onDocumentWritten` trigger on
-`blog/{postId}` re-chunks both languages and rewrites only the chunks whose text
-changed, so a status toggle costs no embedding calls and a deleted post's chunks
-are pruned. It embeds before it writes, so a mid-embed failure cannot leave
-deletions without replacements. The curated company passages have no document to
-watch and still need the script.
-
-The chunker is duplicated into `functions/src/seo/text-chunks.ts` because
-`functions/` is a separate TypeScript project and cannot import from `lib/`.
-`functions/__tests__/text-chunks-parity.test.ts` reads the app copy and fails on
-drift — the same guard used for `thumbnails.ts` and `blog-body.ts`.
+**Retrieval (`/api/knowledge`)** — the Firebase AI SDK has no embeddings API, so
+semantic retrieval is unavailable: `app/api/knowledge/route.ts` returns 503 and
+the assistant falls back to lexical ranking in `lib/firebase/ai-knowledge.ts`.
+The old embeddings route (`lib/server/embeddings.ts`, `syncBlogEmbeddings`,
+`scripts/backfill-embeddings.mjs`) was removed in the 2026-12-30 Firebase AI
+migration.
 
 **Keyword intelligence** — one source, and it is measured:
 

@@ -48,6 +48,9 @@ function getAdminApp(): admin.app.App {
 
 const app = getAdminApp();
 
+/** Firebase Admin app — singleton used to mint App Check tokens for Firebase AI */
+export const adminApp = app;
+
 /** Firebase Admin Auth — use to verify ID tokens server-side */
 export const adminAuth = admin.auth(app);
 

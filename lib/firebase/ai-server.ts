@@ -1,33 +1,80 @@
-import { getApp, getApps, initializeApp } from "firebase/app";
+/**
+ * Firebase AI — server-side model factory for Next.js route handlers.
+ *
+ * Firebase auto-enforced App Check for Firebase AI Logic (Nov 2026): every
+ * SDK request must carry a valid `X-Firebase-AppCheck` header. A server has no
+ * reCAPTCHA attestation, so it mints a short-lived App Check token with the
+ * Admin SDK (`createToken`) and hands it to `initializeServerApp`.
+ *
+ * Minting signs a JWT with the runtime service account, so that account needs
+ * `iam.serviceAccounts.signBlob` — granted by binding
+ * `roles/iam.serviceAccountTokenCreator` to the account itself.
+ */
+
+import { deleteApp, initializeServerApp, type FirebaseServerApp } from "firebase/app";
 import {
   getAI,
   getGenerativeModel,
   GoogleAIBackend,
+  type AI,
   type GenerativeModel,
   type ModelParams,
 } from "firebase/ai";
+import { getAppCheck } from "firebase-admin/app-check";
+import { adminApp } from "@/lib/firebase-admin";
 
-let modelInstance: ReturnType<typeof getAI> | null = null;
+/** Web app id from apphosting.yaml — an App Check token is bound to it. */
+const FIREBASE_APP_ID =
+  process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "1:53722795216:web:18065a250c22647774a2d5";
 
-function getFirebaseAI() {
-  if (modelInstance) return modelInstance;
+/** Mint a new token this long before the current one expires. */
+const TOKEN_REFRESH_MARGIN_MS = 5 * 60 * 1000;
 
-  const app =
-    getApps().length > 0
-      ? getApp()
-      : initializeApp({
-          apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-          projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-          appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
-        });
-
-  modelInstance = getAI(app, { backend: new GoogleAIBackend() });
-  return modelInstance;
+interface CachedServerAI {
+  ai: AI;
+  serverApp: FirebaseServerApp;
+  expiresAt: number;
 }
 
-export function firebaseAIModel(
+let cached: CachedServerAI | null = null;
+let pending: Promise<AI> | null = null;
+
+async function mintServerAI(): Promise<AI> {
+  const { token, ttlMillis } = await getAppCheck(adminApp).createToken(FIREBASE_APP_ID);
+  const serverApp = initializeServerApp(
+    {
+      apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+      projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+      appId: FIREBASE_APP_ID,
+    },
+    { appCheckToken: token },
+  );
+  const ai = getAI(serverApp, { backend: new GoogleAIBackend() });
+
+  const previous = cached;
+  cached = { ai, serverApp, expiresAt: Date.now() + ttlMillis };
+  if (previous) {
+    // Best-effort cleanup; the old token's app is never used again.
+    void deleteApp(previous.serverApp).catch(() => undefined);
+  }
+  return ai;
+}
+
+async function getServerAI(): Promise<AI> {
+  if (cached && cached.expiresAt - TOKEN_REFRESH_MARGIN_MS > Date.now()) {
+    return cached.ai;
+  }
+  if (!pending) {
+    pending = mintServerAI().finally(() => {
+      pending = null;
+    });
+  }
+  return pending;
+}
+
+export async function firebaseAIModel(
   model: string,
   params: Omit<ModelParams, "model"> = {},
-): GenerativeModel {
-  return getGenerativeModel(getFirebaseAI(), { ...params, model });
+): Promise<GenerativeModel> {
+  return getGenerativeModel(await getServerAI(), { ...params, model });
 }
