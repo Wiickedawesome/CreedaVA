@@ -638,6 +638,17 @@ All by `john@creedava.com` in the Ads UI unless noted:
 By ad group: Small Business 67 (49 on / 18 off), Real Estate 44 (26 / 18),
 Insurance 24 (16 / 8), Legal 7 (2 / 5). No broad keyword can serve.
 
+### Applied 2026-12-31 (owner approved): two negatives restored
+
+The 2026-12-22 Google recommendation had removed the campaign negatives
+**`best`** and **`cheap`** (66 → 64). Both re-added as PHRASE negatives via
+`campaignCriteria:mutate`; negatives are back to **66**.
+
+⚠️ Those two negatives also block the ENABLED phrase keyword
+`best cheap virtual assistant` (Small Business VA, 0 impressions lifetime) —
+a negative always wins over a positive. It is effectively dormant now; whether
+to pause the keyword is an open owner decision.
+
 ### Locations — Canada added by the owner 2026-12-31
 
 Positive geos: **United States** (`2840`) + **Canada** (`2124`), both `PRESENCE`.
@@ -653,6 +664,11 @@ auto-tagging on, `CONVERSION_TRACKING_MANAGED_BY_SELF`, GA4→Ads link live;
 `booking_confirmed` is primary + counted; `form_submission`, `Clicks to call`
 and `purchase` are not counted. All four actions: `all_conversions = 0` for the
 last 30 days, no conversion date ever recorded.
+
+**Do not click Apply.** Checked 2026-12-31 in the Ads UI: the detail page's
+Apply opens a 4-step "What's your conversion goal?" → "Create a conversion
+action" wizard — it would add another conversion action, not fix anything. The
+card clears on its own once an ad click converts.
 
 - Delivery Dec 29–31: **12 clicks / $4.56, all `SEARCH_PARTNERS`** (Google Search:
   6 impressions, 0 clicks). 0 conversions.

@@ -9,7 +9,9 @@
  *
  * This script answers the question once, with a real call, and prints no
  * secrets. It reads the same `integrations/google-ads` document the function
- * reads, using a gcloud access token for Firestore.
+ * reads, using a gcloud access token for Firestore, plus the two Secret
+ * Manager credentials the function overlays (`PROVIDER_SECRETS` in
+ * `functions/src/admin.ts`).
  *
  * Usage:
  *   node scripts/probe-keyword-volume.mjs
@@ -70,6 +72,28 @@ async function gcloudToken() {
   return (await response.json()).access_token;
 }
 
+/**
+ * The two credential fields `PROVIDER_SECRETS` in `functions/src/admin.ts`
+ * overlays for google-ads. Firestore no longer stores them — reading only the
+ * document reported "missing: clientSecret, refreshToken" on a working setup.
+ */
+const SECRET_FIELDS = {
+  clientSecret: "integration-google-ads-client-secret",
+  refreshToken: "integration-google-ads-refresh-token",
+};
+
+async function readSecret(token, name) {
+  const response = await fetch(
+    `https://secretmanager.googleapis.com/v1/projects/${PROJECT}/secrets/${name}/versions/latest:access`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  if (!response.ok) {
+    throw new Error(`Secret Manager read ${response.status} for ${name}: ${(await response.text()).slice(0, 200)}`);
+  }
+  const payload = await response.json();
+  return Buffer.from(payload.payload?.data ?? "", "base64").toString("utf8");
+}
+
 async function readIntegration(token) {
   const response = await fetch(
     `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/integrations/${DOC}`,
@@ -86,7 +110,7 @@ async function readIntegration(token) {
   const read = (name) => config[name]?.stringValue ?? "";
   const enabled = fields.enabled?.booleanValue ?? false;
 
-  return {
+  const integration = {
     enabled,
     developerToken: read("developerToken"),
     customerId: read("customerId"),
@@ -95,6 +119,12 @@ async function readIntegration(token) {
     clientSecret: read("clientSecret"),
     refreshToken: read("refreshToken"),
   };
+
+  for (const [field, secretName] of Object.entries(SECRET_FIELDS)) {
+    if (!integration[field]) integration[field] = await readSecret(token, secretName);
+  }
+
+  return integration;
 }
 
 async function accessToken(config) {
