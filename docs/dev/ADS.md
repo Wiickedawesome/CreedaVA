@@ -7,8 +7,9 @@ Read [`INTEGRATIONS.md`](INTEGRATIONS.md#google-ads) for the config keys and the
 fallback order. This file covers what the API actually answers, what the account
 actually contains, and what is still wrong with the campaign build.
 
-> The Ads account stays **PAUSED**. Nothing in this document authorises unpausing,
-> spending, or creating a billable resource.
+> **Campaign `24623143338` is ENABLED** since 2026-12-16 13:16Z — the owner turned
+> it on. Budget and structural changes are still the owner's call; nothing in this
+> document authorises them.
 
 ---
 

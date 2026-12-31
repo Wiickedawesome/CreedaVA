@@ -1,12 +1,12 @@
 # Campaign plan — "Virtual Assistant Services"
 
-**Status: BUILT AND PAUSED. No ad is serving. Budget unchanged at $1.50/day.**
+**Status: BUILT AND ENABLED — live since 2026-12-16 13:16Z. Budget unchanged at $1.50/day.**
 
 - Account: `276-562-9627` (creeda-va), access level **Basic**
-- Campaign: `24623143338` "Virtual Assistant Services — Search" — **PAUSED**
+- Campaign: `24623143338` "Virtual Assistant Services — Search" — **ENABLED**
 - Budget: `16170430061` — $1.50/day (unchanged, owner decision)
-- Geo: **United States**, presence-only. Languages: English + Spanish
-- Last applied: **2026-12-16** (Ads API v26) — keyword economics pass, see §12
+- Geo: **United States + Canada**, presence-only. Languages: English + Spanish
+- Last applied: **2026-12-31** (Ads API v26) — 43 broad-match keywords paused; Canada added, see §13
 
 ---
 
@@ -156,13 +156,13 @@ would burn the entire $45 in job-seeker clicks in days.
 | Setting | Value | Reason |
 | --- | --- | --- |
 | Type | Search | No Display/PMAX — no budget to learn with automation |
-| Networks | Google search **only** — Search Partners OFF, Display OFF (verified 2026-12-16; Search Partners was ON 2026-12-14 → 2026-12-16, see §12) | Partners inflate cheap, low-intent clicks |
-| Locations | **United States** (`geoTargetConstants/2840`), presence-only | Owner decision |
+| Networks | Search **+ Search Partners** — Search Partners went back ON 2026-12-27 (Google recommendation). Display OFF. Owner: keep it (§13) | Owner accepted the partner clicks 2026-12-31 |
+| Locations | **United States** (`2840`) + **Canada** (`2124`), presence-only (§13) | Owner decision |
 | Languages | English (`1000`) + Spanish (`1003`) | Bilingual positioning |
 | Budget | $1.50/day | Owner decision |
 | Bidding | **Maximise clicks, CPC ceiling $2.50** (`targetSpend` + `cpcBidCeilingMicros`) | Conversions-based bidding needs ≥15 conv/mo; we have 0 |
-| Campaign status | **PAUSED** | Nothing serves until the owner says so |
-| Match types | Exact + Phrase only | Broad will find the job-seeker traps |
+| Campaign status | **ENABLED** since 2026-12-16 13:16Z | Owner turned it on |
+| Match types | Exact + Phrase **ENABLED**; 43 BROAD rows paused 2026-12-31 (§13) | Broad finds the job-seeker traps |
 | Ad groups | **4** — Real Estate, Insurance, Legal, Small Business (all ENABLED, $1.50 default bid) | One message per vertical |
 | Negative keywords | **66 phrase-match**, campaign level (48 + 11 added 2026-12-16; `pay` replaced by 8 narrower terms — §12) | The job-seeker guard, applied |
 
@@ -606,3 +606,60 @@ goals: `DEFAULT~WEBSITE` and `PHONE_CALL_LEAD~CALL_FROM_ADS` on;
   `PHONE_CALL_LEAD~CALL_FROM_ADS` goal) appears in the Ads UI but the API
   `conversion_action` query does not return it.
 - `keyword-gaps` Firestore store still holds 72 docs with `volume: null`.
+
+---
+
+## 13. 2026-12-31 — broad-match paused, Canada added, conversion card explained
+
+Measured live (Ads API v26, GA4 property `524822766`) the same day.
+
+### What changed between 2026-12-16 and 2026-12-31 (from `change_event`)
+
+All by `john@creedava.com` in the Ads UI unless noted:
+
+- 2026-12-16 13:16Z — campaign `status` → **ENABLED**.
+- 2026-12-22 08:48Z — Google-recommendation actions (`GOOGLE_ADS_RECOMMENDATIONS`):
+  one customer asset added, one campaign negative removed.
+- 2026-12-22 → 2026-12-30 — keyword rows created with **BROAD match** in all four
+  ad groups (43 broad rows in total).
+- 2026-12-27 08:01Z — `networkSettings.targetSearchNetwork` → **true** (a
+  recommendation card, not a hand change).
+- 2026-12-28 — budget touched twice (back to $1.50/day), ad headlines/descriptions
+  edited, call-asset phone number updated.
+
+### Applied 2026-12-31 (owner approved): BROAD keywords paused
+
+| Action | Count | Detail |
+| --- | ---: | --- |
+| BROAD keyword rows paused | 43 | `adGroupCriteria:mutate`, `updateMask: status` → `PAUSED`. Small Business VA 18, Real Estate VA 18, Insurance VA 4, Legal VA 3 |
+
+**Verified state after (read back from the API):** **142 keyword rows** —
+93 ENABLED (45 EXACT + 48 PHRASE) + 49 PAUSED (43 BROAD + 3 EXACT + 3 PHRASE).
+By ad group: Small Business 67 (49 on / 18 off), Real Estate 44 (26 / 18),
+Insurance 24 (16 / 8), Legal 7 (2 / 5). No broad keyword can serve.
+
+### Locations — Canada added by the owner 2026-12-31
+
+Positive geos: **United States** (`2840`) + **Canada** (`2124`), both `PRESENCE`.
+Negatives unchanged: Bangladesh (`2050`), India (`2356`), Pakistan (`2586`),
+Philippines (`2608`). Languages unchanged: English (`1000`) + Spanish (`1003`) —
+English-speaking Canada is eligible; French-only Quebec searches are not (no
+French site).
+
+### The "Finish setting up conversion tracking" recommendation (+11.2%)
+
+Not a setup defect — a "zero conversions reported" nudge. Tracking is configured:
+auto-tagging on, `CONVERSION_TRACKING_MANAGED_BY_SELF`, GA4→Ads link live;
+`booking_confirmed` is primary + counted; `form_submission`, `Clicks to call`
+and `purchase` are not counted. All four actions: `all_conversions = 0` for the
+last 30 days, no conversion date ever recorded.
+
+- Delivery Dec 29–31: **12 clicks / $4.56, all `SEARCH_PARTNERS`** (Google Search:
+  6 impressions, 0 clicks). 0 conversions.
+- Queries that got clicks before the pause: `services for business`,
+  `crm gohighlevel`, `crm popular`, `marketing automation tools for small business`,
+  `virtual assistant services`, `virtual assistants`.
+- GA4 same window: 56 `google / cpc` sessions vs 12 Ads clicks — expected
+  (Ads filters invalid clicks, GA4 counts every session, returning users stay
+  attributed to the campaign). December key events all came from organic/direct;
+  paid traffic produced none.
