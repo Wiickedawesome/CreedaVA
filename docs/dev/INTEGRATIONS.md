@@ -136,6 +136,14 @@ not prove the UI is configured, and vice versa.
 
 `loginCustomerId` is optional (manager-account access only).
 
+**Credential storage (measured 2026-12-31):** the Firestore doc now holds only
+`clientId` and `customerId`. `clientSecret` and `refreshToken` live in Secret
+Manager as `integration-google-ads-client-secret` and
+`integration-google-ads-refresh-token`, overlaid by `PROVIDER_SECRETS` in
+`functions/src/admin.ts` (step 4 of `getIntegrationConfig`). Reading the
+Firestore document alone and concluding the credentials are missing is a false
+alarm — `scripts/probe-keyword-volume.mjs` was fixed to apply the overlay.
+
 ### Environment fallback
 ```env
 GADS_CLIENT_ID=xxx.apps.googleusercontent.com

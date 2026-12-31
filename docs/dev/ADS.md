@@ -21,8 +21,8 @@ actually contains, and what is still wrong with the campaign build.
 | Ads customer ID | `2765629627` (`276-562-9627`) |
 | API access level | **Basic** — 15,000 ops/day, all functionality |
 | API version in code | **`v26`** — the newest that actually serves the methods |
-| Firestore doc | `integrations/google-ads` |
-| Config present | `clientId`, `clientSecret`, `refreshToken`, `customerId` |
+| Firestore doc | `integrations/google-ads` — holds `clientId`, `customerId` only |
+| Secrets | Secret Manager `integration-google-ads-client-secret`, `integration-google-ads-refresh-token` — overlaid by `PROVIDER_SECRETS` in `functions/src/admin.ts` |
 | `developerToken` | **not set, and not needed** — sunset 2026-09-09 |
 
 ### Access levels, as they apply here
@@ -271,13 +271,22 @@ follows the project that owns the OAuth client, not the account.
 
 ## 9. What is still open
 
-1. **Campaign build decisions** (§5) — owner's call before unpausing.
-2. **Application Hosting has not shipped this change.** Only `functions` was
-   deployed on 2026-12-13; the settings-page copy is still local until the next
-   App Hosting build.
+1. **Campaign `24623143338` is ENABLED** (since 2026-12-16 13:16Z) and serving.
+   It serves Search + Search Partners (Search Partners re-enabled 2026-12-27 by
+   a Google recommendation — owner accepts it), US + Canada, presence-only.
+   Broad-match keywords were paused 2026-12-31 — see `ADS_CAMPAIGN_PLAN.md` §13.
+2. ~~**Application Hosting has not shipped this change.**~~ — deployed long
+   since; the settings-page copy is live.
 3. ~~**`css-what` 6.2.2 dependency alerts**~~ — **closed 2026-12-28** together
    with the `domutils` (×6) and `parse5` alerts: `cheerio@1.2.0` was replaced
    with `node-html-parser@9` (commit `51e7d4d`), whose `css-select@7` chain
    resolves `domutils@4.1.2` and drops `parse5` entirely. The functions code
    pair swap is committed; the function deploy is pending a Firebase CLI
    re-auth as `john@creedava.com` (CLI is signed in as another account).
+4. **`best cheap virtual assistant`** (Small Business VA, PHRASE, ENABLED, 0
+   impressions ever) is shadowed by the restored `best` / `cheap` campaign
+   negatives — a negative always wins. Pause the keyword or drop one negative
+   (owner's call, 2026-12-31).
+5. **The "Finish setting up conversion tracking" card** stays until an ad click
+   converts; its Apply button opens a "create a conversion action" wizard — do
+   not click it.
